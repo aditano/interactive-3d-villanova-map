@@ -18,3 +18,4 @@ artifacts/
 v3_*.png
 v2_*.png
 v4_*.png
+.tools/

@@ -3,12 +3,12 @@
  * Shading and geometry come from Blood; this only draws.
  */
 const VS = `#version 300 es
+precision highp float;
 layout(location=0) in vec3 a_pos;
 layout(location=1) in vec3 a_nrm;
 layout(location=2) in vec3 a_col;
 layout(location=3) in float a_pick;
 uniform mat4 u_vp;
-uniform float u_selected;
 out vec3 v_col;
 out vec3 v_nrm;
 out float v_pick;
@@ -24,8 +24,8 @@ precision mediump float;
 in vec3 v_col;
 in vec3 v_nrm;
 in float v_pick;
-uniform float u_selected;
-uniform vec3 u_sun;
+uniform mediump float u_selected;
+uniform mediump vec3 u_sun;
 out vec4 outColor;
 void main(){
   vec3 n = normalize(v_nrm);
@@ -56,6 +56,8 @@ export function createRenderer(canvas) {
   const gl = canvas.getContext("webgl2", {
     antialias: true,
     alpha: false,
+    // Needed for canvas capture / readPixels from tests and screenshots.
+    preserveDrawingBuffer: true,
     powerPreference: "high-performance",
   });
   if (!gl) throw new Error("WebGL2 required");

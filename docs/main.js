@@ -128,7 +128,7 @@ async function main() {
   category.innerHTML = [...cats].map((c) => `<option value="${c}">${c}</option>`).join("");
 
   function isPhone() {
-    return window.matchMedia("(max-width: 820px)").matches;
+    return window.matchMedia("(max-width: 820px), (max-height: 500px)").matches;
   }
 
   function syncPanelMode() {
@@ -149,19 +149,33 @@ async function main() {
 
   function refreshBuildings() {
     buildings = readJson(exp, handle, exp.vm_buildings_json) || [];
-    fillSelect(fromSel, buildings);
-    fillSelect(toSel, buildings);
+    // Route dropdowns keep the full campus list so search filtering cannot clear From/To.
+    fillSelect(fromSel, buildings, true);
+    fillSelect(toSel, buildings, true);
     renderList();
   }
 
-  function fillSelect(sel, items) {
+  function fillSelect(sel, items, allBuildings = false) {
     const prev = sel.value;
-    const visible = sortBuildings(items.filter((b) => b.match !== false));
+    const visible = sortBuildings(
+      allBuildings ? items : items.filter((b) => b.match !== false),
+    );
     sel.innerHTML = `<option value="-1">—</option>` +
       visible.map((b) =>
         `<option value="${b.i}">${escapeHtml(b.name)}</option>`
       ).join("");
     if ([...sel.options].some((o) => o.value === prev)) sel.value = prev;
+    else if (prev && prev !== "-1") {
+      // Preserve an active endpoint even if the option set briefly changed.
+      const keep = items.find((b) => String(b.i) === String(prev));
+      if (keep) {
+        const opt = document.createElement("option");
+        opt.value = String(keep.i);
+        opt.textContent = keep.name;
+        sel.appendChild(opt);
+        sel.value = prev;
+      }
+    }
   }
 
   function renderList() {
@@ -192,18 +206,21 @@ async function main() {
     const scroll = document.querySelector(".panel-scroll");
     const routeSection = $("route-section");
     const listEl = $("building-list");
+    const panel = $("panel");
     if (!scroll || !routeSection || !details || !listEl) return;
+    panel?.classList.toggle("has-selection", selected >= 0 && !hasRoute);
+    panel?.classList.toggle("has-route", hasRoute);
     // No route + selection: details first so phone sheet shows them above the fold.
     // Active route: directions first; details stay collapsed.
     if (hasRoute) {
-      scroll.appendChild(listEl);
       scroll.appendChild(routeSection);
+      scroll.appendChild(listEl);
       scroll.appendChild(details);
       details.classList.add("collapsed");
     } else if (selected >= 0) {
       scroll.appendChild(details);
-      scroll.appendChild(listEl);
       scroll.appendChild(routeSection);
+      scroll.appendChild(listEl);
       details.classList.remove("collapsed");
     } else {
       scroll.appendChild(listEl);
@@ -232,16 +249,17 @@ async function main() {
       })
       .join("");
     const metaBits = [info.category].filter(Boolean);
+    // Actions sit under the title so phone sheets keep Route from/to in the hit area.
     details.innerHTML = `
-      <h2>${escapeHtml(info.name)}</h2>
+      <h2 id="title">${escapeHtml(info.name)}</h2>
       ${metaBits.length ? `<p class="meta">${escapeHtml(metaBits.join(" · "))}</p>` : ""}
-      ${info.inside ? `<p><strong>Inside:</strong> ${escapeHtml(info.inside)}</p>` : ""}
-      ${info.desc ? `<p>${escapeHtml(info.desc)}</p>` : ""}
-      ${sources ? `<ul class="sources">${sources}</ul>` : ""}
       <div class="detail-actions">
         <button type="button" id="use-from">Route from</button>
         <button type="button" id="use-to">Route to</button>
-      </div>`;
+      </div>
+      ${info.inside ? `<p><strong>Inside:</strong> ${escapeHtml(info.inside)}</p>` : ""}
+      ${info.desc ? `<p>${escapeHtml(info.desc)}</p>` : ""}
+      ${sources ? `<ul class="sources">${sources}</ul>` : ""}`;
     syncPanelOrder();
     $("use-from")?.addEventListener("click", () => {
       fromSel.value = String(info.i);
@@ -253,9 +271,18 @@ async function main() {
     });
     if (!hasRoute) {
       requestAnimationFrame(() => {
-        details.scrollIntoView({ block: "nearest", behavior: "smooth" });
+        const scroll = document.querySelector(".panel-scroll");
+        // Reordering the sheet can leave scrollTop pointing at the list; pin to details.
+        if (scroll) scroll.scrollTop = 0;
+        details.scrollIntoView({ block: "start", behavior: "auto" });
       });
     }
+  }
+
+  function syncRouteIdle() {
+    const section = $("route-section");
+    if (!section) return;
+    section.classList.toggle("idle", !hasRoute);
   }
 
   function scrollRouteIntoView() {
@@ -272,6 +299,7 @@ async function main() {
       renderer.setRoute(new Float32Array(), new Uint32Array());
       routeBox.innerHTML = "";
       hasRoute = false;
+      syncRouteIdle();
       updateDetails();
       return;
     }
@@ -285,6 +313,7 @@ async function main() {
       selected = asI32(exp.vm_selected(handle));
       if (selected < 0) selected = routeTo;
       hasRoute = true;
+      syncRouteIdle();
       renderList();
       routeBox.innerHTML = `
         <h3>Walking route</h3>
@@ -298,6 +327,7 @@ async function main() {
       requestAnimationFrame(() => scrollRouteIntoView());
     } else {
       hasRoute = false;
+      syncRouteIdle();
       routeBox.innerHTML = `<p class="muted">No walking path found between those buildings.</p>`;
       updateDetails();
     }
@@ -371,7 +401,15 @@ async function main() {
     return { x: e.clientX - rect.left, y: e.clientY - rect.top };
   }
 
+  // Declared early so pointer handlers can defer to two-finger touch logic.
+  let pinchDist = 0;
+  let pinchPanning = false;
+
   canvas.addEventListener("pointerdown", (e) => {
+    // Multi-touch pinch/pan is handled by touch listeners; skip extra fingers.
+    if (e.pointerType === "touch" && (pointers.size >= 1 || pinchPanning)) {
+      return;
+    }
     canvas.setPointerCapture(e.pointerId);
     pointers.set(e.pointerId, pointerPos(e));
     const p = pointerPos(e);
@@ -380,11 +418,15 @@ async function main() {
     exp.vm_pointer(handle, 0, p.x, p.y, buttons, mods);
   });
   canvas.addEventListener("pointermove", (e) => {
-    if (!pointers.has(e.pointerId)) return;
+    if (!pointers.has(e.pointerId) || pinchPanning) return;
     const p = pointerPos(e);
     exp.vm_pointer(handle, 1, p.x, p.y, e.buttons >>> 0, e.shiftKey ? 1 : 0);
   });
   canvas.addEventListener("pointerup", (e) => {
+    if (!pointers.has(e.pointerId)) {
+      pointers.delete(e.pointerId);
+      return;
+    }
     const p = pointerPos(e);
     exp.vm_pointer(handle, 2, p.x, p.y, 0, 0);
     pointers.delete(e.pointerId);
@@ -394,27 +436,54 @@ async function main() {
   });
   canvas.addEventListener("pointercancel", (e) => {
     pointers.delete(e.pointerId);
-    exp.vm_pointer(handle, 2, 0, 0, 0, 0);
+    if (!pinchPanning) exp.vm_pointer(handle, 2, 0, 0, 0, 0);
   });
   canvas.addEventListener("wheel", (e) => {
     e.preventDefault();
     exp.vm_pointer(handle, 3, 0, e.deltaY, 0, 0);
   }, { passive: false });
 
-  // Touch pinch zoom (two pointers)
-  let pinchDist = 0;
-  canvas.addEventListener("touchmove", (e) => {
+  // Two-finger pinch zoom + pan (touch). One-finger orbit uses pointer events.
+  function touchMidCanvas(touches) {
+    const rect = canvas.getBoundingClientRect();
+    const a = touches[0];
+    const b = touches[1];
+    return {
+      x: (a.clientX + b.clientX) * 0.5 - rect.left,
+      y: (a.clientY + b.clientY) * 0.5 - rect.top,
+      dist: Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY),
+    };
+  }
+  canvas.addEventListener("touchstart", (e) => {
     if (e.touches.length === 2) {
-      const a = e.touches[0];
-      const b = e.touches[1];
-      const d = Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY);
-      if (pinchDist > 0) {
-        exp.vm_pointer(handle, 3, 0, (pinchDist - d) * 2, 0, 0);
-      }
-      pinchDist = d;
+      const m = touchMidCanvas(e.touches);
+      pinchDist = m.dist;
+      // Begin pan mode (mods bit0); release any one-finger drag first.
+      exp.vm_pointer(handle, 2, m.x, m.y, 0, 0);
+      exp.vm_pointer(handle, 0, m.x, m.y, 1, 1);
+      pinchPanning = true;
     }
   }, { passive: true });
-  canvas.addEventListener("touchend", () => { pinchDist = 0; });
+  canvas.addEventListener("touchmove", (e) => {
+    if (e.touches.length !== 2) return;
+    const m = touchMidCanvas(e.touches);
+    if (pinchDist > 0) {
+      exp.vm_pointer(handle, 3, 0, (pinchDist - m.dist) * 2, 0, 0);
+    }
+    if (pinchPanning) {
+      exp.vm_pointer(handle, 1, m.x, m.y, 1, 1);
+    }
+    pinchDist = m.dist;
+  }, { passive: true });
+  canvas.addEventListener("touchend", (e) => {
+    if (pinchPanning && e.touches.length < 2) {
+      const rect = canvas.getBoundingClientRect();
+      exp.vm_pointer(handle, 2, 0, 0, 0, 0);
+      pinchPanning = false;
+      pinchDist = 0;
+      void rect;
+    }
+  });
 
   window.addEventListener("resize", () => {
     syncViewport();
@@ -422,6 +491,7 @@ async function main() {
   });
   syncViewport();
   syncPanelMode();
+  syncRouteIdle();
   refreshBuildings();
   updateDetails();
 
