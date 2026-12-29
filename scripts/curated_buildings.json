@@ -1,94 +1,54 @@
 [
   {
-    "match_osm": "way/26314841",
-    "match_name": "Center for Engineering Education and Research",
-    "name": "Center for Engineering Education and Research",
-    "category": "Academic",
-    "desc": "Home of Villanova's College of Engineering. After a $125 million, 150,000-square-foot expansion, the University opened the enlarged building as Drosdick Hall for the 2024-25 academic year, uniting every engineering department in one location.",
-    "inside": "Engineering labs, the Drosdick Innovation Lab, and the Jones Family Student Learning Commons",
+    "match_osm": "way/23547566",
+    "match_name": "Alumni Hall",
+    "name": "Alumni Hall",
+    "category": "Residence",
+    "desc": "Residence hall whose east wing (1848) is the oldest structure on the Villanova campus.",
+    "inside": "Undergraduate residence rooms",
     "sources": [
-      "OpenStreetMap way/26314841",
-      "https://www.villanova.edu/university/strategic-plan/ceer-expansion.html",
-      "https://www.villanova.edu/university/media/press-releases/2024/drosdick-opening.html"
-    ]
-  },
-  {
-    "match_osm": "way/23547093",
-    "match_name": "Tolentine Hall",
-    "name": "Tolentine Hall",
-    "category": "Academic",
-    "desc": "Originally College Hall and later Mendel Hall, this building was the administrative, academic, and residence center of campus for many years. It was damaged by fire on 28 January 1928, rebuilt in 1929, and named for Saint Nicholas of Tolentine in 1960. The 2024 campus map lists the Office of the President and the Office of the Provost here.",
-    "inside": "Office of the President and Office of the Provost",
-    "sources": [
-      "OpenStreetMap way/23547093",
-      "https://exhibits.library.villanova.edu/archive/sesquicentennial-celebration-historical-exhibit/1895-1910/tolentine-hall-originally-called-college-hall-and-later-mendel-hall",
+      "OpenStreetMap way/23547566",
+      "https://www.villanova.edu/university/residence-life/residence-halls/alumni-hall.html",
       "https://www.villanova.edu/content/dam/villanova/conferenceservices/documents/Campus%20Map%20and%20Directions%202024.pdf"
     ]
   },
   {
-    "match_osm": "way/23529512",
-    "match_name": "Falvey Memorial Library",
-    "name": "Falvey Memorial Library",
-    "category": "Library",
-    "desc": "This OpenStreetMap footprint is the former Falvey Memorial Library building. On 19 October 2026 Villanova opened Vic Maggitti Hall as the new home of Falvey Library, which remains the University's primary source of academic information with a collection of more than 2.8 million titles.",
-    "inside": "Former library building; Falvey Library now occupies Vic Maggitti Hall",
+    "match_osm": "way/28807390",
+    "match_name": "Alumni House",
+    "name": "Alumni House",
+    "category": "Other",
+    "desc": "Building formerly known as Alumni House; renovated and renamed Griffin Hall to house University Communication.",
+    "inside": "University Communication offices",
     "sources": [
-      "OpenStreetMap way/23529512",
-      "https://www.villanova.edu/university/media/press-releases/2026/vmh.html",
-      "https://www.villanova.edu/university/strategic-plan/vic-maggitti-hall.html",
-      "https://library.villanova.edu/"
+      "OpenStreetMap way/28807390",
+      "https://www.villanova.edu/content/dam/villanova/ucomm/documents/VM_Spring2012.pdf",
+      "https://www.villanova.edu/content/dam/villanova/conferenceservices/documents/Campus%20Map%20and%20Directions%202024.pdf"
     ]
   },
   {
-    "match_osm": "way/837494917",
-    "match_name": "St. Thomas of Villanova Church",
-    "name": "St. Thomas of Villanova Church",
-    "category": "Worship",
-    "desc": "The iconic Gothic Revival church serves as parish church for Villanova University and the surrounding community. Ground was broken on 29 March 1883, and the Downingtown limestone church designed by Edwin F. Durang was completed in 1887.",
-    "inside": "Church sanctuary and worship space",
-    "sources": [
-      "OpenStreetMap way/837494917",
-      "https://www.villanova.edu/university/mission-ministry/prayer-worship/sacred-spaces.html",
-      "https://www.stthomasofvillanova.org/learn-more-about-our-parish-history.html"
-    ]
-  },
-  {
-    "match_osm": "way/27925504",
-    "match_name": "Finneran Pavilion",
-    "name": "Finneran Pavilion",
+    "match_osm": "way/575589679",
+    "match_name": "Andrew J. Talley Athletic Center",
+    "name": "Andrew J. Talley Athletic Center",
     "category": "Athletics",
-    "desc": "Home of Villanova men's and women's basketball, with a listed basketball capacity of 6,501. The arena opened in 1986 and reopened on 5 October 2018 after a $65 million donor-funded renovation.",
-    "inside": "Basketball arena, Hall of Fame, and 360-degree concourse",
+    "desc": "Athletic performance facility completed in 2016 and named for longtime football coach Andy Talley.",
+    "inside": "Football locker room, strength and conditioning, and sports medicine spaces",
     "sources": [
-      "OpenStreetMap way/27925504",
-      "https://villanova.com/sports/2024/8/5/finneran-pavilion.aspx",
-      "https://www.villanova.edu/university/campus-transformation/past-projects.html"
+      "OpenStreetMap way/575589679",
+      "https://villanova.com/sports/2024/7/16/andrew-j-talley-athletic-center.aspx",
+      "https://www.villanova.edu/content/dam/villanova/conferenceservices/documents/Campus%20Map%20and%20Directions%202024.pdf"
     ]
   },
   {
-    "match_osm": "way/27925494",
-    "match_name": "Villanova Stadium",
-    "name": "Villanova Stadium",
-    "category": "Athletics",
-    "desc": "Built in 1927, Villanova Stadium is home to football, men's and women's lacrosse, men's and women's track and field, and intramurals. The stadium seats 12,500; football and lacrosse play on Goodreau Field, and the track is the Elliott Track.",
-    "inside": "Stadium seating, Goodreau Field, and Elliott Track",
+    "match_osm": "way/27030845",
+    "match_name": "Austin Hall",
+    "name": "Austin Hall",
+    "category": "Residence",
+    "desc": "Residence hall built in 1923 between Dougherty and St. Rita halls.",
+    "inside": "Undergraduate residence rooms and Office of Undergraduate Admission",
     "sources": [
-      "OpenStreetMap way/27925494",
-      "https://villanova.com/sports/2024/7/16/villanova-stadium.aspx",
-      "https://www.villanova.edu/university/fitness-recreation/facilities.html"
-    ]
-  },
-  {
-    "match_osm": "way/23547547",
-    "match_name": "Connelly Center",
-    "name": "Connelly Center",
-    "category": "Dining",
-    "desc": "A 67,000-square-foot facility known as the campus living room and the central gathering space for the Villanova community. It includes lounges, the Villanova Room, Emily C. Riley Commons, the Cinema, and dining such as Nova Noodle Co., a sushi counter, and a Wawa.",
-    "inside": "Lounges, cinema, event rooms, and dining venues",
-    "sources": [
-      "OpenStreetMap way/23547547",
-      "https://www.villanova.edu/university/auxiliary/connelly-center.html",
-      "https://www.villanova.edu/university/conference-services/university-facilities.html"
+      "OpenStreetMap way/27030845",
+      "https://www.villanova.edu/university/residence-life/residence-halls/austin-hall.html",
+      "https://www.villanova.edu/content/dam/villanova/conferenceservices/documents/Campus%20Map%20and%20Directions%202024.pdf"
     ]
   },
   {
@@ -96,27 +56,50 @@
     "match_name": "Bartley Hall",
     "name": "Bartley Hall",
     "category": "Academic",
-    "desc": "Home of the Villanova School of Business. The Dean's Office, undergraduate and graduate program offices, and VSB academic departments are located in Bartley Hall.",
-    "inside": "Villanova School of Business offices, classrooms, and atrium",
+    "desc": "Academic building for the Villanova School of Business.",
+    "inside": "Villanova School of Business classrooms and offices",
     "sources": [
       "OpenStreetMap way/23529504",
-      "https://www.villanova.edu/university/business/about-vsb/contact.html",
-      "https://www.villanova.edu/content/dam/villanova/conferenceservices/documents/Campus%20Map%20and%20Directions%202024.pdf",
-      "https://www.villanova.edu/university/business/academics/undergraduate-programs/professional-development/annual-corporate-sponsorship-program.html"
+      "https://www.villanova.edu/university/contact-us.html",
+      "https://www.villanova.edu/content/dam/villanova/conferenceservices/documents/Campus%20Map%20and%20Directions%202024.pdf"
     ]
   },
   {
-    "match_osm": "way/23529508",
-    "match_name": "Mendel Hall",
-    "name": "Mendel Hall",
-    "category": "Academic",
-    "desc": "Villanova's Mendel Science Center, named for Augustinian scientist Gregor Mendel, is where faculty and students teach, study, and carry out research in the natural and physical sciences. The Biology Department is housed in Mendel Hall, and the center includes observatories used by Astrophysics and Planetary Sciences.",
-    "inside": "Science teaching and research labs, including Biology and Astrophysics facilities",
+    "match_osm": "way/34362790",
+    "match_name": "Burns Hall",
+    "name": "Burns Hall",
+    "category": "Worship",
+    "desc": "West Campus manor house acquired in 1978 as part of the former Morris Estate development.",
+    "inside": "Augustinian Fray Luis de Leon friary community residence",
     "sources": [
-      "OpenStreetMap way/23529508",
-      "https://www.villanova.edu/university/events/mendel-medal/legacy.html",
-      "https://www.villanova.edu/university/liberal-arts-sciences/programs/biology.html",
-      "https://www.villanova.edu/university/liberal-arts-sciences/programs/astrophysics-planetary-science/undergraduate-program.html",
+      "OpenStreetMap way/34362790",
+      "https://exhibits.library.villanova.edu/archive/sesquicentennial-celebration-historical-exhibit/1968-1985/burns-hall",
+      "https://archphila.org/religious/religious-communities-of-men/"
+    ]
+  },
+  {
+    "match_osm": "way/27925454",
+    "match_name": "Caughlin Hall",
+    "name": "Caughlin Hall",
+    "category": "Residence",
+    "desc": "Twin residence hall opened in 1988 alongside McGuire Hall.",
+    "inside": "Undergraduate residence rooms",
+    "sources": [
+      "OpenStreetMap way/27925454",
+      "https://www.villanova.edu/university/residence-life/residence-halls/caughlin-hall.html",
+      "https://www.villanova.edu/content/dam/villanova/conferenceservices/documents/Campus%20Map%20and%20Directions%202024.pdf"
+    ]
+  },
+  {
+    "match_osm": "way/26314841",
+    "match_name": "Center for Engineering Education and Research",
+    "name": "Center for Engineering Education and Research",
+    "category": "Academic",
+    "desc": "College of Engineering facility commonly called CEER on the main campus, opened in 1997.",
+    "inside": "College of Engineering classrooms, laboratories, and offices",
+    "sources": [
+      "OpenStreetMap way/26314841",
+      "https://www.villanova.edu/university/engineering.html",
       "https://www.villanova.edu/content/dam/villanova/conferenceservices/documents/Campus%20Map%20and%20Directions%202024.pdf"
     ]
   },
@@ -125,112 +108,38 @@
     "match_name": "Charles Widger School of Law",
     "name": "Charles Widger School of Law",
     "category": "Academic",
-    "desc": "The law school building, named John F. Scarpa Hall, is home to the Villanova University Charles Widger School of Law, including the Commons, library, research centers, career strategy office, and classrooms. The building was completed in 2009 and later named for John F. Scarpa.",
-    "inside": "Law school library, classrooms, clinics, and offices",
+    "desc": "Law school complex on West Campus.",
+    "inside": "Charles Widger School of Law classrooms, clinics, and offices",
     "sources": [
       "OpenStreetMap way/575589669",
-      "https://www.villanova.edu/university/law/admissions/visit-us.html",
-      "https://www.villanova.edu/university/law/about/contact-us.html",
-      "https://www.villanova.edu/university/sustainability/around-campus/buildings/leed-certified.html"
+      "https://www.villanova.edu/university/contact-us.html",
+      "https://www.villanova.edu/content/dam/villanova/conferenceservices/documents/Campus%20Map%20and%20Directions%202024.pdf"
     ]
   },
   {
-    "match_osm": "way/23547271",
-    "match_name": "Dougherty Hall",
-    "name": "Dougherty Hall",
+    "match_osm": "way/574627789",
+    "match_name": "Chemical Engineering Building",
+    "name": "Chemical Engineering Building",
+    "category": "Academic",
+    "desc": "Chemical engineering building completed in 1947 on Mendel Field.",
+    "inside": "Chemical engineering classrooms and laboratories",
+    "sources": [
+      "OpenStreetMap way/574627789",
+      "https://exhibits.library.villanova.edu/archive/sesquicentennial-celebration-historical-exhibit/1945-1950/chemical-engineering-building-1947",
+      "https://www.villanova.edu/content/dam/villanova/conferenceservices/documents/Campus%20Map%20and%20Directions%202024.pdf"
+    ]
+  },
+  {
+    "match_osm": "way/23547547",
+    "match_name": "Connelly Center",
+    "name": "Connelly Center",
     "category": "Dining",
-    "desc": "Dougherty Hall is the largest of Villanova's three full-service dining halls and offers all-you-care-to-eat menus, including vegan and vegetarian options. Cafe Nova on the first floor is also located in the building.",
-    "inside": "Dougherty Dining Hall and Cafe Nova",
+    "desc": "67,000-square-foot student center and central gathering space on main campus.",
+    "inside": "Student dining venues, lounges, and event spaces",
     "sources": [
-      "OpenStreetMap way/23547271",
-      "https://www.villanova.edu/university/dining/where-to-eat/dougherty-hall.html",
-      "https://www.villanova.edu/university/dining/where-to-eat/cafe-nova.html",
-      "https://www.villanova.edu/university/dining/where-to-eat.html"
-    ]
-  },
-  {
-    "match_osm": "way/23547566",
-    "match_name": "Alumni Hall",
-    "name": "Alumni Hall",
-    "category": "Residence",
-    "desc": "A traditional residence hall housing approximately 110 students. The east wing dates to 1848 and is the oldest structure on the Villanova campus; the building was remodeled in 1920 and renamed Alumni Hall for graduates who supported that renovation.",
-    "inside": "Residence hall rooms and study lounges",
-    "sources": [
-      "OpenStreetMap way/23547566",
-      "https://www.villanova.edu/university/residence-life/residence-halls/alumni-hall.html",
-      "https://www.villanova.edu/university/residence-life/residence-halls.html"
-    ]
-  },
-  {
-    "match_osm": "way/23131431",
-    "match_name": "Stanford Hall",
-    "name": "Stanford Hall",
-    "category": "Residence",
-    "desc": "Opened in 1971, Stanford Hall is the largest and tallest of Villanova's residence halls and houses approximately 520 students. It is named for Rev. Edward V. Stanford, OSA, University president from 1932 to 1944.",
-    "inside": "Residence hall rooms, lounges, and a basement fitness center",
-    "sources": [
-      "OpenStreetMap way/23131431",
-      "https://www.villanova.edu/university/residence-life/residence-halls/stanford-hall.html"
-    ]
-  },
-  {
-    "match_osm": "way/26944736",
-    "match_name": "Sullivan Hall",
-    "name": "Sullivan Hall",
-    "category": "Residence",
-    "desc": "A traditional residence hall housing approximately 400 students, adjacent to Bartley Hall. Constructed in 1954, Sullivan is named for Rev. Mortimer A. Sullivan, OSA, and with Sheehan Hall forms part of the campus Quad.",
-    "inside": "Residence hall rooms and study lounge",
-    "sources": [
-      "OpenStreetMap way/26944736",
-      "https://www.villanova.edu/university/residence-life/residence-halls/sullivan-hall.html"
-    ]
-  },
-  {
-    "match_osm": "way/26944737",
-    "match_name": "Sheehan Hall",
-    "name": "Sheehan Hall",
-    "category": "Residence",
-    "desc": "A traditional residence hall housing approximately 400 students, adjacent to Bartley Hall. Constructed in 1957, Sheehan is named for Rev. John T. Sheehan and with Sullivan Hall forms part of the campus Quad.",
-    "inside": "Residence hall rooms and study lounge",
-    "sources": [
-      "OpenStreetMap way/26944737",
-      "https://www.villanova.edu/university/residence-life/residence-halls/sheehan-hall.html"
-    ]
-  },
-  {
-    "match_osm": "way/24007126",
-    "match_name": "Good Counsel Hall",
-    "name": "Good Counsel Hall",
-    "category": "Residence",
-    "desc": "A traditional residence hall that traditionally houses 240 residents in double rooms. Constructed in 1969, it was originally built to house women after Villanova became coeducational in 1968.",
-    "inside": "Residence hall rooms and lounges",
-    "sources": [
-      "OpenStreetMap way/24007126",
-      "https://www.villanova.edu/university/residence-life/residence-halls/good-counsel-hall.html"
-    ]
-  },
-  {
-    "match_osm": "way/28800407",
-    "match_name": "Farley Hall",
-    "name": "Farley Hall",
-    "category": "Residence",
-    "desc": "A West Campus apartment building for sophomores, juniors, and seniors, with four residents per apartment. It is named for Marguerite M. Farley, Ed.D., former chair of Communication at Villanova.",
-    "inside": "Upperclass apartment units, lounges, and a basement fitness center",
-    "sources": [
-      "OpenStreetMap way/28800407",
-      "https://www.villanova.edu/university/residence-life/residence-halls/farley-hall.html"
-    ]
-  },
-  {
-    "match_osm": "way/28807485",
-    "match_name": "O'Dwyer Hall",
-    "name": "O'Dwyer Hall",
-    "category": "Residence",
-    "desc": "A traditional residence hall on the southwestern edge of campus that traditionally houses 50 to 70 students. It is named for Rev. John P. O'Dwyer, the first president of the University.",
-    "inside": "Residence hall rooms and a first-floor study lounge",
-    "sources": [
-      "OpenStreetMap way/28807485",
-      "https://www.villanova.edu/university/residence-life/residence-halls/odwyer-hall.html"
+      "OpenStreetMap way/23547547",
+      "https://www.villanova.edu/university/auxiliary/connelly-center.html",
+      "https://www.villanova.edu/content/dam/villanova/conferenceservices/documents/Campus%20Map%20and%20Directions%202024.pdf"
     ]
   },
   {
@@ -238,12 +147,64 @@
     "match_name": "Corr Hall",
     "name": "Corr Hall",
     "category": "Residence",
-    "desc": "Built in 1914 to house the Augustinian seminary, Corr Hall now houses approximately 50 students in single rooms and provides office space for Student Life UNITAS. It is named for benefactor Bernard Corr (1828-1912) and includes the Corr Hall Chapel.",
-    "inside": "Single residence rooms, UNITAS offices, and Corr Hall Chapel",
+    "desc": "Residence hall built in 1914, originally for the Augustinian seminary.",
+    "inside": "Undergraduate residence rooms and UNITAS Office of Belonging and Inclusion",
     "sources": [
       "OpenStreetMap way/29008367",
       "https://www.villanova.edu/university/residence-life/residence-halls/corr-hall.html",
-      "https://www.villanova.edu/university/mission-ministry/prayer-worship/sacred-spaces.html"
+      "https://www.villanova.edu/content/dam/villanova/conferenceservices/documents/Campus%20Map%20and%20Directions%202024.pdf"
+    ]
+  },
+  {
+    "match_osm": "way/575589677",
+    "match_name": "Davis Center for Athletics & Fitness",
+    "name": "Davis Center for Athletics & Fitness",
+    "category": "Athletics",
+    "desc": "Three-story athletics and fitness building on Ithan Avenue, opened in 2007.",
+    "inside": "Basketball practice facilities and campus recreation fitness center",
+    "sources": [
+      "OpenStreetMap way/575589677",
+      "https://villanova.com/sports/2024/7/16/davis-center-for-athletics-and-fitness.aspx",
+      "https://www.villanova.edu/university/fitness-recreation/facilities.html"
+    ]
+  },
+  {
+    "match_osm": "way/28807481",
+    "match_name": "Delurey Hall",
+    "name": "Delurey Hall",
+    "category": "Residence",
+    "desc": "Southwest campus residence hall adjacent to Drosdick Hall.",
+    "inside": "Undergraduate residence rooms",
+    "sources": [
+      "OpenStreetMap way/28807481",
+      "https://www.villanova.edu/university/residence-life/residence-halls/delurey-hall.html",
+      "https://www.villanova.edu/content/dam/villanova/conferenceservices/documents/Campus%20Map%20and%20Directions%202024.pdf"
+    ]
+  },
+  {
+    "match_osm": "way/24007125",
+    "match_name": "Donahue Hall",
+    "name": "Donahue Hall",
+    "category": "Dining",
+    "desc": "South Campus building centered on first-year dining and retail food service.",
+    "inside": "The Court at Donahue dining hall and Donahue Market",
+    "sources": [
+      "OpenStreetMap way/24007125",
+      "https://www.villanova.edu/university/dining/where-to-eat/donahue-court.html",
+      "https://www.villanova.edu/university/dining/where-to-eat/donahue-market.html"
+    ]
+  },
+  {
+    "match_osm": "way/23547271",
+    "match_name": "Dougherty Hall",
+    "name": "Dougherty Hall",
+    "category": "Dining",
+    "desc": "Main-campus building with residence dining and student life offices.",
+    "inside": "Dougherty Dining Hall and Dean of Students Office",
+    "sources": [
+      "OpenStreetMap way/23547271",
+      "https://studenthandbook.villanova.edu/dining-services",
+      "https://www.villanova.edu/university/contact-us.html"
     ]
   },
   {
@@ -251,27 +212,167 @@
     "match_name": "Driscoll Hall",
     "name": "Driscoll Hall",
     "category": "Academic",
-    "desc": "Home of the M. Louise Fitzpatrick College of Nursing. The building was finished in 2008 and received LEED Gold certification; nursing students use clinical and teaching resources in Driscoll Hall.",
-    "inside": "College of Nursing classrooms, labs, chapel, and offices",
+    "desc": "Home of the M. Louise Fitzpatrick College of Nursing, completed in 2008.",
+    "inside": "Nursing college offices, classrooms, and simulation laboratories",
     "sources": [
       "OpenStreetMap way/575589689",
-      "https://www.villanova.edu/university/nursing.html",
       "https://www.villanova.edu/university/sustainability/around-campus/buildings/leed-certified.html",
-      "https://www.villanova.edu/university/mission-ministry/prayer-worship/sacred-spaces.html",
       "https://www.villanova.edu/content/dam/villanova/conferenceservices/documents/Campus%20Map%20and%20Directions%202024.pdf"
     ]
   },
   {
-    "match_osm": "way/574627788",
-    "match_name": "White Hall",
-    "name": "White Hall",
-    "category": "Academic",
-    "desc": "The former Chemical Engineering Annex of 1974, renamed White Hall in 1997 for Dr. Robert E. White, a longtime chemistry professor and chemical engineering chair. Villanova Engineering records that White Hall was constructed to house the Department of Chemical Engineering.",
-    "inside": "Chemical engineering classrooms, labs, and faculty offices",
+    "match_osm": "way/29007841",
+    "match_name": "Facilities Management Building",
+    "name": "Facilities Management Building",
+    "category": "Admin",
+    "desc": "Headquarters for Villanova Facilities Management on the edge of main campus.",
     "sources": [
-      "OpenStreetMap way/574627788",
-      "https://exhibits.library.villanova.edu/archive/sesquicentennial-celebration-historical-exhibit/1968-1985/chemical-engineering-annex-1974",
-      "https://www.villanova.edu/university/engineering/about-us/alumni/awards-reception.html"
+      "OpenStreetMap way/29007841",
+      "https://www.villanova.edu/villanova/fmo.html",
+      "https://www.villanova.edu/content/dam/villanova/conferenceservices/documents/Campus%20Map%20and%20Directions%202024.pdf"
+    ]
+  },
+  {
+    "match_osm": "way/23529512",
+    "match_name": "Falvey Memorial Library",
+    "name": "Falvey Memorial Library",
+    "category": "Library",
+    "desc": "Villanova University's main library on the main campus quad.",
+    "inside": "Main library collections and study spaces",
+    "sources": [
+      "OpenStreetMap way/23529512",
+      "https://library.villanova.edu/",
+      "https://www.villanova.edu/content/dam/villanova/conferenceservices/documents/Campus%20Map%20and%20Directions%202024.pdf"
+    ]
+  },
+  {
+    "match_osm": "way/28800407",
+    "match_name": "Farley Hall",
+    "name": "Farley Hall",
+    "category": "Residence",
+    "desc": "West Campus apartment residence for sophomores, juniors, and seniors.",
+    "inside": "Upperclass apartment residence units",
+    "sources": [
+      "OpenStreetMap way/28800407",
+      "https://www.villanova.edu/university/residence-life/residence-halls/farley-hall.html",
+      "https://www.villanova.edu/content/dam/villanova/conferenceservices/documents/Campus%20Map%20and%20Directions%202024.pdf"
+    ]
+  },
+  {
+    "match_osm": "way/23557508",
+    "match_name": "Fedigan Hall",
+    "name": "Fedigan Hall",
+    "category": "Residence",
+    "desc": "Three-story residence hall built in 1929 beside Tolentine and Drosdick halls.",
+    "inside": "Undergraduate residence rooms",
+    "sources": [
+      "OpenStreetMap way/23557508",
+      "https://www.villanova.edu/university/residence-life/residence-halls/fedigan-hall.html",
+      "https://www.villanova.edu/content/dam/villanova/conferenceservices/documents/Campus%20Map%20and%20Directions%202024.pdf"
+    ]
+  },
+  {
+    "match_osm": "way/27925504",
+    "match_name": "Finneran Pavilion",
+    "name": "Finneran Pavilion",
+    "category": "Athletics",
+    "desc": "Basketball arena on the athletics campus; reopened in 2018 after a major renovation.",
+    "inside": "Basketball arena and event seating",
+    "sources": [
+      "OpenStreetMap way/27925504",
+      "https://www.villanova.edu/university/campus-transformation/past-projects.html",
+      "https://www.villanova.edu/university/fitness-recreation/facilities.html"
+    ]
+  },
+  {
+    "match_osm": "way/28355186",
+    "match_name": "Gallen Hall",
+    "name": "Gallen Hall",
+    "category": "Residence",
+    "desc": "West Campus apartment building for upperclass students.",
+    "inside": "Upperclass apartment residence units",
+    "sources": [
+      "OpenStreetMap way/28355186",
+      "https://www.villanova.edu/university/residence-life/residence-halls/gallen-hall.html",
+      "https://www.villanova.edu/content/dam/villanova/conferenceservices/documents/Campus%20Map%20and%20Directions%202024.pdf"
+    ]
+  },
+  {
+    "match_osm": "way/29008082",
+    "match_name": "Garey Hall",
+    "name": "Garey Hall",
+    "category": "Admin",
+    "desc": "West Campus building housing multiple student and campus services.",
+    "inside": "Department of Public Safety, Career Center, and Center for Research and Fellowships",
+    "sources": [
+      "OpenStreetMap way/29008082",
+      "https://www.villanova.edu/university/contact-us.html",
+      "https://www.villanova.edu/content/dam/villanova/publicsafety/documents/annual-safety-report-2026.pdf"
+    ]
+  },
+  {
+    "match_osm": "way/24007126",
+    "match_name": "Good Counsel Hall",
+    "name": "Good Counsel Hall",
+    "category": "Residence",
+    "desc": "Residence hall constructed in 1969 for women students after coeducation began.",
+    "inside": "Undergraduate residence rooms",
+    "sources": [
+      "OpenStreetMap way/24007126",
+      "https://www.villanova.edu/university/residence-life/residence-halls/good-counsel-hall.html",
+      "https://www.villanova.edu/content/dam/villanova/conferenceservices/documents/Campus%20Map%20and%20Directions%202024.pdf"
+    ]
+  },
+  {
+    "match_osm": "way/40532668",
+    "match_name": "Greenhouse",
+    "name": "Greenhouse",
+    "category": "Academic",
+    "desc": "Climate-controlled greenhouse used for teaching and faculty and student research plants.",
+    "inside": "Greenhouse growing space for instruction and research",
+    "sources": [
+      "OpenStreetMap way/40532668",
+      "https://www.villanova.edu/university/liberal-arts-sciences/scholarship/research/facilities.html",
+      "https://www.villanova.edu/content/dam/villanova/conferenceservices/documents/Campus%20Map%20and%20Directions%202024.pdf"
+    ]
+  },
+  {
+    "match_osm": "way/26944735",
+    "match_name": "Health Services Building",
+    "name": "Health Services Building",
+    "category": "Admin",
+    "desc": "Campus health and counseling hub east of the main quad.",
+    "inside": "Student Health Center and University Counseling Center",
+    "sources": [
+      "OpenStreetMap way/26944735",
+      "https://www.villanova.edu/university/student-life/staff.html",
+      "https://www.villanova.edu/content/dam/villanova/conferenceservices/documents/Campus%20Map%20and%20Directions%202024.pdf"
+    ]
+  },
+  {
+    "match_osm": "way/27896183",
+    "match_name": "Jackson Hall",
+    "name": "Jackson Hall",
+    "category": "Residence",
+    "desc": "West Campus apartment residence named for Rev. Owen Raymond Jackson, O.S.A.",
+    "inside": "Upperclass apartment residence units",
+    "sources": [
+      "OpenStreetMap way/27896183",
+      "https://www.villanova.edu/university/residence-life/residence-halls/jackson-hall.html",
+      "https://www.villanova.edu/content/dam/villanova/conferenceservices/documents/Campus%20Map%20and%20Directions%202024.pdf"
+    ]
+  },
+  {
+    "match_osm": "way/864843280",
+    "match_name": "John and Joan Mullen Center for the Performing Arts",
+    "name": "John and Joan Mullen Center for the Performing Arts",
+    "category": "Academic",
+    "desc": "85,000-square-foot performing arts center completed in spring 2020.",
+    "inside": "Theatre, dance, and studio arts performance and teaching spaces",
+    "sources": [
+      "OpenStreetMap way/864843280",
+      "https://www.villanova.edu/university/mullencenter/about.html",
+      "https://www.villanova.edu/content/dam/villanova/conferenceservices/documents/Campus%20Map%20and%20Directions%202024.pdf"
     ]
   },
   {
@@ -279,40 +380,140 @@
     "match_name": "John Barry Hall",
     "name": "John Barry Hall",
     "category": "Academic",
-    "desc": "Villanova's Naval Reserve Officer Training Corps building, named for Commodore John Barry. The Naval Science Office is in John Barry Hall, and the building includes a prayer and meditation room.",
-    "inside": "NROTC Naval Science offices and classrooms",
+    "desc": "Building named for Commodore John Barry that houses Villanova Navy ROTC.",
+    "inside": "Navy ROTC program and classrooms",
     "sources": [
       "OpenStreetMap way/26314863",
-      "https://www.villanova.edu/university/mission-ministry/prayer-worship/sacred-spaces.html",
-      "https://villanova.edu/villanova/artsci/nrotc/prospective_students.html",
-      "https://villanova.edu/villanova/media/pressreleases/2009/0506.html"
+      "https://www.villanova.edu/university/contact-us.html",
+      "https://www.villanova.edu/content/dam/villanova/conferenceservices/documents/Campus%20Map%20and%20Directions%202024.pdf"
     ]
   },
   {
-    "match_osm": "way/29008082",
-    "match_name": "Garey Hall",
-    "name": "Garey Hall",
-    "category": "Academic",
-    "desc": "Garey Hall was built as the home of the Villanova School of Law and named for lawyer and benefactor Eugene Lester Garey. The Department of Public Safety is now located at Garey Hall, and University offices list Career Management and Parking there as well.",
-    "inside": "Public Safety, Career Management, and parking offices",
+    "match_osm": "way/23557515",
+    "match_name": "Katharine Hall",
+    "name": "Katharine Hall",
+    "category": "Residence",
+    "desc": "Twin residence hall opened in 1985 alongside St. Monica Hall.",
+    "inside": "Undergraduate residence rooms",
     "sources": [
-      "OpenStreetMap way/29008082",
-      "https://exhibits.library.villanova.edu/archive/sesquicentennial-celebration-historical-exhibit/1950-1960/garey-hall",
-      "https://www.villanova.edu/university/public-safety/about.html",
-      "https://villanova.edu/university/professional-studies/villanova-cps-experience/advising/academic_support_professional_education/campus_services_pe.html"
+      "OpenStreetMap way/23557515",
+      "https://www.villanova.edu/university/residence-life/residence-halls/katharine-hall.html",
+      "https://www.villanova.edu/content/dam/villanova/conferenceservices/documents/Campus%20Map%20and%20Directions%202024.pdf"
     ]
   },
   {
-    "match_osm": "way/23547361",
-    "match_name": "Vasey Hall",
-    "name": "Vasey Hall",
+    "match_osm": "way/28355173",
+    "match_name": "Kennedy Hall",
+    "name": "Kennedy Hall",
     "category": "Academic",
-    "desc": "Built in 1930 as the Commerce and Finance Building and later named for Augustinian provincial Rev. Nicolas J. Vasey. Villanova's campus transformation page describes Vasey Hall as a dedicated hub and community space for graduate and adult learners; the 2024 campus map lists the College of Professional Studies here.",
-    "inside": "Graduate and adult-learner hub for the College of Professional Studies",
+    "desc": "Former Kennedy Hall site at the center of campus; Villanova announced in 2023 plans to replace it with the new Falvey Library at Vic Maggitti Hall.",
     "sources": [
-      "OpenStreetMap way/23547361",
-      "https://exhibits.library.villanova.edu/archive/sesquicentennial-celebration-historical-exhibit/1920-1932/vasey-hall-built-1930",
-      "https://www.villanova.edu/university/campus-transformation.html",
+      "OpenStreetMap way/28355173",
+      "https://www.villanova.edu/university/media/press-releases/2023/vic-maggitti-hall.html",
+      "https://www.villanova.edu/content/dam/villanova/conferenceservices/documents/Campus%20Map%20and%20Directions%202024.pdf"
+    ]
+  },
+  {
+    "match_osm": "way/28800398",
+    "match_name": "Klekotka Hall",
+    "name": "Klekotka Hall",
+    "category": "Residence",
+    "desc": "West Campus apartment residence named for former Villanova president Rev. John A. Klekotka, O.S.A.",
+    "inside": "Upperclass apartment residence units",
+    "sources": [
+      "OpenStreetMap way/28800398",
+      "https://www.villanova.edu/university/residence-life/residence-halls/klekotka-hall.html",
+      "https://www.villanova.edu/content/dam/villanova/conferenceservices/documents/Campus%20Map%20and%20Directions%202024.pdf"
+    ]
+  },
+  {
+    "match_osm": "way/24007121",
+    "match_name": "McGuire Hall",
+    "name": "McGuire Hall",
+    "category": "Residence",
+    "desc": "Twin residence hall opened in 1988 alongside Caughlin Hall.",
+    "inside": "Undergraduate residence rooms",
+    "sources": [
+      "OpenStreetMap way/24007121",
+      "https://www.villanova.edu/university/residence-life/residence-halls/mcguire-hall.html",
+      "https://www.villanova.edu/content/dam/villanova/conferenceservices/documents/Campus%20Map%20and%20Directions%202024.pdf"
+    ]
+  },
+  {
+    "match_osm": "way/23529508",
+    "match_name": "Mendel Hall",
+    "name": "Mendel Hall",
+    "category": "Academic",
+    "desc": "Mendel Science Center, the College of Liberal Arts and Sciences science complex on Mendel Field.",
+    "inside": "College of Liberal Arts and Sciences science teaching and research spaces",
+    "sources": [
+      "OpenStreetMap way/23529508",
+      "https://www.villanova.edu/university/liberal-arts-sciences/programs/physics.html",
+      "https://www.villanova.edu/content/dam/villanova/conferenceservices/documents/Campus%20Map%20and%20Directions%202024.pdf"
+    ]
+  },
+  {
+    "match_osm": "way/28807527",
+    "match_name": "Middleton Hall",
+    "name": "Middleton Hall",
+    "category": "Academic",
+    "desc": "Named for Villanova's first college librarian, Rev. Thomas C. Middleton, O.S.A.",
+    "inside": "Office of International Studies and research administration offices",
+    "sources": [
+      "OpenStreetMap way/28807527",
+      "https://library.villanova.edu/about-falvey/overview/falvey-library-history",
+      "https://www.villanova.edu/university/research-scholarship/research-administration.html"
+    ]
+  },
+  {
+    "match_osm": "way/28807482",
+    "match_name": "Military Sciences Building",
+    "name": "Military Sciences Building",
+    "category": "Academic",
+    "desc": "Home of Army ROTC instruction on the Villanova campus.",
+    "inside": "Army ROTC offices and classrooms",
+    "sources": [
+      "OpenStreetMap way/28807482",
+      "https://www.villanova.edu/content/dam/villanova/provost/Catalogs/undergraduate-catalog-2425.pdf",
+      "https://www.villanova.edu/content/dam/villanova/conferenceservices/documents/Campus%20Map%20and%20Directions%202024.pdf"
+    ]
+  },
+  {
+    "match_osm": "way/27030931",
+    "match_name": "Moriarity Hall",
+    "name": "Moriarity Hall",
+    "category": "Residence",
+    "desc": "Residence hall on Lancaster Avenue across from St. Thomas of Villanova Church, opened as a dormitory in 1963.",
+    "inside": "Undergraduate residence rooms",
+    "sources": [
+      "OpenStreetMap way/27030931",
+      "https://www.villanova.edu/university/residence-life/residence-halls/moriarty-hall.html",
+      "https://www.villanova.edu/content/dam/villanova/conferenceservices/documents/Campus%20Map%20and%20Directions%202024.pdf"
+    ]
+  },
+  {
+    "match_osm": "way/28800392",
+    "match_name": "Moulden Hall",
+    "name": "Moulden Hall",
+    "category": "Residence",
+    "desc": "West Campus apartment residence named for William and Julia Moulden of the Belle-Air estate.",
+    "inside": "Upperclass apartment residence units",
+    "sources": [
+      "OpenStreetMap way/28800392",
+      "https://www.villanova.edu/university/residence-life/residence-halls/moulden-hall.html",
+      "https://www.villanova.edu/content/dam/villanova/conferenceservices/documents/Campus%20Map%20and%20Directions%202024.pdf"
+    ]
+  },
+  {
+    "match_osm": "way/28807485",
+    "match_name": "O'Dwyer Hall",
+    "name": "O'Dwyer Hall",
+    "category": "Residence",
+    "desc": "Southwest campus residence hall named for Villanova's first president, Rev. John P. O'Dwyer, O.S.A.",
+    "inside": "Undergraduate residence rooms",
+    "sources": [
+      "OpenStreetMap way/28807485",
+      "https://www.villanova.edu/university/residence-life/residence-halls/odwyer-hall.html",
       "https://www.villanova.edu/content/dam/villanova/conferenceservices/documents/Campus%20Map%20and%20Directions%202024.pdf"
     ]
   },
@@ -321,114 +522,11 @@
     "match_name": "Old Falvey Hall",
     "name": "Old Falvey Hall",
     "category": "Library",
-    "desc": "The older wing of the former Falvey Library complex, identified on University maps as Old Falvey Library. University event listings place the Institute for Innovation and Entrepreneurship Idea Lab in Old Falvey.",
-    "inside": "Former library wing; Idea Lab listed at Old Falvey",
+    "desc": "Original 1949 Villanova College library building, now the Old Falvey wing adjoining Falvey Memorial Library.",
     "sources": [
       "OpenStreetMap way/23529521",
-      "https://www.villanova.edu/university/events/planning/venue-vu/area-contacts.html",
-      "https://www.villanova.edu/content/dam/villanova/conferenceservices/documents/Campus%20Map%20and%20Directions%202024.pdf",
-      "https://library.villanova.edu/using-the-library/access/falvey-library-building-locations-directions"
-    ]
-  },
-  {
-    "match_osm": "way/864843280",
-    "match_name": "John and Joan Mullen Center for the Performing Arts",
-    "name": "John and Joan Mullen Center for the Performing Arts",
-    "category": "Academic",
-    "desc": "An approximately 85,000-square-foot academic building for instruction, research, and presentation of Villanova's performing arts. Completed in spring 2020, it houses the 400-seat Topper Theatre, the 200-seat Court Theatre, and the Smith Performance Lab.",
-    "inside": "Theatres, studios, classrooms, and shops for Theatre and Studio Arts",
-    "sources": [
-      "OpenStreetMap way/864843280",
-      "https://www.villanova.edu/university/mullencenter/about.html",
-      "https://www.villanova.edu/university/campus-transformation/past-projects.html"
-    ]
-  },
-  {
-    "match_osm": "way/575589677",
-    "match_name": "Davis Center for Athletics & Fitness",
-    "name": "Davis Center for Athletics & Fitness",
-    "category": "Athletics",
-    "desc": "A three-story, 55,000-square-foot athletics and fitness building on Ithan Avenue in front of Finneran Pavilion. The first two floors serve basketball offices, practice courts, and sports medicine; the third floor is a recreation fitness center open to the Villanova community.",
-    "inside": "Basketball facilities and a community fitness center",
-    "sources": [
-      "OpenStreetMap way/575589677",
-      "https://villanova.com/sports/2024/7/16/davis-center-for-athletics-and-fitness.aspx",
-      "https://www.villanova.edu/university/fitness-recreation/facilities.html"
-    ]
-  },
-  {
-    "match_osm": "way/575589679",
-    "match_name": "Andrew J. Talley Athletic Center",
-    "name": "Andrew J. Talley Athletic Center",
-    "category": "Athletics",
-    "desc": "Completed in 2016 and named for longtime football coach Andy Talley, this addition to Jake Nevin Field House houses sports medicine and the Howie Long Strength and Conditioning Training Center. It also includes a football locker room, coaches' offices, and academic support offices.",
-    "inside": "Sports medicine, strength training, and football offices",
-    "sources": [
-      "OpenStreetMap way/575589679",
-      "https://villanova.com/sports/2024/7/16/andrew-j-talley-athletic-center.aspx",
-      "https://www.villanova.edu/university/sustainability/around-campus/buildings/leed-certified.html"
-    ]
-  },
-  {
-    "match_osm": "way/29007904",
-    "match_name": "Structural Engineering Teaching and Research Laboratory",
-    "name": "Structural Engineering Teaching and Research Laboratory",
-    "category": "Academic",
-    "desc": "The Richard K. Faris '69 CE, '70 MSCE Structural Engineering Teaching and Research Laboratory supports full-scale and component testing of infrastructure elements for Villanova Civil and Environmental Engineering.",
-    "inside": "Reaction floor, test frames, and materials labs",
-    "sources": [
-      "OpenStreetMap way/29007904",
-      "https://www.villanova.edu/villanova/engineering/research/SETRL/setrl2.html",
-      "https://www.villanova.edu/university/engineering/academic-programs/civil-environmental/research-facilities.html"
-    ]
-  },
-  {
-    "match_osm": "way/26944735",
-    "match_name": "Health Services Building",
-    "name": "Health Services Building",
-    "category": "Academic",
-    "desc": "The Student Health Center is on the third floor of the Health Services Building at the main campus entrance on Ithan Avenue, across from the Pavilion and Bartley Hall.",
-    "inside": "Student Health Center",
-    "sources": [
-      "OpenStreetMap way/26944735",
-      "https://www.villanova.edu/university/health-services/health-center.html"
-    ]
-  },
-  {
-    "match_osm": "way/24007125",
-    "match_name": "Donahue Hall",
-    "name": "Donahue Hall",
-    "category": "Dining",
-    "desc": "Donahue Hall houses The Court at Donahue, one of Villanova's three residence dining halls, along with Donahue Market.",
-    "inside": "The Court at Donahue and Donahue Market",
-    "sources": [
-      "OpenStreetMap way/24007125",
-      "https://www.villanova.edu/university/dining/where-to-eat.html"
-    ]
-  },
-  {
-    "match_osm": "way/29009045",
-    "match_name": "Saint Rita Hall",
-    "name": "Saint Rita Hall",
-    "category": "Worship",
-    "desc": "Built in 1912, St. Rita's Hall has served as a seminary, convent, and student residence. After a 2023 renovation it became the home of Villanova's entire Mission and Ministry division, including a multifaith prayer room.",
-    "inside": "Mission and Ministry offices and a multifaith prayer room",
-    "sources": [
-      "OpenStreetMap way/29009045",
-      "https://villanova.edu/university/mission-ministry/catholic-augustinian/st-ritas.html",
-      "https://www.villanova.edu/university/campus-transformation.html"
-    ]
-  },
-  {
-    "match_osm": "way/28457376",
-    "match_name": "Saint Thomas of Villanova Monastery",
-    "name": "Saint Thomas of Villanova Monastery",
-    "category": "Worship",
-    "desc": "Home to more than 60 friars of the Order of St. Augustine. The monastery also houses the Augustinian Heritage Room, with artifacts tracing the history of the Augustinians in the United States.",
-    "inside": "Augustinian friary and Augustinian Heritage Room",
-    "sources": [
-      "OpenStreetMap way/28457376",
-      "https://www.villanova.edu/university/mission-ministry/prayer-worship/sacred-spaces.html"
+      "https://library.villanova.edu/about-falvey/overview/falvey-library-history",
+      "https://www.villanova.edu/content/dam/villanova/conferenceservices/documents/Campus%20Map%20and%20Directions%202024.pdf"
     ]
   },
   {
@@ -436,168 +534,12 @@
     "match_name": "Picotte Hall at Dundale",
     "name": "Picotte Hall at Dundale",
     "category": "Admin",
-    "desc": "The Office of the Vice President and General Counsel is located in Picotte Hall at Dundale. University event listings also identify a first-floor event space in the building.",
-    "inside": "General Counsel offices and a first-floor event space",
+    "desc": "Historic Dundale estate mansion on West Campus.",
+    "inside": "First-floor event space and university advancement offices",
     "sources": [
       "OpenStreetMap way/27896227",
-      "https://www.villanova.edu/villanova/generalcounsel.html",
-      "https://www.villanova.edu/university/events/planning/venue-vu/area-contacts.html"
-    ]
-  },
-  {
-    "match_osm": "way/27030845",
-    "match_name": "Austin Hall",
-    "name": "Austin Hall",
-    "category": "Residence",
-    "desc": "Built in 1923, Austin Hall houses approximately 90 students and is home to the Office of Undergraduate Admission on the ground floor. The east wing housed the University library until 1949.",
-    "inside": "Residence rooms and the Office of Undergraduate Admission",
-    "sources": [
-      "OpenStreetMap way/27030845",
-      "https://www.villanova.edu/university/residence-life/residence-halls/austin-hall.html"
-    ]
-  },
-  {
-    "match_osm": "way/27925454",
-    "match_name": "Caughlin Hall",
-    "name": "Caughlin Hall",
-    "category": "Residence",
-    "desc": "Caughlin and McGuire Halls are twin three-story residence halls that opened in 1988. Each traditionally houses 120 residents in double rooms.",
-    "inside": "Residence hall rooms",
-    "sources": [
-      "OpenStreetMap way/27925454",
-      "https://www.villanova.edu/university/residence-life/residence-halls/caughlin-hall.html"
-    ]
-  },
-  {
-    "match_osm": "way/24007121",
-    "match_name": "McGuire Hall",
-    "name": "McGuire Hall",
-    "category": "Residence",
-    "desc": "McGuire and Caughlin Halls are twin residence halls that opened in 1988; McGuire traditionally houses 120 residents. It is named for Rev. Francis X. McGuire, OSA, Villanova president from 1944 to 1954.",
-    "inside": "Residence hall rooms and a first-floor lounge",
-    "sources": [
-      "OpenStreetMap way/24007121",
-      "https://www.villanova.edu/university/residence-life/residence-halls/mcguire-hall.html"
-    ]
-  },
-  {
-    "match_osm": "way/28807481",
-    "match_name": "Delurey Hall",
-    "name": "Delurey Hall",
-    "category": "Residence",
-    "desc": "A traditional residence hall on the southwestern edge of campus, adjacent to Drosdick Hall, that traditionally houses 80 students. It is named for Rev. Lawrence A. Delurey, OSA, University president from 1895 to 1910.",
-    "inside": "Residence hall rooms and study lounges",
-    "sources": [
-      "OpenStreetMap way/28807481",
-      "https://www.villanova.edu/university/residence-life/residence-halls/delurey-hall.html"
-    ]
-  },
-  {
-    "match_osm": "way/23557508",
-    "match_name": "Fedigan Hall",
-    "name": "Fedigan Hall",
-    "category": "Residence",
-    "desc": "A three-story residence hall adjacent to Tolentine Hall that houses approximately 116 students. Built in 1929, it is named for former University president Rev. John J. Fedigan, OSA.",
-    "inside": "Residence hall rooms and a first-floor study lounge",
-    "sources": [
-      "OpenStreetMap way/23557508",
-      "https://www.villanova.edu/university/residence-life/residence-halls/fedigan-hall.html"
-    ]
-  },
-  {
-    "match_osm": "way/27030931",
-    "match_name": "Moriarity Hall",
-    "name": "Moriarity Hall",
-    "category": "Residence",
-    "desc": "Moriarty Hall, opened as a residence hall in 1963, stands on Lancaster Avenue across from St. Thomas of Villanova Church and traditionally houses 46 residents. It is named for Rev. Patrick Moriarty, OSA, the University's second president.",
-    "inside": "Residence hall rooms and a first-floor study lounge",
-    "sources": [
-      "OpenStreetMap way/27030931",
-      "https://www.villanova.edu/university/residence-life/residence-halls/moriarty-hall.html"
-    ]
-  },
-  {
-    "match_osm": "way/27925432",
-    "match_name": "Simpson Hall",
-    "name": "Simpson Hall",
-    "category": "Residence",
-    "desc": "The smallest of Villanova's residence halls, housing approximately 30 residents. A former private residence circa 1939, it is named for benefactor William Simpson.",
-    "inside": "Residence hall rooms and a third-floor study lounge",
-    "sources": [
-      "OpenStreetMap way/27925432",
-      "https://www.villanova.edu/university/residence-life/residence-halls/simpson-hall.html"
-    ]
-  },
-  {
-    "match_osm": "way/23557515",
-    "match_name": "Katharine Hall",
-    "name": "Katharine Hall",
-    "category": "Residence",
-    "desc": "St. Katharine and St. Monica Halls are twin four-story residences that opened in 1985. St. Katharine traditionally houses 160 students and is named for Mother Katharine Mary Drexel.",
-    "inside": "Residence hall rooms and floor lounges",
-    "sources": [
-      "OpenStreetMap way/23557515",
-      "https://www.villanova.edu/university/residence-life/residence-halls/katharine-hall.html"
-    ]
-  },
-  {
-    "match_osm": "way/23131435",
-    "match_name": "Saint Monica Hall",
-    "name": "Saint Monica Hall",
-    "category": "Residence",
-    "desc": "St. Monica and St. Katharine Halls are twin four-story residences that opened in 1985. St. Monica traditionally houses 160 students and is named for the mother of St. Augustine.",
-    "inside": "Residence hall rooms and floor lounges",
-    "sources": [
-      "OpenStreetMap way/23131435",
-      "https://www.villanova.edu/university/residence-life/residence-halls/st-monica-hall.html"
-    ]
-  },
-  {
-    "match_osm": "way/28355186",
-    "match_name": "Gallen Hall",
-    "name": "Gallen Hall",
-    "category": "Residence",
-    "desc": "A West Campus apartment building for upperclassmen, with four residents per apartment. It is named for Rev. Lawrence Gallen, OSA, a biology scholar and former vice president for academic affairs.",
-    "inside": "Upperclass apartment units",
-    "sources": [
-      "OpenStreetMap way/28355186",
-      "https://www.villanova.edu/university/residence-life/residence-halls/gallen-hall.html"
-    ]
-  },
-  {
-    "match_osm": "way/27896183",
-    "match_name": "Jackson Hall",
-    "name": "Jackson Hall",
-    "category": "Residence",
-    "desc": "A West Campus apartment building for upperclassmen, with four residents per apartment. It is named for Rev. Owen Raymond Jackson, OSA, co-founder of Villanova's Center for Peace and Justice.",
-    "inside": "Upperclass apartment units",
-    "sources": [
-      "OpenStreetMap way/27896183",
-      "https://www.villanova.edu/university/residence-life/residence-halls/jackson-hall.html"
-    ]
-  },
-  {
-    "match_osm": "way/28800398",
-    "match_name": "Klekotka Hall",
-    "name": "Klekotka Hall",
-    "category": "Residence",
-    "desc": "A West Campus apartment building for upperclassmen, with four residents per apartment. It is named for Rev. John A. Klekotka, OSA, president of Villanova College from 1959 to 1965.",
-    "inside": "Upperclass apartment units",
-    "sources": [
-      "OpenStreetMap way/28800398",
-      "https://www.villanova.edu/university/residence-life/residence-halls/klekotka-hall.html"
-    ]
-  },
-  {
-    "match_osm": "way/28800392",
-    "match_name": "Moulden Hall",
-    "name": "Moulden Hall",
-    "category": "Residence",
-    "desc": "A West Campus apartment building for upperclassmen, with four residents per apartment. It is named for William and Julia Moulden, an African-American couple who lived on the Belle Air estate and contributed to the first chapel.",
-    "inside": "Upperclass apartment units",
-    "sources": [
-      "OpenStreetMap way/28800392",
-      "https://www.villanova.edu/university/residence-life/residence-halls/moulden-hall.html"
+      "https://www.villanova.edu/university/events/planning/venue-vu/area-contacts.html",
+      "https://www.villanova.edu/university/sites/magazine/spring-2019/built-to-last.html"
     ]
   },
   {
@@ -605,11 +547,12 @@
     "match_name": "Rudolph Hall",
     "name": "Rudolph Hall",
     "category": "Residence",
-    "desc": "A West Campus apartment building for sophomores, juniors, and seniors, with four residents per apartment. It is named for Jane Rudolph, whose family owned the Belle Air estate later sold to the Augustinians.",
-    "inside": "Upperclass apartment units",
+    "desc": "West Campus apartment residence named for Jane Rudolph, former owner of the Belle-Air estate.",
+    "inside": "Upperclass apartment residence units",
     "sources": [
       "OpenStreetMap way/27896232",
-      "https://www.villanova.edu/university/residence-life/residence-halls/rudolph-hall.html"
+      "https://www.villanova.edu/university/residence-life/residence-halls/rudolph-hall.html",
+      "https://www.villanova.edu/content/dam/villanova/conferenceservices/documents/Campus%20Map%20and%20Directions%202024.pdf"
     ]
   },
   {
@@ -617,11 +560,204 @@
     "match_name": "Saint Clare Hall",
     "name": "Saint Clare Hall",
     "category": "Residence",
-    "desc": "A West Campus apartment building for upperclassmen, with four residents per apartment. It is named for Saint Clare of the Cross of Montefalco.",
-    "inside": "Upperclass apartment units",
+    "desc": "West Campus apartment residence for upperclass students.",
+    "inside": "Upperclass apartment residence units",
     "sources": [
       "OpenStreetMap way/23764444",
-      "https://www.villanova.edu/university/residence-life/residence-halls/st-clare-hall.html"
+      "https://www.villanova.edu/university/residence-life/residence-halls/st-clare-hall.html",
+      "https://www.villanova.edu/content/dam/villanova/conferenceservices/documents/Campus%20Map%20and%20Directions%202024.pdf"
+    ]
+  },
+  {
+    "match_osm": "way/23131435",
+    "match_name": "Saint Monica Hall",
+    "name": "Saint Monica Hall",
+    "category": "Residence",
+    "desc": "Twin residence hall opened in 1985 alongside St. Katharine Hall.",
+    "inside": "Undergraduate residence rooms",
+    "sources": [
+      "OpenStreetMap way/23131435",
+      "https://www.villanova.edu/university/residence-life/residence-halls/st-monica-hall.html",
+      "https://www.villanova.edu/content/dam/villanova/conferenceservices/documents/Campus%20Map%20and%20Directions%202024.pdf"
+    ]
+  },
+  {
+    "match_osm": "way/29009045",
+    "match_name": "Saint Rita Hall",
+    "name": "Saint Rita Hall",
+    "category": "Worship",
+    "desc": "Campus building renovated in 2023 to house the Division of Mission and Ministry.",
+    "inside": "Mission and Ministry division offices and multifaith prayer room",
+    "sources": [
+      "OpenStreetMap way/29009045",
+      "https://www.villanova.edu/university/mission-ministry/catholic-augustinian/st-ritas.html",
+      "https://www.villanova.edu/content/dam/villanova/conferenceservices/documents/Campus%20Map%20and%20Directions%202024.pdf"
+    ]
+  },
+  {
+    "match_osm": "way/28457376",
+    "match_name": "Saint Thomas of Villanova Monastery",
+    "name": "Saint Thomas of Villanova Monastery",
+    "category": "Worship",
+    "desc": "Monastery home to the Augustinian friars of the Province of Saint Thomas of Villanova on campus.",
+    "inside": "Augustinian Heritage Room",
+    "sources": [
+      "OpenStreetMap way/28457376",
+      "https://www.villanova.edu/university/mission-ministry/prayer-worship/sacred-spaces.html",
+      "https://www.villanova.edu/content/dam/villanova/conferenceservices/documents/Campus%20Map%20and%20Directions%202024.pdf"
+    ]
+  },
+  {
+    "match_osm": "way/26944737",
+    "match_name": "Sheehan Hall",
+    "name": "Sheehan Hall",
+    "category": "Residence",
+    "desc": "Large residence hall on the Quad beside Sullivan Hall, opened in 1957.",
+    "inside": "Undergraduate residence rooms",
+    "sources": [
+      "OpenStreetMap way/26944737",
+      "https://www.villanova.edu/university/residence-life/residence-halls/sheehan-hall.html",
+      "https://www.villanova.edu/content/dam/villanova/conferenceservices/documents/Campus%20Map%20and%20Directions%202024.pdf"
+    ]
+  },
+  {
+    "match_osm": "way/27925432",
+    "match_name": "Simpson Hall",
+    "name": "Simpson Hall",
+    "category": "Residence",
+    "desc": "Small residence hall in a converted private residence dating to about 1939.",
+    "inside": "Undergraduate residence rooms",
+    "sources": [
+      "OpenStreetMap way/27925432",
+      "https://www.villanova.edu/university/residence-life/residence-halls/simpson-hall.html",
+      "https://www.villanova.edu/content/dam/villanova/conferenceservices/documents/Campus%20Map%20and%20Directions%202024.pdf"
+    ]
+  },
+  {
+    "match_osm": "way/837494917",
+    "match_name": "St. Thomas of Villanova Church",
+    "name": "St. Thomas of Villanova Church",
+    "category": "Worship",
+    "desc": "Campus parish church serving Villanova University and the local community.",
+    "sources": [
+      "OpenStreetMap way/837494917",
+      "https://www.villanova.edu/university/mission-ministry/prayer-worship/sacred-spaces.html",
+      "https://www.villanova.edu/content/dam/villanova/conferenceservices/documents/Campus%20Map%20and%20Directions%202024.pdf"
+    ]
+  },
+  {
+    "match_osm": "way/23131431",
+    "match_name": "Stanford Hall",
+    "name": "Stanford Hall",
+    "category": "Residence",
+    "desc": "Largest Villanova residence hall (1971), housing about 520 students.",
+    "inside": "Undergraduate residence rooms and Office for Residence Life",
+    "sources": [
+      "OpenStreetMap way/23131431",
+      "https://www.villanova.edu/university/residence-life/residence-halls/stanford-hall.html",
+      "https://www.villanova.edu/university/contact-us.html"
+    ]
+  },
+  {
+    "match_osm": "way/29007920",
+    "match_name": "Steam Plant",
+    "name": "Steam Plant",
+    "category": "Other",
+    "desc": "Campus steam plant building on the northern edge of main campus.",
+    "sources": [
+      "OpenStreetMap way/29007920",
+      "https://www.villanova.edu/content/dam/villanova/conferenceservices/documents/Campus%20Map%20and%20Directions%202024.pdf"
+    ]
+  },
+  {
+    "match_osm": "way/28807377",
+    "match_name": "Stone Hall",
+    "name": "Stone Hall",
+    "category": "Admin",
+    "desc": "Building across Lancaster Avenue from Tolentine and Drosdick halls.",
+    "inside": "Environmental Health and Safety department",
+    "sources": [
+      "OpenStreetMap way/28807377",
+      "https://www.villanova.edu/villanova/fmo/ehs.html",
+      "https://www.villanova.edu/content/dam/villanova/conferenceservices/documents/Campus%20Map%20and%20Directions%202024.pdf"
+    ]
+  },
+  {
+    "match_osm": "way/29007904",
+    "match_name": "Structural Engineering Teaching and Research Laboratory",
+    "name": "Structural Engineering Teaching and Research Laboratory",
+    "category": "Academic",
+    "desc": "Engineering laboratory building on the athletics side of campus.",
+    "inside": "Structural engineering teaching and research laboratory",
+    "sources": [
+      "OpenStreetMap way/29007904",
+      "https://www.villanova.edu/university/sites/magazine/spring-2019/built-to-last.html",
+      "https://www.villanova.edu/content/dam/villanova/conferenceservices/documents/Campus%20Map%20and%20Directions%202024.pdf"
+    ]
+  },
+  {
+    "match_osm": "way/26944736",
+    "match_name": "Sullivan Hall",
+    "name": "Sullivan Hall",
+    "category": "Residence",
+    "desc": "Quad residence hall beside Sheehan Hall, opened in 1954.",
+    "inside": "Undergraduate residence rooms",
+    "sources": [
+      "OpenStreetMap way/26944736",
+      "https://www.villanova.edu/university/residence-life/residence-halls/sullivan-hall.html",
+      "https://www.villanova.edu/content/dam/villanova/conferenceservices/documents/Campus%20Map%20and%20Directions%202024.pdf"
+    ]
+  },
+  {
+    "match_osm": "way/28807398",
+    "match_name": "Technology Services Building",
+    "name": "Technology Services Building",
+    "category": "Admin",
+    "desc": "Campus administrative building on the main quad.",
+    "inside": "Bursar's Office and Office of Financial Assistance",
+    "sources": [
+      "OpenStreetMap way/28807398",
+      "https://www.villanova.edu/university/contact-us.html",
+      "https://www.villanova.edu/content/dam/villanova/conferenceservices/documents/Campus%20Map%20and%20Directions%202024.pdf"
+    ]
+  },
+  {
+    "match_osm": "way/23547093",
+    "match_name": "Tolentine Hall",
+    "name": "Tolentine Hall",
+    "category": "Academic",
+    "desc": "Historic main-campus academic building; houses the Office of the President and Office of the Provost.",
+    "inside": "Office of the President and Office of the Provost",
+    "sources": [
+      "OpenStreetMap way/23547093",
+      "https://www.villanova.edu/university/contact-us.html",
+      "https://www.villanova.edu/content/dam/villanova/conferenceservices/documents/Campus%20Map%20and%20Directions%202024.pdf"
+    ]
+  },
+  {
+    "match_osm": "way/23547361",
+    "match_name": "Vasey Hall",
+    "name": "Vasey Hall",
+    "category": "Academic",
+    "desc": "Academic building for the College of Professional Studies.",
+    "inside": "College of Professional Studies offices and classrooms",
+    "sources": [
+      "OpenStreetMap way/23547361",
+      "https://www.villanova.edu/university/contact-us.html",
+      "https://www.villanova.edu/content/dam/villanova/conferenceservices/documents/Campus%20Map%20and%20Directions%202024.pdf"
+    ]
+  },
+  {
+    "match_osm": "way/27925494",
+    "match_name": "Villanova Stadium",
+    "name": "Villanova Stadium",
+    "category": "Athletics",
+    "desc": "Outdoor stadium built in 1927, home to Villanova football, field hockey, lacrosse, and track and field.",
+    "inside": "Stadium seating, track, and playing field",
+    "sources": [
+      "OpenStreetMap way/27925494",
+      "https://www.villanova.edu/university/fitness-recreation/facilities.html",
+      "https://www.villanova.edu/content/dam/villanova/conferenceservices/documents/Campus%20Map%20and%20Directions%202024.pdf"
     ]
   },
   {
@@ -629,11 +765,25 @@
     "match_name": "Welsh Hall",
     "name": "Welsh Hall",
     "category": "Residence",
-    "desc": "A West Campus apartment building for upperclassmen, with four residents per apartment. It is named for Rev. Robert J. Welsh, OSA, University president from 1967 to 1971.",
-    "inside": "Upperclass apartment units",
+    "desc": "West Campus apartment residence named for former Villanova president Rev. Robert J. Welsh, O.S.A.",
+    "inside": "Upperclass apartment residence units",
     "sources": [
       "OpenStreetMap way/27896234",
-      "https://www.villanova.edu/university/residence-life/residence-halls/welsh-hall.html"
+      "https://www.villanova.edu/university/residence-life/residence-halls/welsh-hall.html",
+      "https://www.villanova.edu/content/dam/villanova/conferenceservices/documents/Campus%20Map%20and%20Directions%202024.pdf"
+    ]
+  },
+  {
+    "match_osm": "way/574627788",
+    "match_name": "White Hall",
+    "name": "White Hall",
+    "category": "Academic",
+    "desc": "Building connected to the Chemical Engineering Building; renamed White Hall in 1997.",
+    "inside": "Chemical engineering classrooms and laboratories",
+    "sources": [
+      "OpenStreetMap way/574627788",
+      "https://exhibits.library.villanova.edu/archive/sesquicentennial-celebration-historical-exhibit/1968-1985/chemical-engineering-annex-1974",
+      "https://www.villanova.edu/content/dam/villanova/conferenceservices/documents/Campus%20Map%20and%20Directions%202024.pdf"
     ]
   }
 ]
