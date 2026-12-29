@@ -133,6 +133,62 @@ test "route step distances sum to total" {
         assert std.f32.abs(labeled - r.distance_m) <= 2.0 + r.steps.len().to_f32() * 0.5
         // Should not zigzag every ~15 m with dozens of alternating turns.
         assert r.steps.len() < 14
+        // Direct oval corridor — should not detour all the way to the church.
+        let b_from = campus.buildings.get_view(fi)
+        let b_to = campus.buildings.get_view(ti)
+        if b_from is .Some(bf) && b_to is .Some(bt) {
+            let dx = bf.cx - bt.cx
+            let dz = bf.cz - bt.cz
+            let straight = std.f32.sqrt(dx * dx + dz * dz)
+            assert r.distance_m < straight * 1.55 + 40.0
+            let near_church = false
+            loop (pi: u64 = 0) {
+                if pi >= r.pts.len() {
+                    break
+                }
+                let p = r.pts[pi]
+                if p.x * p.x + p.z * p.z < 35.0 * 35.0 {
+                    near_church = true
+                    break
+                }
+                continue(pi + 1)
+            }
+            assert !near_church
+        }
+    }
+}
+
+test "spot-check routes avoid absurd detours" {
+    provide { std.sys.Host } {
+        let text = std.sys.Fs.read_text("data/campus.min.json")?
+        let campus = load_campus_text(text)?
+        let wg = walk_graph_from_data(campus.graph)?
+        let pairs: Vec<(str, str, f32)> = [
+            ("Mendel Hall", "Falvey", 2.0),
+            ("Tolentine Hall", "Mendel Hall", 1.8),
+            ("Bartley Hall", "Finneran", 2.0),
+            ("Connelly Center", "Bartley Hall", 1.5),
+        ]
+        for pair in pairs.view_of() {
+            let from_i = find_building_by_name(campus, pair.0)
+            let to_i = find_building_by_name(campus, pair.1)
+            assert from_i is .Some(_)
+            assert to_i is .Some(_)
+            let .Some(fi) = from_i else { assert false; continue }
+            let .Some(ti) = to_i else { assert false; continue }
+            let route = route_between_buildings(wg, fi, ti)?
+            assert route is .Some(_)
+            let .Some(r) = route else { assert false; continue }
+            let b_from = campus.buildings.get_view(fi)
+            let b_to = campus.buildings.get_view(ti)
+            let .Some(bf) = b_from else { assert false; continue }
+            let .Some(bt) = b_to else { assert false; continue }
+            let dx = bf.cx - bt.cx
+            let dz = bf.cz - bt.cz
+            let straight = std.f32.sqrt(dx * dx + dz * dz)
+            assert straight > 1.0
+            assert r.distance_m / straight <= pair.2
+        }
     }
 }
 

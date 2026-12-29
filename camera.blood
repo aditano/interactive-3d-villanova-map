@@ -90,14 +90,26 @@ pub fn camera_focus_clear_of_panel(mut c: Camera, x: f32, z: f32, distance: f32,
         c.target_x = x + shift * cy
         c.target_z = z - shift * sy
     } else if panel_mode == 2 {
-        // Bottom sheet: push target screen-down so the subject sits above the sheet.
-        let shift = c.distance * 0.28
+        // Bottom sheet: push target screen-down so the whole subject sits above the sheet.
+        let shift = c.distance * 0.48
         c.target_x = x - shift * sy
         c.target_z = z - shift * cy
     } else {
         c.target_x = x
         c.target_z = z
     }
+}
+
+/// Focus a building so its full height fits in the clear viewport (above a phone sheet).
+pub fn camera_focus_building(mut c: Camera, x: f32, z: f32, height: f32, panel_mode: u32) {
+    let h = if height > 4.0 { height } else { 12.0 }
+    let dist = if panel_mode == 2 {
+        // Pull back enough that nave + spires clear the sheet.
+        std.num.clamp(h * 9.0 + 200.0, 260.0, 560.0)
+    } else {
+        std.num.clamp(h * 5.5 + 140.0, 160.0, 400.0)
+    }
+    camera_focus_clear_of_panel(mut c, x, z, dist, panel_mode)
 }
 
 /// Fit an XZ bounding box (route + buildings) into the clear viewport.

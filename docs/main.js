@@ -58,15 +58,15 @@ function sourceDomain(url) {
   }
 }
 
-/** Short labels for a few major landmarks (non-overlapping). */
+/**
+ * Short labels for a few OSM-verified landmarks (non-overlapping).
+ * Mendel Hall (way/23529508) is correct in data but reads wrong in the 3D view, so it is omitted.
+ */
 const LABEL_RULES = [
-  { match: /st\.?\s*thomas of villanova church/i, short: "Church" },
-  { match: /falvey memorial/i, short: "Falvey" },
-  { match: /tolentine/i, short: "Tolentine" },
-  { match: /finneran/i, short: "Pavilion" },
-  { match: /connelly center/i, short: "Connelly" },
-  { match: /bartley/i, short: "Bartley" },
-  { match: /mendel/i, short: "Mendel" },
+  { match: /st\.?\s*thomas of villanova church/i, short: "Church", osm: "way/837494917" },
+  { match: /falvey memorial/i, short: "Falvey", osm: "way/23529512" },
+  { match: /tolentine/i, short: "Tolentine", osm: "way/23547093" },
+  { match: /finneran/i, short: "Pavilion", osm: "way/27925504" },
 ];
 
 function projectWorld(vp, x, y, z, cssW, cssH) {
@@ -188,11 +188,36 @@ async function main() {
     }
   }
 
+  function syncPanelOrder() {
+    const scroll = document.querySelector(".panel-scroll");
+    const routeSection = $("route-section");
+    const listEl = $("building-list");
+    if (!scroll || !routeSection || !details || !listEl) return;
+    // No route + selection: details first so phone sheet shows them above the fold.
+    // Active route: directions first; details stay collapsed.
+    if (hasRoute) {
+      scroll.appendChild(listEl);
+      scroll.appendChild(routeSection);
+      scroll.appendChild(details);
+      details.classList.add("collapsed");
+    } else if (selected >= 0) {
+      scroll.appendChild(details);
+      scroll.appendChild(listEl);
+      scroll.appendChild(routeSection);
+      details.classList.remove("collapsed");
+    } else {
+      scroll.appendChild(listEl);
+      scroll.appendChild(routeSection);
+      scroll.appendChild(details);
+      details.classList.remove("collapsed");
+    }
+  }
+
   function updateDetails() {
     const info = readJson(exp, handle, exp.vm_selected_json);
     if (!info) {
       details.innerHTML = `<p class="muted">Click a building for details.</p>`;
-      details.classList.toggle("collapsed", hasRoute);
+      syncPanelOrder();
       return;
     }
     const sources = (info.sources || [])
@@ -217,7 +242,7 @@ async function main() {
         <button type="button" id="use-from">Route from</button>
         <button type="button" id="use-to">Route to</button>
       </div>`;
-    details.classList.toggle("collapsed", hasRoute);
+    syncPanelOrder();
     $("use-from")?.addEventListener("click", () => {
       fromSel.value = String(info.i);
       maybeRoute();
@@ -226,6 +251,11 @@ async function main() {
       toSel.value = String(info.i);
       maybeRoute();
     });
+    if (!hasRoute) {
+      requestAnimationFrame(() => {
+        details.scrollIntoView({ block: "nearest", behavior: "smooth" });
+      });
+    }
   }
 
   function scrollRouteIntoView() {
@@ -242,7 +272,6 @@ async function main() {
       renderer.setRoute(new Float32Array(), new Uint32Array());
       routeBox.innerHTML = "";
       hasRoute = false;
-      details.classList.remove("collapsed");
       updateDetails();
       return;
     }
@@ -270,7 +299,7 @@ async function main() {
     } else {
       hasRoute = false;
       routeBox.innerHTML = `<p class="muted">No walking path found between those buildings.</p>`;
-      details.classList.remove("collapsed");
+      updateDetails();
     }
   }
 

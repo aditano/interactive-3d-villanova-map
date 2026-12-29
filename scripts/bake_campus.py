@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+import heapq
 import json
 import math
 import sys
@@ -16,12 +17,16 @@ OUT_JSON = WORKSPACE / "data" / "campus.json"
 OUT_MIN = WORKSPACE / "data" / "campus.min.json"
 OUT_ATTR = WORKSPACE / "data" / "ATTRIBUTION.md"
 
-SAMPLE_STEP_M = 10.0
+SAMPLE_STEP_M = 8.0
 # Merge polyline samples that land on the same physical junction.
 NODE_MERGE_M = 2.5
-# Only bridge distinct way endpoints within this radius (no dense shortcut mesh).
-ENDPOINT_LINK_M = 4.0
-BUILDING_CONNECT_M = 35.0
+# Bridge way endpoints that meet at junctions (OSM gaps are often 4–8 m).
+ENDPOINT_LINK_M = 9.0
+# T-junctions: endpoint of one way meets the middle of another.
+JUNCTION_LINK_M = 10.0
+BUILDING_CONNECT_M = 45.0
+# Each building hub links to several nearby path nodes so Dijkstra can pick exits.
+BUILDING_EXIT_COUNT = 8
 
 WALKABLE_ROAD = frozenset(
     {
@@ -263,6 +268,119 @@ class WalkGraph:
                         if dist(self.nodes[i], self.nodes[j]) <= radius:
                             self.add_edge(i, j)
 
+    def link_endpoints_to_nearby_nodes(self, radius: float = JUNCTION_LINK_M) -> None:
+        """T-junction stitch: an endpoint may meet a mid-segment sample of another way."""
+        cell = max(radius, self._cell)
+        buckets: dict[tuple[int, int], list[int]] = defaultdict(list)
+        for i, (x, z) in enumerate(self.nodes):
+            buckets[(int(x // cell), int(z // cell))].append(i)
+        for i in sorted(self.endpoints):
+            x, z = self.nodes[i]
+            cx, cz = int(x // cell), int(z // cell)
+            for dx in (-1, 0, 1):
+                for dz in (-1, 0, 1):
+                    for j in buckets.get((cx + dx, cz + dz), []):
+                        if j == i:
+                            continue
+                        if dist(self.nodes[i], self.nodes[j]) <= radius:
+                            self.add_edge(i, j)
+
+    def stitch_near_miss_components(self, limit: int, max_gap: float = 22.0) -> None:
+        """Bridge path islands separated by small OSM gaps (keeps oval corridors continuous)."""
+        comps = self.components()
+        groups: dict[int, list[int]] = defaultdict(list)
+        for i in range(min(limit, len(self.nodes))):
+            groups[comps[i]].append(i)
+        # Prefer stitching meaningful path islands, not tiny stubs.
+        roots = [r for r, members in groups.items() if len(members) >= 6]
+        roots.sort(key=lambda r: -len(groups[r]))
+        cell = max_gap
+        buckets: dict[tuple[int, int], list[int]] = defaultdict(list)
+        for r in roots:
+            for i in groups[r]:
+                x, z = self.nodes[i]
+                buckets[(int(x // cell), int(z // cell))].append(i)
+        # One shortest bridge per component pair when the gap is small.
+        best_pair: dict[tuple[int, int], tuple[float, int, int]] = {}
+        for r in roots:
+            for i in groups[r]:
+                x, z = self.nodes[i]
+                cx, cz = int(x // cell), int(z // cell)
+                for dx in (-1, 0, 1):
+                    for dz in (-1, 0, 1):
+                        for j in buckets.get((cx + dx, cz + dz), []):
+                            rj = comps[j]
+                            if rj == r:
+                                continue
+                            key = (r, rj) if r < rj else (rj, r)
+                            d = dist((x, z), self.nodes[j])
+                            if d > max_gap:
+                                continue
+                            prev = best_pair.get(key)
+                            if prev is None or d < prev[0]:
+                                best_pair[key] = (d, i, j)
+        for _d, a, b in best_pair.values():
+            self.add_bridge(a, b)
+
+    def stitch_spatial_detours(self, limit: int, max_gap: float = 20.0) -> None:
+        """If two nearby path nodes only connect via a long detour, add a short bridge."""
+        n = min(limit, len(self.nodes))
+        adj: dict[int, list[int]] = defaultdict(list)
+        edged: set[tuple[int, int]] = set()
+        for a, b in self.edges:
+            if a < n and b < n:
+                adj[a].append(b)
+                adj[b].append(a)
+                edged.add((a, b) if a < b else (b, a))
+        cell = max_gap
+        buckets: dict[tuple[int, int], list[int]] = defaultdict(list)
+        for i in range(n):
+            x, z = self.nodes[i]
+            buckets[(int(x // cell), int(z // cell))].append(i)
+
+        def graph_dist(src: int, dst: int, cutoff: float) -> float | None:
+            pq = [(0.0, src)]
+            seen = {src: 0.0}
+            while pq:
+                du, u = heapq.heappop(pq)
+                if u == dst:
+                    return du
+                if du > seen.get(u, 1e18):
+                    continue
+                for v in adj[u]:
+                    nd = du + dist(self.nodes[u], self.nodes[v])
+                    if nd <= cutoff and nd < seen.get(v, 1e18):
+                        seen[v] = nd
+                        heapq.heappush(pq, (nd, v))
+            return None
+
+        # Focus on endpoints / low-degree samples to avoid dense shortcut meshes.
+        seeds = [
+            i
+            for i in range(n)
+            if i in self.endpoints or len(adj[i]) <= 2
+        ]
+        for i in seeds:
+            x, z = self.nodes[i]
+            cx, cz = int(x // cell), int(z // cell)
+            for dx in (-1, 0, 1):
+                for dz in (-1, 0, 1):
+                    for j in buckets.get((cx + dx, cz + dz), []):
+                        if j <= i:
+                            continue
+                        key = (i, j)
+                        if key in edged:
+                            continue
+                        d = dist((x, z), self.nodes[j])
+                        if d < 3.0 or d > max_gap:
+                            continue
+                        gd = graph_dist(i, j, cutoff=d * 4.0)
+                        if gd is None or gd > d * 2.2:
+                            self.add_bridge(i, j)
+                            edged.add(key)
+                            adj[i].append(j)
+                            adj[j].append(i)
+
     def nearest_index(self, point: tuple[float, float], max_m: float) -> int | None:
         best_i = None
         best_d = max_m
@@ -294,19 +412,23 @@ class WalkGraph:
     def connect_point_to(
         self, point: tuple[float, float], candidates: list[int], max_m: float
     ) -> int:
+        """Attach a building hub and link it to several nearby path nodes (multi-exit)."""
         ni = self.add_or_merge_node(point[0], point[1], merge_r=1.0)
-        best_i = None
-        best_d = max_m
+        scored: list[tuple[float, int]] = []
         for j in candidates:
             if j == ni:
                 continue
             d = dist(point, self.nodes[j])
-            if d < best_d:
-                best_d = d
-                best_i = j
-        if best_i is not None:
+            if d <= max_m:
+                scored.append((d, j))
+        scored.sort()
+        linked = 0
+        for _d, j in scored:
+            if linked >= BUILDING_EXIT_COUNT:
+                break
             # Building access spurs may be longer than ordinary path links.
-            self.add_bridge(ni, best_i)
+            self.add_bridge(ni, j)
+            linked += 1
         return ni
 
     def largest_component_anchor(self, limit: int) -> tuple[int, set[int]]:
@@ -515,9 +637,14 @@ def main() -> int:
         if r["cls"] in WALKABLE_ROAD:
             g.add_polyline(raw_pts(r["pts"]), SAMPLE_STEP_M)
     g.link_nearby_endpoints(ENDPOINT_LINK_M)
+    g.link_endpoints_to_nearby_nodes(JUNCTION_LINK_M)
 
     def refresh_walk_network() -> tuple[int, list[int]]:
         g.link_nearby_endpoints(ENDPOINT_LINK_M)
+        g.link_endpoints_to_nearby_nodes(JUNCTION_LINK_M)
+        limit = len(g.nodes)
+        g.stitch_near_miss_components(limit, max_gap=22.0)
+        g.stitch_spatial_detours(limit, max_gap=20.0)
         limit = len(g.nodes)
         _, walk_component = g.largest_component_anchor(limit)
         indices = sorted(walk_component) if walk_component else list(range(limit))
@@ -535,24 +662,63 @@ def main() -> int:
             if len(ring) >= 3:
                 g.add_polyline(ring + [ring[0]], SAMPLE_STEP_M)
         g.link_nearby_endpoints(ENDPOINT_LINK_M)
+        g.link_endpoints_to_nearby_nodes(JUNCTION_LINK_M)
 
-    connect_radii = [BUILDING_CONNECT_M, 50.0, 75.0, 100.0, 150.0, 250.0]
+    connect_radii = [BUILDING_CONNECT_M, 60.0, 90.0, 130.0, 200.0, 300.0]
+
+    def building_access_points(ring: list[tuple[float, float]]) -> list[tuple[float, float]]:
+        """Several door-ish points so a building can enter/exit toward different paths."""
+        if not ring:
+            return [(0.0, 0.0)]
+        c = centroid(ring)
+        pts = [closest_point_on_ring(c, ring)]
+        # Cardinal extremes of the footprint (closest ring points toward N/E/S/W).
+        for target in (
+            (c[0], min(p[1] for p in ring) - 1.0),
+            (c[0], max(p[1] for p in ring) + 1.0),
+            (min(p[0] for p in ring) - 1.0, c[1]),
+            (max(p[0] for p in ring) + 1.0, c[1]),
+        ):
+            pts.append(closest_point_on_ring(target, ring))
+        # Dedup near-identical access points.
+        out: list[tuple[float, float]] = []
+        for p in pts:
+            if all(dist(p, q) > 2.0 for q in out):
+                out.append(p)
+        return out or [c]
 
     def connect_one_building(ring: list[tuple[float, float]]) -> int:
+        """Attach several footprint access hubs so Dijkstra can pick entry/exit sides."""
         if not ring:
             return 0
-        c = centroid(ring)
-        access = closest_point_on_ring(c, ring)
+        access_pts = building_access_points(ring)
         for radius in connect_radii:
-            candidates = [
-                j
-                for j in walk_indices
-                if dist(access, g.nodes[j]) <= radius
-            ]
-            if candidates:
-                return g.connect_point_to(access, candidates, radius)
-        best_j = min(walk_indices, key=lambda j: dist(access, g.nodes[j]))
-        return g.connect_point_to(access, [best_j], 1e9)
+            hubs: list[int] = []
+            any_link = False
+            for ap in access_pts:
+                hi = g.add_or_merge_node(ap[0], ap[1], merge_r=1.0)
+                hubs.append(hi)
+                scored = sorted(
+                    (
+                        (dist(ap, g.nodes[j]), j)
+                        for j in walk_indices
+                        if j != hi and dist(ap, g.nodes[j]) <= radius
+                    ),
+                    key=lambda t: t[0],
+                )
+                for _d, j in scored[: max(2, BUILDING_EXIT_COUNT // max(1, len(access_pts)))]:
+                    g.add_bridge(hi, j)
+                    any_link = True
+            if hubs and any_link:
+                # Cheap links between access hubs on the same building.
+                for a in range(len(hubs)):
+                    for b in range(a + 1, len(hubs)):
+                        g.add_bridge(hubs[a], hubs[b])
+                return hubs[0]
+        # Fallback: single spur to the nearest walk node.
+        hub_pt = access_pts[0]
+        best_j = min(walk_indices, key=lambda j: dist(hub_pt, g.nodes[j]))
+        return g.connect_point_to(hub_pt, [best_j], 1e9)
 
     building_node_idxs: list[int] = [
         connect_one_building(ring) for ring in building_rings

@@ -133,13 +133,7 @@ priv fn app_click(mut a: App, x: f32, y: f32) {
             a.selected = idx.to_i32()
             let b = a.campus.buildings.get_view(idx.to_u64())
             if b is .Some(bv) {
-                camera_focus_clear_of_panel(
-                    mut a.camera,
-                    bv.cx,
-                    bv.cz,
-                    std.num.clamp(a.camera.distance, 120.0, 380.0),
-                    a.panel_mode,
-                )
+                camera_focus_building(mut a.camera, bv.cx, bv.cz, bv.height, a.panel_mode)
             }
         }
         .None => {
@@ -156,7 +150,7 @@ pub fn app_select(mut a: App, index: i32) {
     a.selected = index
     let b = a.campus.buildings.get_view(index.to_u64())
     if b is .Some(bv) {
-        camera_focus_clear_of_panel(mut a.camera, bv.cx, bv.cz, 220.0, a.panel_mode)
+        camera_focus_building(mut a.camera, bv.cx, bv.cz, bv.height, a.panel_mode)
     }
 }
 

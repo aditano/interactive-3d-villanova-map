@@ -418,7 +418,7 @@ h1 {
     bottom: 0.45rem;
     width: auto;
     max-width: none;
-    max-height: 46%;
+    max-height: 38%;
     padding: 0.45rem 0.75rem 0.75rem;
     animation: rise 700ms 120ms ease both;
   }
@@ -430,7 +430,18 @@ h1 {
   .panel.collapsed .panel-body {
     display: none;
   }
-  .list { max-height: 5rem; }
+  /* Keep the building list compact so selected details stay above the fold. */
+  .list { max-height: 2.8rem; }
+  .field:has(#search),
+  .field:has(#category) {
+    display: none;
+  }
+  .panel:not(.collapsed) .details h2 {
+    font-size: 1.05rem;
+  }
+  .panel:not(.collapsed) .details p {
+    font-size: 0.84rem;
+  }
   .map-label { font-size: 0.6rem; max-width: 7.5rem; }
 }
 
