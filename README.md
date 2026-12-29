@@ -33,9 +33,10 @@ Blood cannot drive a full PBR campus renderer through `ui.web` today (that packa
 
 - Orbit, pan (shift-drag), and zoom with mouse and touch (including Safari)
 - Main / south / west campus coverage from OpenStreetMap footprints, paths, roads, rail, greens, water, plazas, and stadium bowl
-- Click/tap a named building for name, category, height, OSM id, and curated facts when sourced
-- Search + category filter
-- Walking directions between buildings along baked pedestrian paths (distance, ETA, steps)
+- Click/tap a named building for name, category, height, and curated sourced facts when available
+- Search + category filter (landmark-aware building list)
+- Walking directions between buildings along OSM footways (simplified steps whose distances sum to the total)
+- Ear-clipped roofs for concave footprints; landmark massing for the church, Finneran Pavilion, and stadium
 
 ## Build
 
@@ -73,7 +74,8 @@ python3 -m http.server 8765 -d /tmp/pages
 - **OpenStreetMap** contributors — building footprints, roads, footways, rail, green space, water, plazas. © OpenStreetMap, [ODbL](https://opendatacommons.org/licenses/odbl/).
 - Origin: St. Thomas of Villanova Church OSM way center (~40.03598, −75.34329). Local frame: **+X east, +Y up, +Z south**.
 - Building heights use OSM `height` / `building:levels` when present; otherwise campus defaults from the extract.
-- Curated short descriptions (CEER, Tolentine, Falvey, etc.) cite OSM ids and public institutional naming only — unknown fields are omitted, never invented.
+- Curated short descriptions cite public Villanova sources; unknown fields are omitted, never invented.
+- Shipped runtime data is `data/campus.min.json` only (compact). Rebuild from `data/raw/` with `scripts/bake_campus.py`.
 - See `data/ATTRIBUTION.md`.
 
 ## Layout

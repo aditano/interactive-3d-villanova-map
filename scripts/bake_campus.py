@@ -16,9 +16,12 @@ OUT_JSON = WORKSPACE / "data" / "campus.json"
 OUT_MIN = WORKSPACE / "data" / "campus.min.json"
 OUT_ATTR = WORKSPACE / "data" / "ATTRIBUTION.md"
 
-SAMPLE_STEP_M = 8.0
-SNAP_M = 6.0
-BUILDING_CONNECT_M = 40.0
+SAMPLE_STEP_M = 10.0
+# Merge polyline samples that land on the same physical junction.
+NODE_MERGE_M = 2.5
+# Only bridge distinct way endpoints within this radius (no dense shortcut mesh).
+ENDPOINT_LINK_M = 4.0
+BUILDING_CONNECT_M = 35.0
 
 WALKABLE_ROAD = frozenset(
     {
@@ -182,49 +185,81 @@ class WalkGraph:
     def __init__(self) -> None:
         self.nodes: list[tuple[float, float]] = []
         self.edges: dict[tuple[int, int], int] = {}
+        self.endpoints: set[int] = set()
+        self._buckets: dict[tuple[int, int], list[int]] = defaultdict(list)
+        self._cell = NODE_MERGE_M
+
+    def _key(self, x: float, z: float) -> tuple[int, int]:
+        return (int(math.floor(x / self._cell)), int(math.floor(z / self._cell)))
 
     def add_node(self, x: float, z: float) -> int:
+        i = len(self.nodes)
         self.nodes.append((x, z))
-        return len(self.nodes) - 1
+        self._buckets[self._key(x, z)].append(i)
+        return i
 
-    def add_edge(self, a: int, b: int) -> None:
+    def add_or_merge_node(self, x: float, z: float, merge_r: float = NODE_MERGE_M) -> int:
+        cx, cz = self._key(x, z)
+        best_i = None
+        best_d = merge_r
+        for dx in (-1, 0, 1):
+            for dz in (-1, 0, 1):
+                for j in self._buckets.get((cx + dx, cz + dz), []):
+                    d = dist((x, z), self.nodes[j])
+                    if d <= best_d:
+                        best_d = d
+                        best_i = j
+        if best_i is not None:
+            return best_i
+        return self.add_node(x, z)
+
+    def add_edge(self, a: int, b: int, max_m: float | None = 90.0) -> None:
         if a == b:
             return
         if a > b:
             a, b = b, a
-        d_cm = int(round(dist(self.nodes[a], self.nodes[b]) * 100))
+        d_m = dist(self.nodes[a], self.nodes[b])
+        if max_m is not None and d_m > max_m:
+            return
+        d_cm = int(round(d_m * 100))
         if d_cm <= 0:
             d_cm = 1
         prev = self.edges.get((a, b))
         if prev is None or d_cm < prev:
             self.edges[(a, b)] = d_cm
 
+    def add_bridge(self, a: int, b: int) -> None:
+        """Allow a longer spur for stranded buildings / components."""
+        self.add_edge(a, b, max_m=900.0)
+
     def add_polyline(self, pts: list[tuple[float, float]], step: float) -> list[int]:
         samples = sample_polyline(pts, step)
         idxs: list[int] = []
         for s in samples:
-            idxs.append(self.add_node(s[0], s[1]))
+            idxs.append(self.add_or_merge_node(s[0], s[1]))
         for i in range(1, len(idxs)):
             self.add_edge(idxs[i - 1], idxs[i])
+        if idxs:
+            self.endpoints.add(idxs[0])
+            self.endpoints.add(idxs[-1])
         return idxs
 
-    def snap_nearby(self, radius: float) -> None:
+    def link_nearby_endpoints(self, radius: float = ENDPOINT_LINK_M) -> None:
+        """Connect way endpoints that meet at junctions — not every nearby sample."""
+        ends = sorted(self.endpoints)
         cell = radius
         buckets: dict[tuple[int, int], list[int]] = defaultdict(list)
-        for i, (x, z) in enumerate(self.nodes):
+        for i in ends:
+            x, z = self.nodes[i]
             buckets[(int(x // cell), int(z // cell))].append(i)
-        seen: set[tuple[int, int]] = set()
-        for i, (x, z) in enumerate(self.nodes):
+        for i in ends:
+            x, z = self.nodes[i]
             cx, cz = int(x // cell), int(z // cell)
             for dx in (-1, 0, 1):
                 for dz in (-1, 0, 1):
                     for j in buckets.get((cx + dx, cz + dz), []):
                         if j <= i:
                             continue
-                        pair = (i, j)
-                        if pair in seen:
-                            continue
-                        seen.add(pair)
                         if dist(self.nodes[i], self.nodes[j]) <= radius:
                             self.add_edge(i, j)
 
@@ -259,18 +294,19 @@ class WalkGraph:
     def connect_point_to(
         self, point: tuple[float, float], candidates: list[int], max_m: float
     ) -> int:
-        ni = self.add_node(point[0], point[1])
+        ni = self.add_or_merge_node(point[0], point[1], merge_r=1.0)
         best_i = None
         best_d = max_m
         for j in candidates:
-            if j >= len(self.nodes) - 1:
+            if j == ni:
                 continue
             d = dist(point, self.nodes[j])
             if d < best_d:
                 best_d = d
                 best_i = j
         if best_i is not None:
-            self.add_edge(ni, best_i)
+            # Building access spurs may be longer than ordinary path links.
+            self.add_bridge(ni, best_i)
         return ni
 
     def largest_component_anchor(self, limit: int) -> tuple[int, set[int]]:
@@ -387,6 +423,7 @@ def main() -> int:
         for g in src["greens"]
     ]
 
+    SKIP_ROAD_CLS = frozenset({"motorway", "motorway_link", "trunk", "trunk_link"})
     roads_out = [
         {
             "id": int(r["id"]),
@@ -396,6 +433,7 @@ def main() -> int:
             "pts": ring_from_raw(r["pts"]),
         }
         for r in src["roads"]
+        if r.get("cls") not in SKIP_ROAD_CLS
     ]
 
     paths_out = [
@@ -460,19 +498,17 @@ def main() -> int:
             }
         )
 
-    # Walk graph from paths + walkable roads
+    # Walk graph: follow real OSM path/road polylines only (no dense shortcut snaps).
     g = WalkGraph()
     for p in src["paths"]:
         g.add_polyline(raw_pts(p["pts"]), SAMPLE_STEP_M)
     for r in src["roads"]:
         if r["cls"] in WALKABLE_ROAD:
             g.add_polyline(raw_pts(r["pts"]), SAMPLE_STEP_M)
-
-    snap_radii = [SNAP_M, 10.0, 15.0, 20.0]
+    g.link_nearby_endpoints(ENDPOINT_LINK_M)
 
     def refresh_walk_network() -> tuple[int, list[int]]:
-        for snap in snap_radii:
-            g.snap_nearby(snap)
+        g.link_nearby_endpoints(ENDPOINT_LINK_M)
         limit = len(g.nodes)
         _, walk_component = g.largest_component_anchor(limit)
         indices = sorted(walk_component) if walk_component else list(range(limit))
@@ -480,18 +516,18 @@ def main() -> int:
 
     walk_node_limit, walk_indices = refresh_walk_network()
 
+    # Plaza edges only as a last-resort connectivity bridge (not greens — those cut fields).
     amenity_rings: list[list[tuple[float, float]]] = []
     for pl in src["plazas"]:
         amenity_rings.append(raw_pts(pl["f"]))
-    for gr in src["greens"]:
-        amenity_rings.append(raw_pts(gr["f"]))
 
     def attach_amenity_rings() -> None:
         for ring in amenity_rings:
             if len(ring) >= 3:
                 g.add_polyline(ring + [ring[0]], SAMPLE_STEP_M)
+        g.link_nearby_endpoints(ENDPOINT_LINK_M)
 
-    connect_radii = [BUILDING_CONNECT_M, 60.0, 80.0, 120.0, 200.0, 500.0]
+    connect_radii = [BUILDING_CONNECT_M, 50.0, 75.0, 100.0, 150.0, 250.0]
 
     def connect_one_building(ring: list[tuple[float, float]]) -> int:
         if not ring:
@@ -506,7 +542,6 @@ def main() -> int:
             ]
             if candidates:
                 return g.connect_point_to(access, candidates, radius)
-        # Fallback: nearest walk-network node regardless of distance
         best_j = min(walk_indices, key=lambda j: dist(access, g.nodes[j]))
         return g.connect_point_to(access, [best_j], 1e9)
 
@@ -517,7 +552,7 @@ def main() -> int:
     def unreachable_named() -> list[str]:
         if not g.nodes:
             return [b["name"] for b in buildings_out if b["name"]]
-        anchor, main_members = g.largest_component_anchor(walk_node_limit)
+        anchor, _main_members = g.largest_component_anchor(walk_node_limit)
         main_root = g.components().get(anchor, anchor)
         comps = g.components()
         bad: list[str] = []
@@ -536,20 +571,72 @@ def main() -> int:
             connect_one_building(ring) for ring in building_rings
         ]
 
-    for _ in range(2):
+    for _ in range(3):
         if not unreachable_named():
             break
+        # Bridge stranded buildings via a short spur to the nearest connected node.
+        comps = g.components()
+        anchor, main_members = g.largest_component_anchor(walk_node_limit)
+        main_root = comps.get(anchor, anchor)
+        main_list = sorted(main_members) if main_members else walk_indices
         for i, b in enumerate(buildings_out):
             if not b["name"]:
                 continue
-            comps = g.components()
-            anchor, _ = g.largest_component_anchor(walk_node_limit)
-            main_root = comps.get(anchor, anchor)
             ni = building_node_idxs[i]
             if comps.get(ni) == main_root:
                 continue
             ring = building_rings[i]
             building_node_idxs[i] = connect_one_building(ring)
+            # If still stranded (isolated path island), bridge that island to main.
+            comps = g.components()
+            ni = building_node_idxs[i]
+            if comps.get(ni) == main_root or not main_list:
+                continue
+            # Nearest node in this island to any main-component node.
+            island = [j for j, r in comps.items() if r == comps[ni]]
+            best_pair = None
+            best_d = float("inf")
+            for a in island:
+                ax, az = g.nodes[a]
+                for b_idx in main_list:
+                    d = dist((ax, az), g.nodes[b_idx])
+                    if d < best_d:
+                        best_d = d
+                        best_pair = (a, b_idx)
+            if best_pair is not None and best_d < 900.0:
+                g.add_bridge(best_pair[0], best_pair[1])
+        walk_node_limit, walk_indices = refresh_walk_network()
+
+    # Final pass: force-bridge any remaining stranded named buildings into the main component.
+    comps = g.components()
+    anchor, main_members = g.largest_component_anchor(len(g.nodes))
+    main_root = comps.get(anchor, anchor)
+    main_list = sorted(main_members) if main_members else list(range(len(g.nodes)))
+    for i, b in enumerate(buildings_out):
+        if not b["name"]:
+            continue
+        ni = building_node_idxs[i]
+        comps = g.components()
+        if comps.get(ni) == main_root:
+            continue
+        access = g.nodes[ni]
+        best_j = min(main_list, key=lambda j: dist(access, g.nodes[j]))
+        g.add_bridge(ni, best_j)
+        # Prefer attaching via the local path island if one is nearby.
+        near = [
+            j
+            for j in range(len(g.nodes))
+            if j != ni and dist(access, g.nodes[j]) <= 60.0
+        ]
+        if near:
+            local = min(near, key=lambda j: dist(access, g.nodes[j]))
+            g.add_bridge(ni, local)
+            comps = g.components()
+            if comps.get(local) != main_root:
+                best_from_local = min(
+                    main_list, key=lambda j: dist(g.nodes[local], g.nodes[j])
+                )
+                g.add_bridge(local, best_from_local)
 
     graph = g.export()
     graph["building_nodes"] = [int(x) for x in building_node_idxs]
@@ -568,12 +655,12 @@ def main() -> int:
         "graph": graph,
     }
 
-    OUT_JSON.parent.mkdir(parents=True, exist_ok=True)
-    with open(OUT_JSON, "w", encoding="utf-8") as f:
-        json.dump(campus, f, indent=2, ensure_ascii=False)
-        f.write("\n")
+    OUT_MIN.parent.mkdir(parents=True, exist_ok=True)
+    # Ship only compact JSON (pretty campus.json was ~3MB / huge line churn).
     with open(OUT_MIN, "w", encoding="utf-8") as f:
         json.dump(campus, f, separators=(",", ":"), ensure_ascii=False)
+    if OUT_JSON.exists():
+        OUT_JSON.unlink()
 
     OUT_ATTR.write_text(
         """# Data attribution
@@ -585,7 +672,7 @@ Campus geometry and labels are derived from [OpenStreetMap](https://www.openstre
 
 You must respect ODbL share-alike and attribution requirements when redistributing or building upon this data.
 
-Source extract: `data/raw/villanova_osm.json` (generated from OSM for Villanova University).
+Bake input (not shipped to Pages): `data/raw/villanova_osm.json`.
 """,
         encoding="utf-8",
     )
@@ -595,9 +682,10 @@ Source extract: `data/raw/villanova_osm.json` (generated from OSM for Villanova 
     bad_final = unreachable_named()
 
     print(f"Source: {src_path}")
-    print(f"Wrote: {OUT_JSON}")
     print(f"Wrote: {OUT_MIN}")
     print(f"Wrote: {OUT_ATTR}")
+    if OUT_JSON.exists():
+        print(f"Removed bulky: {OUT_JSON}")
     print(f"Buildings total: {len(buildings_out)}")
     print(f"Named (clickable): {len(named)}")
     print(f"Graph nodes: {len(g.nodes)}")

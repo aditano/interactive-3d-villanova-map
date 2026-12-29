@@ -7,4 +7,4 @@ Campus geometry and labels are derived from [OpenStreetMap](https://www.openstre
 
 You must respect ODbL share-alike and attribution requirements when redistributing or building upon this data.
 
-Source extract: `data/raw/villanova_osm.json` (generated from OSM for Villanova University).
+Bake input (not shipped to Pages): `data/raw/villanova_osm.json`.

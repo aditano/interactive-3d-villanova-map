@@ -18,13 +18,40 @@ function $(id) {
 
 function status(msg) {
   const el = $("status");
-  if (el) el.textContent = msg;
+  if (!el) return;
+  // Keep status for errors only; hide idle/debug chatter.
+  if (!msg || /ready|loading/i.test(msg)) {
+    el.textContent = "";
+    el.hidden = true;
+    return;
+  }
+  el.hidden = false;
+  el.textContent = msg;
+}
+
+function sortBuildings(items) {
+  const landmark = (n) => {
+    const s = String(n || "").toLowerCase();
+    if (s.includes("st. thomas of villanova church")) return 0;
+    if (s.includes("finneran")) return 1;
+    if (s.includes("falvey memorial")) return 2;
+    if (s.includes("tolentine")) return 3;
+    if (s.includes("connelly")) return 4;
+    if (s.includes("bartley")) return 5;
+    if (s.includes("mendel")) return 6;
+    return 50;
+  };
+  return [...items].sort((a, b) => {
+    const la = landmark(a.name);
+    const lb = landmark(b.name);
+    if (la !== lb) return la - lb;
+    return String(a.name || "").localeCompare(String(b.name || ""), undefined, { sensitivity: "base" });
+  });
 }
 
 async function main() {
-  status("Loading Blood engine…");
+  status("");
   const exp = await loadBlood(new URL("villanova_map.wasm", import.meta.url).href);
-  status("Loading campus data…");
   const campusRes = await fetch(new URL("data/campus.min.json", import.meta.url).href);
   const campusText = await campusRes.text();
   const handle = callLoad(exp, campusText);
@@ -65,8 +92,9 @@ async function main() {
 
   function fillSelect(sel, items) {
     const prev = sel.value;
+    const visible = sortBuildings(items.filter((b) => b.match !== false));
     sel.innerHTML = `<option value="-1">—</option>` +
-      items.filter((b) => b.match !== false).map((b) =>
+      visible.map((b) =>
         `<option value="${b.i}">${escapeHtml(b.name)}</option>`
       ).join("");
     if ([...sel.options].some((o) => o.value === prev)) sel.value = prev;
@@ -74,7 +102,7 @@ async function main() {
 
   function renderList() {
     list.innerHTML = "";
-    for (const b of buildings) {
+    for (const b of sortBuildings(buildings)) {
       if (b.match === false) continue;
       const li = document.createElement("button");
       li.type = "button";
@@ -99,10 +127,20 @@ async function main() {
       return;
     }
     const heightM = ((info.height_cm || 0) / 100).toFixed(1);
-    const sources = (info.sources || []).map((s) => `<li>${escapeHtml(s)}</li>`).join("");
+    const sources = (info.sources || [])
+      .filter((s) => s && !/^OpenStreetMap\b/i.test(s) && !/^way\//i.test(s))
+      .map((s) => {
+        const safe = escapeHtml(s);
+        if (/^https?:\/\//i.test(s)) {
+          return `<li><a href="${safe}" target="_blank" rel="noopener noreferrer">Source</a></li>`;
+        }
+        return `<li>${safe}</li>`;
+      })
+      .join("");
+    const metaBits = [info.category, `${heightM} m`].filter(Boolean);
     details.innerHTML = `
       <h2>${escapeHtml(info.name)}</h2>
-      <p class="meta">${escapeHtml(info.category || "")}${info.category ? " · " : ""}${heightM} m · ${escapeHtml(info.osm || "")}</p>
+      <p class="meta">${escapeHtml(metaBits.join(" · "))}</p>
       ${info.inside ? `<p><strong>Inside:</strong> ${escapeHtml(info.inside)}</p>` : ""}
       ${info.desc ? `<p>${escapeHtml(info.desc)}</p>` : ""}
       ${sources ? `<ul class="sources">${sources}</ul>` : ""}
@@ -135,6 +173,10 @@ async function main() {
     const info = readRouteInfo(exp, handle);
     const steps = readJson(exp, handle, exp.vm_route_steps_json) || [];
     if (rc > 0 && info?.active) {
+      // Highlight destination building
+      selected = routeTo;
+      exp.vm_select(handle, routeTo | 0);
+      renderList();
       routeBox.innerHTML = `
         <h3>Walking route</h3>
         <p>${info.distanceM.toFixed(0)} m · ~${Math.max(1, Math.round(info.minutes))} min</p>
@@ -232,7 +274,7 @@ async function main() {
       `${escapeHtml(meta.copyright)} · ${escapeHtml(meta.license)}. ` +
       `Geometry from OpenStreetMap; map logic in Blood.`;
   }
-  status("Ready — drag to orbit, shift-drag to pan, scroll to zoom.");
+  status("");
 
   function frame() {
     syncViewport();

@@ -3,9 +3,9 @@ namespace villanova_map
 
 pub fn main() needs { std.sys.Host } fails { std.sys.IoError, std.Malformed, std.json.Bad, graph.Error } {
     provide { std.sys.Host } {
-        let path = "data/campus.json"
+        let path = "data/campus.min.json"
         if !std.sys.Fs.exists(path)? {
-            std.sys.Stdio.write_out("missing data/campus.json — run scripts/bake_campus.py\n")?
+            std.sys.Stdio.write_out("missing data/campus.min.json — run scripts/bake_campus.py\n")?
             return
         }
         let text = std.sys.Fs.read_text(path)?

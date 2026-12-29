@@ -4,13 +4,14 @@ namespace villanova_map
 @derive(Copy, Eq, Show)
 pub struct Camera {
     /// Look-at target on the ground plane (metres).
-    pub target_x: f32 = 80.0
+    /// Default centers the church / main academic core (not the SEPTA rail cut).
+    pub target_x: f32 = 55.0
     pub target_y: f32 = 0.0
-    pub target_z: f32 = 40.0
+    pub target_z: f32 = -20.0
     /// Spherical orbit around the target.
-    pub yaw: f32 = 0.55
-    pub pitch: f32 = 0.72
-    pub distance: f32 = 520.0
+    pub yaw: f32 = 0.35
+    pub pitch: f32 = 0.85
+    pub distance: f32 = 480.0
     pub fov_y: f32 = 0.78
     pub near: f32 = 1.0
     pub far: f32 = 4000.0
@@ -74,10 +75,24 @@ pub fn camera_zoom(mut c: Camera, delta: f32) {
 }
 
 pub fn camera_focus(mut c: Camera, x: f32, z: f32, distance: f32) {
-    c.target_x = x
-    c.target_z = z
-    c.target_y = 0.0
+    camera_focus_clear_of_panel(mut c, x, z, distance, true)
+}
+
+/// Keep the subject in the viewport region not covered by the side panel.
+pub fn camera_focus_clear_of_panel(mut c: Camera, x: f32, z: f32, distance: f32, panel_right: bool) {
     c.distance = std.num.clamp(distance, c.min_distance, c.max_distance)
+    c.target_y = 0.0
+    // Shift look-at toward the panel so the subject sits in the open map area.
+    let shift = c.distance * 0.16
+    let cy = std.f32.cos(c.yaw)
+    let sy = std.f32.sin(c.yaw)
+    if panel_right {
+        c.target_x = x + shift * cy
+        c.target_z = z - shift * sy
+    } else {
+        c.target_x = x
+        c.target_z = z
+    }
 }
 
 /// Unproject a screen point (origin top-left, y down) to a world ray.

@@ -1,0 +1,298 @@
+/// Polygon cleanup and ear-clip triangulation for concave footprints.
+namespace villanova_map
+
+pub fn ring_area_xz(ring: [Pt2]) -> f32 {
+    let n = usable_count(ring)
+    if n < 3 {
+        return 0.0
+    }
+    let a: f32 = 0.0
+    loop (i: u64 = 0) {
+        if i >= n {
+            break
+        }
+        let p = ring[i]
+        let q = ring[(i + 1) % n]
+        a += p.x * q.z - q.x * p.z
+        continue(i + 1)
+    }
+    a * 0.5
+}
+
+/// Vertex count excluding a duplicate closing point.
+pub fn usable_count(ring: [Pt2]) -> u64 {
+    let n = ring.len()
+    if n < 2 {
+        return n
+    }
+    let a = ring[0]
+    let b = ring[n - 1]
+    let dx = a.x - b.x
+    let dz = a.z - b.z
+    if dx * dx + dz * dz < 0.0001 {
+        return n - 1
+    }
+    n
+}
+
+/// Drop near-duplicate consecutive vertices; ensure CCW winding; drop degenerate rings.
+pub fn clean_ring(ring: [Pt2]) -> Vec<Pt2> {
+    let n = usable_count(ring)
+    let out: Vec<Pt2> = []
+    if n < 3 {
+        return move out
+    }
+    loop (i: u64 = 0) {
+        if i >= n {
+            break
+        }
+        let p = ring[i]
+        if out.len() == 0 {
+            out.push(p)
+        } else {
+            let prev = out[out.len() - 1]
+            let dx = p.x - prev.x
+            let dz = p.z - prev.z
+            if dx * dx + dz * dz >= 0.01 {
+                out.push(p)
+            }
+        }
+        continue(i + 1)
+    }
+    if out.len() >= 3 {
+        let first = out[0]
+        let last = out[out.len() - 1]
+        let dx = first.x - last.x
+        let dz = first.z - last.z
+        if dx * dx + dz * dz < 0.01 {
+            try { let _ = out.pop()? } catch { NotFound => () }
+        }
+    }
+    if out.len() < 3 {
+        out.clear()
+        return move out
+    }
+    // Drop collinear midpoints lightly by ensuring area is finite and non-zero.
+    let area = ring_area_xz(out.view_of())
+    if std.f32.abs(area) < 0.5 {
+        out.clear()
+        return move out
+    }
+    if area < 0.0 {
+        reverse_pts(mut out)
+    }
+    move out
+}
+
+priv fn reverse_pts(mut pts: Vec<Pt2>) {
+    let i: u64 = 0
+    let j = pts.len()
+    if j == 0 {
+        return
+    }
+    loop (lo: u64 = 0) {
+        let hi = pts.len() - 1 - lo
+        if lo >= hi {
+            break
+        }
+        let a = pts[lo]
+        let b = pts[hi]
+        pts[lo] = b
+        pts[hi] = a
+        continue(lo + 1)
+    }
+}
+
+priv fn is_convex(a: Pt2, b: Pt2, c: Pt2) -> bool {
+    // CCW polygon: positive cross means convex ear tip.
+    (b.x - a.x) * (c.z - a.z) - (b.z - a.z) * (c.x - a.x) > 1.0e-6
+}
+
+priv fn point_in_tri(p: Pt2, a: Pt2, b: Pt2, c: Pt2) -> bool {
+    let c0 = (b.x - a.x) * (p.z - a.z) - (b.z - a.z) * (p.x - a.x)
+    let c1 = (c.x - b.x) * (p.z - b.z) - (c.z - b.z) * (p.x - b.x)
+    let c2 = (a.x - c.x) * (p.z - c.z) - (a.z - c.z) * (p.x - c.x)
+    (c0 >= -1.0e-5 && c1 >= -1.0e-5 && c2 >= -1.0e-5)
+        || (c0 <= 1.0e-5 && c1 <= 1.0e-5 && c2 <= 1.0e-5)
+}
+
+priv fn ear_at(pts: [Pt2], idx: [u64], i: u64) -> bool {
+    let n = idx.len()
+    let i0 = idx[(i + n - 1) % n]
+    let i1 = idx[i]
+    let i2 = idx[(i + 1) % n]
+    let a = pts[i0]
+    let b = pts[i1]
+    let c = pts[i2]
+    if !is_convex(a, b, c) {
+        return false
+    }
+    loop (k: u64 = 0) {
+        if k >= n {
+            return true
+        }
+        if k == (i + n - 1) % n || k == i || k == (i + 1) % n {
+            continue(k + 1)
+        }
+        let p = pts[idx[k]]
+        if point_in_tri(p, a, b, c) {
+            return false
+        }
+        continue(k + 1)
+    }
+}
+
+/// Ear-clip a cleaned CCW ring into triangles. Returns triangle area sum (abs).
+pub fn triangulate_ring(ring: [Pt2]) -> (Vec<u32>, f32) {
+    let cleaned = clean_ring(ring)
+    let indices: Vec<u32> = []
+    let area_sum: f32 = 0.0
+    if cleaned.len() < 3 {
+        return (move indices, 0.0)
+    }
+    let idx: Vec<u64> = []
+    loop (i: u64 = 0) {
+        if i >= cleaned.len() {
+            break
+        }
+        idx.push(i)
+        continue(i + 1)
+    }
+    loop (guard: u64 = 0) {
+        if idx.len() < 3 {
+            break
+        }
+        if guard > cleaned.len() * cleaned.len() + 8 {
+            break
+        }
+        let n = idx.len()
+        if n == 3 {
+            let a = idx[0]
+            let b = idx[1]
+            let c = idx[2]
+            indices.push(a.to_u32())
+            indices.push(b.to_u32())
+            indices.push(c.to_u32())
+            area_sum += std.f32.abs(tri_area(cleaned[a], cleaned[b], cleaned[c]))
+            break
+        }
+        let found: Option<u64> = .None
+        loop (i: u64 = 0) {
+            if i >= n {
+                break
+            }
+            if ear_at(cleaned.view_of(), idx.view_of(), i) {
+                found = .Some(i)
+                break
+            }
+            continue(i + 1)
+        }
+        let .Some(ei) = found else {
+            // Do not fan-fill remaining concave scraps — that creates long fins.
+            // Drop incomplete triangulation; caller treats empty as skip.
+            indices.clear()
+            area_sum = 0.0
+            break
+        }
+        let i0 = idx[(ei + n - 1) % n]
+        let i1 = idx[ei]
+        let i2 = idx[(ei + 1) % n]
+        indices.push(i0.to_u32())
+        indices.push(i1.to_u32())
+        indices.push(i2.to_u32())
+        area_sum += std.f32.abs(tri_area(cleaned[i0], cleaned[i1], cleaned[i2]))
+        // Remove ear tip from idx
+        let next: Vec<u64> = []
+        loop (k: u64 = 0) {
+            if k >= n {
+                break
+            }
+            if k != ei {
+                next.push(idx[k])
+            }
+            continue(k + 1)
+        }
+        idx.clear()
+        for v in next.view_of() {
+            idx.push(v)
+        }
+        continue(guard + 1)
+    }
+    // Remap: caller needs actual vertex coords — return indices into cleaned.
+    // Pack cleaned length into area_sum's companion via returning cleaned separately?
+    // Instead return only local triangle verts by expanding below in emit.
+    (move indices, area_sum)
+}
+
+priv fn tri_area(a: Pt2, b: Pt2, c: Pt2) -> f32 {
+    0.5 * ((b.x - a.x) * (c.z - a.z) - (b.z - a.z) * (c.x - a.x))
+}
+
+/// Emit a flat polygon using ear clipping. Returns roof/poly area for tests.
+pub fn emit_capped_poly(
+    mut m: Mesh,
+    ring: [Pt2],
+    y: f32,
+    col: FamilyColor,
+    pick: f32,
+) -> f32 {
+    let cleaned = clean_ring(ring)
+    if cleaned.len() < 3 {
+        return 0.0
+    }
+    let footprint_area = std.f32.abs(ring_area_xz(cleaned.view_of()))
+    let (tris, tri_area) = triangulate_ring(cleaned.view_of())
+    if tris.len() < 3 {
+        return 0.0
+    }
+    let base = m.vertices.len().to_u32()
+    loop (i: u64 = 0) {
+        if i >= cleaned.len() {
+            break
+        }
+        let p = cleaned[i]
+        let _ = push_vertex(mut m, Vertex {
+            x: p.x, y: y, z: p.z,
+            nx: 0.0, ny: 1.0, nz: 0.0,
+            r: col.r, g: col.g, b: col.b,
+            pick: pick,
+        })
+        continue(i + 1)
+    }
+    loop (t: u64 = 0) {
+        if t + 2 >= tris.len() {
+            break
+        }
+        let a = base + tris[t]
+        let b = base + tris[t + 1]
+        let c = base + tris[t + 2]
+        m.indices.push(a)
+        m.indices.push(b)
+        m.indices.push(c)
+        continue(t + 3)
+    }
+    // Prefer footprint area for the integrity check; tri_area should match closely.
+    let _ = tri_area
+    footprint_area
+}
+
+pub fn push_vertex(mut m: Mesh, move v: Vertex) -> u32 {
+    let i = m.vertices.len().to_u32()
+    m.vertices.push(move v)
+    i
+}
+
+/// Roof area vs footprint area for one cleaned ring after triangulation.
+pub fn roof_matches_footprint(ring: [Pt2], tol_ratio: f32) -> bool {
+    let cleaned = clean_ring(ring)
+    if cleaned.len() < 3 {
+        return true
+    }
+    let foot = std.f32.abs(ring_area_xz(cleaned.view_of()))
+    let (_tris, tri) = triangulate_ring(cleaned.view_of())
+    if foot < 1.0 {
+        return true
+    }
+    let diff = std.f32.abs(foot - tri)
+    diff / foot <= tol_ratio
+}

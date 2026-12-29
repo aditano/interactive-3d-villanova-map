@@ -30,15 +30,15 @@ out vec4 outColor;
 void main(){
   vec3 n = normalize(v_nrm);
   float ndl = clamp(dot(n, normalize(u_sun)), 0.0, 1.0);
-  float ambient = 0.38;
-  float lit = ambient + 0.62 * ndl;
+  float ambient = 0.52;
+  float lit = ambient + 0.48 * ndl;
   vec3 col = v_col * lit;
   if (u_selected > 0.5 && abs(v_pick - u_selected) < 0.1) {
-    col = mix(col, vec3(0.78, 0.55, 0.18), 0.45);
+    col = mix(col, vec3(0.92, 0.62, 0.22), 0.5);
   }
-  // soft contact grounding: darker near y~0 for upward faces
-  float ground = smoothstep(0.0, 0.35, abs(n.y));
-  col *= mix(0.88, 1.0, ground);
+  // Soft contact grounding under walls (side faces darker near ground).
+  float side = 1.0 - abs(n.y);
+  col *= mix(1.0, 0.9, side * 0.35);
   outColor = vec4(col, 1.0);
 }`;
 
@@ -122,7 +122,7 @@ export function createRenderer(canvas) {
     draw(vp, selectedPick) {
       gl.enable(gl.DEPTH_TEST);
       gl.disable(gl.CULL_FACE);
-      gl.clearColor(0.62, 0.74, 0.82, 1);
+      gl.clearColor(0.72, 0.8, 0.7, 1);
       gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
       gl.useProgram(prog);
       gl.uniformMatrix4fv(uVp, false, vp);

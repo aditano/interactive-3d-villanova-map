@@ -35,25 +35,27 @@
           <span>Category</span>
           <select id="category"></select>
         </label>
-        <div id="building-list" class="list" role="listbox" aria-label="Buildings"></div>
+        <div class="panel-scroll">
+          <div id="building-list" class="list" role="listbox" aria-label="Buildings"></div>
 
-        <section id="details" class="details">
-          <p class="muted">Click a building for details.</p>
-        </section>
+          <section id="details" class="details">
+            <p class="muted">Click a building for details.</p>
+          </section>
 
-        <section class="route-controls">
-          <h3>Walking directions</h3>
-          <label class="field">
-            <span>From</span>
-            <select id="route-from"></select>
-          </label>
-          <label class="field">
-            <span>To</span>
-            <select id="route-to"></select>
-          </label>
-          <button type="button" id="clear-route" class="ghost">Clear route</button>
-          <div id="route"></div>
-        </section>
+          <section class="route-controls">
+            <h3>Walking directions</h3>
+            <label class="field">
+              <span>From</span>
+              <select id="route-from"></select>
+            </label>
+            <label class="field">
+              <span>To</span>
+              <select id="route-to"></select>
+            </label>
+            <button type="button" id="clear-route" class="ghost">Clear route</button>
+            <div id="route"></div>
+          </section>
+        </div>
       </aside>
     </main>
 

@@ -10,3 +10,6 @@
 node_modules/
 .DS_Store
 *.wasm.bak
+# Pretty dump is generated locally only; ship campus.min.json
+data/campus.json
+artifacts/
