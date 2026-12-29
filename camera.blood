@@ -75,24 +75,40 @@ pub fn camera_zoom(mut c: Camera, delta: f32) {
 }
 
 pub fn camera_focus(mut c: Camera, x: f32, z: f32, distance: f32) {
-    camera_focus_clear_of_panel(mut c, x, z, distance, true)
+    camera_focus_clear_of_panel(mut c, x, z, distance, 1)
 }
 
-/// Keep the subject in the viewport region not covered by the side panel.
-pub fn camera_focus_clear_of_panel(mut c: Camera, x: f32, z: f32, distance: f32, panel_right: bool) {
+/// panel_mode: 0 = none, 1 = right side panel, 2 = bottom sheet (phone).
+pub fn camera_focus_clear_of_panel(mut c: Camera, x: f32, z: f32, distance: f32, panel_mode: u32) {
     c.distance = std.num.clamp(distance, c.min_distance, c.max_distance)
     c.target_y = 0.0
-    // Shift look-at toward the panel so the subject sits in the open map area.
-    let shift = c.distance * 0.16
     let cy = std.f32.cos(c.yaw)
     let sy = std.f32.sin(c.yaw)
-    if panel_right {
+    if panel_mode == 1 {
+        // Shift look-at toward the panel so the subject sits in the open map area.
+        let shift = c.distance * 0.16
         c.target_x = x + shift * cy
         c.target_z = z - shift * sy
+    } else if panel_mode == 2 {
+        // Bottom sheet: push target screen-down so the subject sits above the sheet.
+        let shift = c.distance * 0.28
+        c.target_x = x - shift * sy
+        c.target_z = z - shift * cy
     } else {
         c.target_x = x
         c.target_z = z
     }
+}
+
+/// Fit an XZ bounding box (route + buildings) into the clear viewport.
+pub fn camera_fit_bounds(mut c: Camera, min_x: f32, max_x: f32, min_z: f32, max_z: f32, panel_mode: u32) {
+    let cx = 0.5 * (min_x + max_x)
+    let cz = 0.5 * (min_z + max_z)
+    let dx = max_x - min_x
+    let dz = max_z - min_z
+    let span = if dx > dz { dx } else { dz }
+    let dist = std.num.clamp(span * 1.85 + 110.0, 180.0, 980.0)
+    camera_focus_clear_of_panel(mut c, cx, cz, dist, panel_mode)
 }
 
 /// Unproject a screen point (origin top-left, y down) to a world ray.

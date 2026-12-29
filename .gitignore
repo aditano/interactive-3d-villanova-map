@@ -13,3 +13,7 @@ node_modules/
 # Pretty dump is generated locally only; ship campus.min.json
 data/campus.json
 artifacts/
+
+# Local screenshot dumps
+v3_*.png
+v2_*.png

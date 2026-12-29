@@ -49,6 +49,45 @@ function sortBuildings(items) {
   });
 }
 
+function sourceDomain(url) {
+  try {
+    const u = new URL(url);
+    return u.hostname.replace(/^www\./, "");
+  } catch {
+    return "source";
+  }
+}
+
+/** Short labels for a few major landmarks (non-overlapping). */
+const LABEL_RULES = [
+  { match: /st\.?\s*thomas of villanova church/i, short: "Church" },
+  { match: /falvey memorial/i, short: "Falvey" },
+  { match: /tolentine/i, short: "Tolentine" },
+  { match: /finneran/i, short: "Pavilion" },
+  { match: /connelly center/i, short: "Connelly" },
+  { match: /bartley/i, short: "Bartley" },
+  { match: /mendel/i, short: "Mendel" },
+];
+
+function projectWorld(vp, x, y, z, cssW, cssH) {
+  const clipX = vp[0] * x + vp[4] * y + vp[8] * z + vp[12];
+  const clipY = vp[1] * x + vp[5] * y + vp[9] * z + vp[13];
+  const clipW = vp[3] * x + vp[7] * y + vp[11] * z + vp[15];
+  if (Math.abs(clipW) < 1e-5) return null;
+  const ndcX = clipX / clipW;
+  const ndcY = clipY / clipW;
+  if (ndcX < -1.15 || ndcX > 1.15 || ndcY < -1.15 || ndcY > 1.15) return null;
+  return {
+    x: (ndcX * 0.5 + 0.5) * cssW,
+    y: (1 - (ndcY * 0.5 + 0.5)) * cssH,
+  };
+}
+
+function labelsOverlap(a, b, pad = 8) {
+  return Math.abs(a.x - b.x) < (a.w + b.w) * 0.5 + pad &&
+    Math.abs(a.y - b.y) < (a.h + b.h) * 0.5 + pad;
+}
+
 async function main() {
   status("");
   const exp = await loadBlood(new URL("villanova_map.wasm", import.meta.url).href);
@@ -69,7 +108,9 @@ async function main() {
   let selected = -1;
   let routeFrom = -1;
   let routeTo = -1;
+  let hasRoute = false;
   let pointers = new Map();
+  let sheetCollapsed = false;
 
   const search = $("search");
   const category = $("category");
@@ -78,10 +119,33 @@ async function main() {
   const routeBox = $("route");
   const fromSel = $("route-from");
   const toSel = $("route-to");
+  const panel = $("panel");
+  const labelsEl = $("labels");
+  const sheetToggle = $("sheet-toggle");
 
   const cats = new Set(["All"]);
   for (const b of buildings) cats.add(b.category || "Other");
   category.innerHTML = [...cats].map((c) => `<option value="${c}">${c}</option>`).join("");
+
+  function isPhone() {
+    return window.matchMedia("(max-width: 820px)").matches;
+  }
+
+  function syncPanelMode() {
+    let mode = 1;
+    if (isPhone()) {
+      mode = sheetCollapsed ? 0 : 2;
+    }
+    if (typeof exp.vm_set_panel_mode === "function") {
+      exp.vm_set_panel_mode(handle, mode >>> 0);
+    }
+    panel?.classList.toggle("collapsed", isPhone() && sheetCollapsed);
+    if (sheetToggle) {
+      sheetToggle.setAttribute("aria-expanded", String(!(isPhone() && sheetCollapsed)));
+      sheetToggle.querySelector(".sheet-label").textContent =
+        isPhone() && sheetCollapsed ? "Expand" : "Panel";
+    }
+  }
 
   function refreshBuildings() {
     buildings = readJson(exp, handle, exp.vm_buildings_json) || [];
@@ -118,29 +182,34 @@ async function main() {
     selected = asI32(exp.vm_selected(handle));
     updateDetails();
     renderList();
+    if (isPhone() && sheetCollapsed) {
+      sheetCollapsed = false;
+      syncPanelMode();
+    }
   }
 
   function updateDetails() {
     const info = readJson(exp, handle, exp.vm_selected_json);
     if (!info) {
       details.innerHTML = `<p class="muted">Click a building for details.</p>`;
+      details.classList.toggle("collapsed", hasRoute);
       return;
     }
-    const heightM = ((info.height_cm || 0) / 100).toFixed(1);
     const sources = (info.sources || [])
       .filter((s) => s && !/^OpenStreetMap\b/i.test(s) && !/^way\//i.test(s))
       .map((s) => {
-        const safe = escapeHtml(s);
         if (/^https?:\/\//i.test(s)) {
-          return `<li><a href="${safe}" target="_blank" rel="noopener noreferrer">Source</a></li>`;
+          const domain = escapeHtml(sourceDomain(s));
+          const href = escapeHtml(s);
+          return `<li><a href="${href}" target="_blank" rel="noopener noreferrer">${domain}</a></li>`;
         }
-        return `<li>${safe}</li>`;
+        return `<li>${escapeHtml(s)}</li>`;
       })
       .join("");
-    const metaBits = [info.category, `${heightM} m`].filter(Boolean);
+    const metaBits = [info.category].filter(Boolean);
     details.innerHTML = `
       <h2>${escapeHtml(info.name)}</h2>
-      <p class="meta">${escapeHtml(metaBits.join(" · "))}</p>
+      ${metaBits.length ? `<p class="meta">${escapeHtml(metaBits.join(" · "))}</p>` : ""}
       ${info.inside ? `<p><strong>Inside:</strong> ${escapeHtml(info.inside)}</p>` : ""}
       ${info.desc ? `<p>${escapeHtml(info.desc)}</p>` : ""}
       ${sources ? `<ul class="sources">${sources}</ul>` : ""}
@@ -148,6 +217,7 @@ async function main() {
         <button type="button" id="use-from">Route from</button>
         <button type="button" id="use-to">Route to</button>
       </div>`;
+    details.classList.toggle("collapsed", hasRoute);
     $("use-from")?.addEventListener("click", () => {
       fromSel.value = String(info.i);
       maybeRoute();
@@ -158,6 +228,12 @@ async function main() {
     });
   }
 
+  function scrollRouteIntoView() {
+    const section = $("route-section");
+    section?.scrollIntoView({ block: "nearest", behavior: "smooth" });
+    routeBox?.scrollIntoView({ block: "nearest", behavior: "smooth" });
+  }
+
   function maybeRoute() {
     routeFrom = Number(fromSel.value);
     routeTo = Number(toSel.value);
@@ -165,6 +241,9 @@ async function main() {
       exp.vm_clear_route(handle);
       renderer.setRoute(new Float32Array(), new Uint32Array());
       routeBox.innerHTML = "";
+      hasRoute = false;
+      details.classList.remove("collapsed");
+      updateDetails();
       return;
     }
     const rc = asI32(exp.vm_route(handle, routeFrom, routeTo));
@@ -173,17 +252,57 @@ async function main() {
     const info = readRouteInfo(exp, handle);
     const steps = readJson(exp, handle, exp.vm_route_steps_json) || [];
     if (rc > 0 && info?.active) {
-      // Highlight destination building
-      selected = routeTo;
-      exp.vm_select(handle, routeTo | 0);
+      // Destination stays selected; do not re-call vm_select (that would undo route fit).
+      selected = asI32(exp.vm_selected(handle));
+      if (selected < 0) selected = routeTo;
+      hasRoute = true;
       renderList();
       routeBox.innerHTML = `
         <h3>Walking route</h3>
         <p>${info.distanceM.toFixed(0)} m · ~${Math.max(1, Math.round(info.minutes))} min</p>
         <ol>${steps.map((s) => `<li>${escapeHtml(s)}</li>`).join("")}</ol>`;
+      updateDetails();
+      if (isPhone() && sheetCollapsed) {
+        sheetCollapsed = false;
+        syncPanelMode();
+      }
+      requestAnimationFrame(() => scrollRouteIntoView());
     } else {
+      hasRoute = false;
       routeBox.innerHTML = `<p class="muted">No walking path found between those buildings.</p>`;
+      details.classList.remove("collapsed");
     }
+  }
+
+  function updateLabels(vp) {
+    if (!labelsEl || !vp) return;
+    const { w, h } = cssSize();
+    const candidates = [];
+    for (const rule of LABEL_RULES) {
+      const b = buildings.find((x) => rule.match.test(x.name || ""));
+      if (!b || b.cx_cm == null || b.cz_cm == null) continue;
+      const x = b.cx_cm / 100;
+      const z = b.cz_cm / 100;
+      const y = Math.max(8, (b.h_cm || 1000) / 100) + 4;
+      const p = projectWorld(vp, x, y, z, w, h);
+      if (!p) continue;
+      candidates.push({
+        text: rule.short,
+        x: p.x,
+        y: p.y,
+        w: rule.short.length * 7 + 16,
+        h: 18,
+      });
+    }
+    // Greedy non-overlap: keep earlier (higher priority) labels.
+    const kept = [];
+    for (const c of candidates) {
+      if (kept.some((k) => labelsOverlap(c, k))) continue;
+      kept.push(c);
+    }
+    labelsEl.innerHTML = kept.map((c) =>
+      `<span class="map-label" style="left:${c.x.toFixed(1)}px;top:${c.y.toFixed(1)}px">${escapeHtml(c.text)}</span>`
+    ).join("");
   }
 
   search.addEventListener("input", () => {
@@ -200,6 +319,11 @@ async function main() {
     fromSel.value = "-1";
     toSel.value = "-1";
     maybeRoute();
+  });
+  sheetToggle?.addEventListener("click", () => {
+    if (!isPhone()) return;
+    sheetCollapsed = !sheetCollapsed;
+    syncPanelMode();
   });
 
   function cssSize() {
@@ -263,8 +387,12 @@ async function main() {
   }, { passive: true });
   canvas.addEventListener("touchend", () => { pinchDist = 0; });
 
-  window.addEventListener("resize", syncViewport);
+  window.addEventListener("resize", () => {
+    syncViewport();
+    syncPanelMode();
+  });
   syncViewport();
+  syncPanelMode();
   refreshBuildings();
   updateDetails();
 
@@ -279,7 +407,10 @@ async function main() {
   function frame() {
     syncViewport();
     const vp = readViewProj(exp, handle);
-    if (vp) renderer.draw(new Float32Array(vp), selected >= 0 ? selected + 1 : 0);
+    if (vp) {
+      renderer.draw(new Float32Array(vp), selected >= 0 ? selected + 1 : 0);
+      updateLabels(vp);
+    }
     requestAnimationFrame(frame);
   }
   requestAnimationFrame(frame);

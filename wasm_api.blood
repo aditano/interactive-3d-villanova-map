@@ -45,6 +45,14 @@ pub fn vm_select(handle: u64, index: i32) -> bool {
     true
 }
 
+@export("vm_set_panel_mode")
+pub fn vm_set_panel_mode(handle: u64, mode: u32) -> bool {
+    let .Some(a) = std.hot.try_box_take<App>(handle) else { return false }
+    defer { std.hot.box_put<App>(handle, move a) }
+    app_set_panel_mode(mut a, mode)
+    true
+}
+
 @export("vm_set_search")
 pub fn vm_set_search(handle: u64, bytes: [u8]) -> bool {
     let q = try {
@@ -344,6 +352,13 @@ priv fn buildings_json(a: App) -> str {
         out.push(json_escape(bv.category))
         out.push("\",\"match\":")
         out.push(matched)
+        // Centimetres keep positions JSON-safe without float printers.
+        out.push(",\"cx_cm\":")
+        std.text.push_i64(mut out, (bv.cx * 100.0).to_i64())
+        out.push(",\"cz_cm\":")
+        std.text.push_i64(mut out, (bv.cz * 100.0).to_i64())
+        out.push(",\"h_cm\":")
+        std.text.push_u64(mut out, (bv.height * 100.0).to_u64())
         out.push("}")
         continue(i + 1)
     }

@@ -26,6 +26,8 @@ pub struct App {
     pub dragging: bool
     pub mesh_dirty: bool
     pub route_dirty: bool
+    /// 0 = no inset, 1 = right panel, 2 = bottom sheet.
+    pub panel_mode: u32
 }
 
 pub fn app_from_campus(move campus: Campus) -> App fails { graph.Error } {
@@ -57,7 +59,12 @@ pub fn app_from_campus(move campus: Campus) -> App fails { graph.Error } {
         dragging: false,
         mesh_dirty: true,
         route_dirty: false,
+        panel_mode: 1,
     }
+}
+
+pub fn app_set_panel_mode(mut a: App, mode: u32) {
+    a.panel_mode = if mode <= 2 { mode } else { 1 }
 }
 
 pub fn app_set_viewport(mut a: App, w: f32, h: f32) {
@@ -126,7 +133,13 @@ priv fn app_click(mut a: App, x: f32, y: f32) {
             a.selected = idx.to_i32()
             let b = a.campus.buildings.get_view(idx.to_u64())
             if b is .Some(bv) {
-                camera_focus(mut a.camera, bv.cx, bv.cz, std.num.clamp(a.camera.distance, 120.0, 380.0))
+                camera_focus_clear_of_panel(
+                    mut a.camera,
+                    bv.cx,
+                    bv.cz,
+                    std.num.clamp(a.camera.distance, 120.0, 380.0),
+                    a.panel_mode,
+                )
             }
         }
         .None => {
@@ -143,7 +156,7 @@ pub fn app_select(mut a: App, index: i32) {
     a.selected = index
     let b = a.campus.buildings.get_view(index.to_u64())
     if b is .Some(bv) {
-        camera_focus(mut a.camera, bv.cx, bv.cz, 220.0)
+        camera_focus_clear_of_panel(mut a.camera, bv.cx, bv.cz, 220.0, a.panel_mode)
     }
 }
 
@@ -178,12 +191,60 @@ pub fn app_set_route_endpoints(mut a: App, from_i: i32, to_i: i32) fails { graph
             emit_route(mut rm, a.route_pts.view_of(), 1.6)
             a.route_mesh = move rm
             a.route_dirty = true
+            a.selected = to_i
+            app_fit_route(mut a)
         }
         .None => {
             a.has_route = false
             a.route_dirty = true
         }
     }
+}
+
+priv fn app_fit_route(mut a: App) {
+    if a.route_pts.len() == 0 {
+        return
+    }
+    let min_x: f32 = a.route_pts[0].x
+    let max_x: f32 = a.route_pts[0].x
+    let min_z: f32 = a.route_pts[0].z
+    let max_z: f32 = a.route_pts[0].z
+    loop (i: u64 = 1) {
+        if i >= a.route_pts.len() {
+            break
+        }
+        let p = a.route_pts[i]
+        if p.x < min_x { min_x = p.x }
+        if p.x > max_x { max_x = p.x }
+        if p.z < min_z { min_z = p.z }
+        if p.z > max_z { max_z = p.z }
+        continue(i + 1)
+    }
+    // Include endpoint building centers when available.
+    if a.route_from >= 0 {
+        let b = a.campus.buildings.get_view(a.route_from.to_u64())
+        if b is .Some(bv) {
+            if bv.cx < min_x { min_x = bv.cx }
+            if bv.cx > max_x { max_x = bv.cx }
+            if bv.cz < min_z { min_z = bv.cz }
+            if bv.cz > max_z { max_z = bv.cz }
+        }
+    }
+    if a.route_to >= 0 {
+        let b = a.campus.buildings.get_view(a.route_to.to_u64())
+        if b is .Some(bv) {
+            if bv.cx < min_x { min_x = bv.cx }
+            if bv.cx > max_x { max_x = bv.cx }
+            if bv.cz < min_z { min_z = bv.cz }
+            if bv.cz > max_z { max_z = bv.cz }
+        }
+    }
+    // Padding so markers aren't on the clip edge.
+    min_x -= 35.0
+    max_x += 35.0
+    min_z -= 35.0
+    max_z += 35.0
+    camera_fit_bounds(mut a.camera, min_x, max_x, min_z, max_z, a.panel_mode)
 }
 
 pub fn app_clear_route(mut a: App) {

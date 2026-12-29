@@ -423,18 +423,25 @@ def main() -> int:
         for g in src["greens"]
     ]
 
-    SKIP_ROAD_CLS = frozenset({"motorway", "motorway_link", "trunk", "trunk_link"})
-    roads_out = [
-        {
-            "id": int(r["id"]),
-            "name": r.get("n") or "",
-            "cls": r["cls"],
-            "w": float(r.get("w") or 6),
-            "pts": ring_from_raw(r["pts"]),
-        }
-        for r in src["roads"]
-        if r.get("cls") not in SKIP_ROAD_CLS
-    ]
+    # Keep trunk/primary (Lancaster Ave) for orientation; skip only limited-access highways.
+    SKIP_ROAD_CLS = frozenset({"motorway", "motorway_link"})
+    roads_out = []
+    for r in src["roads"]:
+        if r.get("cls") in SKIP_ROAD_CLS:
+            continue
+        pts = raw_pts(r["pts"])
+        # Densify arterial ribbons so long OSM segments stay continuous without fins.
+        if r.get("cls") in {"trunk", "primary", "secondary", "tertiary"}:
+            pts = sample_polyline(pts, 28.0)
+        roads_out.append(
+            {
+                "id": int(r["id"]),
+                "name": r.get("n") or "",
+                "cls": r["cls"],
+                "w": float(r.get("w") or 6),
+                "pts": [pt(x, z) for x, z in pts],
+            }
+        )
 
     paths_out = [
         {
@@ -446,15 +453,17 @@ def main() -> int:
         for p in src["paths"]
     ]
 
-    rail_out = [
-        {
-            "id": int(r["id"]),
-            "name": r.get("n") or "",
-            "cls": r.get("cls") or "rail",
-            "pts": ring_from_raw(r["pts"]),
-        }
-        for r in src["rail"]
-    ]
+    rail_out = []
+    for r in src["rail"]:
+        pts = sample_polyline(raw_pts(r["pts"]), 35.0)
+        rail_out.append(
+            {
+                "id": int(r["id"]),
+                "name": r.get("n") or "",
+                "cls": r.get("cls") or "rail",
+                "pts": [pt(x, z) for x, z in pts],
+            }
+        )
 
     water_out = [
         {

@@ -25,36 +25,43 @@
 
     <main class="stage">
       <canvas id="view" tabindex="0" aria-label="3D campus map"></canvas>
+      <div id="labels" class="labels" aria-hidden="true"></div>
 
-      <aside class="panel" aria-label="Campus controls">
-        <label class="field">
-          <span>Search</span>
-          <input id="search" type="search" placeholder="Building name" autocomplete="off" />
-        </label>
-        <label class="field">
-          <span>Category</span>
-          <select id="category"></select>
-        </label>
-        <div class="panel-scroll">
-          <div id="building-list" class="list" role="listbox" aria-label="Buildings"></div>
+      <aside class="panel" id="panel" aria-label="Campus controls">
+        <button type="button" class="sheet-handle" id="sheet-toggle" aria-expanded="true" aria-controls="panel-body" title="Collapse panel">
+          <span class="sheet-bar" aria-hidden="true"></span>
+          <span class="sheet-label">Panel</span>
+        </button>
+        <div class="panel-body" id="panel-body">
+          <label class="field">
+            <span>Search</span>
+            <input id="search" type="search" placeholder="Building name" autocomplete="off" />
+          </label>
+          <label class="field">
+            <span>Category</span>
+            <select id="category"></select>
+          </label>
+          <div class="panel-scroll">
+            <div id="building-list" class="list" role="listbox" aria-label="Buildings"></div>
 
-          <section id="details" class="details">
-            <p class="muted">Click a building for details.</p>
-          </section>
+            <section class="route-controls" id="route-section">
+              <h3>Walking directions</h3>
+              <label class="field">
+                <span>From</span>
+                <select id="route-from"></select>
+              </label>
+              <label class="field">
+                <span>To</span>
+                <select id="route-to"></select>
+              </label>
+              <button type="button" id="clear-route" class="ghost">Clear route</button>
+              <div id="route"></div>
+            </section>
 
-          <section class="route-controls">
-            <h3>Walking directions</h3>
-            <label class="field">
-              <span>From</span>
-              <select id="route-from"></select>
-            </label>
-            <label class="field">
-              <span>To</span>
-              <select id="route-to"></select>
-            </label>
-            <button type="button" id="clear-route" class="ghost">Clear route</button>
-            <div id="route"></div>
-          </section>
+            <section id="details" class="details">
+              <p class="muted">Click a building for details.</p>
+            </section>
+          </div>
         </div>
       </aside>
     </main>

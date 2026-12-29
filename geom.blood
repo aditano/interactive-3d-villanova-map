@@ -156,10 +156,14 @@ priv fn emit_walls(mut m: Mesh, ring: [Pt2], y0: f32, y1: f32, col: FamilyColor,
     }
 }
 
-/// Soft elliptical contact shadow under a building (avoids expanding concave rings into fins).
+/// Tight contact shadow that follows the cleaned footprint (slight outward inflate).
 priv fn emit_grounding(mut m: Mesh, ring: [Pt2], pick: f32) {
     let cleaned = clean_ring(ring)
     if cleaned.len() < 3 {
+        return
+    }
+    // Only when the ring triangulates cleanly — never invent oversized pads.
+    if !roof_matches_footprint(cleaned.view_of(), 0.12) {
         return
     }
     let cx: f32 = 0.0
@@ -175,18 +179,20 @@ priv fn emit_grounding(mut m: Mesh, ring: [Pt2], pick: f32) {
     let inv = 1.0 / cleaned.len().to_f32()
     cx *= inv
     cz *= inv
-    let span = approx_span(cleaned.view_of())
-    let hx = span.x * 0.55
-    let hz = span.z * 0.55
-    // Axis-aligned soft pad — never inherits concave footprint edges.
-    let pad: Vec<Pt2> = [
-        Pt2 { x: cx - hx, z: cz - hz },
-        Pt2 { x: cx + hx, z: cz - hz },
-        Pt2 { x: cx + hx, z: cz + hz },
-        Pt2 { x: cx - hx, z: cz + hz },
-    ]
-    let _ = emit_capped_poly(mut m, pad.view_of(), 0.015, FamilyColor {
-        r: 0.32, g: 0.38, b: 0.28,
+    let pad: Vec<Pt2> = []
+    loop (i: u64 = 0) {
+        if i >= cleaned.len() {
+            break
+        }
+        let p = cleaned[i]
+        pad.push(Pt2 { x: cx + (p.x - cx) * 1.015, z: cz + (p.z - cz) * 1.015 })
+        continue(i + 1)
+    }
+    if !roof_matches_footprint(pad.view_of(), 0.12) {
+        return
+    }
+    let _ = emit_capped_poly(mut m, pad.view_of(), 0.012, FamilyColor {
+        r: 0.36, g: 0.42, b: 0.32,
     }, pick)
 }
 
@@ -251,22 +257,22 @@ priv fn approx_span(ring: [Pt2]) -> Pt2 {
     }
 }
 
-/// Twin-spire church massing — nave + twin towers with pyramidal caps.
+/// Twin-spire church massing — nave + tall pointed twin towers.
 pub fn emit_church_spires(mut m: Mesh, cx: f32, cz: f32, h: f32, pick: f32) {
     let limestone = family_color("limestone")
     let roof = roof_color("limestone")
-    let nave_h = std.num.clamp(h * 0.42, 14.0, 22.0)
-    let spire_shaft = std.num.clamp(h * 0.78, 26.0, 42.0)
-    let spire_cap = std.num.clamp(h * 0.32, 10.0, 16.0)
+    let nave_h = std.num.clamp(h * 0.4, 14.0, 20.0)
+    let spire_shaft = std.num.clamp(h * 1.05, 38.0, 56.0)
+    let spire_cap = std.num.clamp(h * 0.55, 18.0, 28.0)
     // Cruciform-ish nave (longer N-S)
     emit_box(mut m, cx, 0.0, cz, 26.0, nave_h, 58.0, limestone, pick)
     emit_box(mut m, cx, nave_h * 0.55, cz, 42.0, nave_h * 0.45, 18.0, limestone, pick)
-    // Twin west-facing spires (toward -Z)
+    // Twin west-facing spires (toward -Z) — taller, thinner, pointed
     let sy = cz - 20.0
-    emit_box(mut m, cx - 9.0, 0.0, sy, 8.0, spire_shaft, 8.0, limestone, pick)
-    emit_box(mut m, cx + 9.0, 0.0, sy, 8.0, spire_shaft, 8.0, limestone, pick)
-    emit_pyramid(mut m, cx - 9.0, spire_shaft, sy, 5.0, spire_cap, roof, pick)
-    emit_pyramid(mut m, cx + 9.0, spire_shaft, sy, 5.0, spire_cap, roof, pick)
+    emit_box(mut m, cx - 9.0, 0.0, sy, 6.5, spire_shaft, 6.5, limestone, pick)
+    emit_box(mut m, cx + 9.0, 0.0, sy, 6.5, spire_shaft, 6.5, limestone, pick)
+    emit_pyramid(mut m, cx - 9.0, spire_shaft, sy, 4.2, spire_cap, roof, pick)
+    emit_pyramid(mut m, cx + 9.0, spire_shaft, sy, 4.2, spire_cap, roof, pick)
 }
 
 pub fn emit_box(mut m: Mesh, cx: f32, y0: f32, cz: f32, sx: f32, h: f32, sz: f32, col: FamilyColor, pick: f32) {
@@ -341,10 +347,34 @@ pub fn emit_poly_flat(mut m: Mesh, ring: [Pt2], y: f32, col: FamilyColor) {
     let _ = emit_capped_poly(mut m, ring, y, col, 0.0)
 }
 
+priv fn pt_in_map(p: Pt2) -> bool {
+    p.x >= -900.0 && p.x <= 1100.0 && p.z >= -1100.0 && p.z <= 900.0
+}
+
+priv fn emit_ribbon_seg(mut m: Mesh, a: Pt2, b: Pt2, half_w: f32, y: f32, col: FamilyColor) {
+    if !pt_in_map(a) && !pt_in_map(b) {
+        return
+    }
+    let dx = b.x - a.x
+    let dz = b.z - a.z
+    let len = std.f32.sqrt(dx * dx + dz * dz)
+    if len < 0.05 {
+        return
+    }
+    let px = -dz / len * half_w
+    let pz = dx / len * half_w
+    let i0 = push_v(mut m, Vertex { x: a.x - px, y: y, z: a.z - pz, nx: 0.0, ny: 1.0, nz: 0.0, r: col.r, g: col.g, b: col.b, pick: 0.0 })
+    let i1 = push_v(mut m, Vertex { x: a.x + px, y: y, z: a.z + pz, nx: 0.0, ny: 1.0, nz: 0.0, r: col.r, g: col.g, b: col.b, pick: 0.0 })
+    let i2 = push_v(mut m, Vertex { x: b.x + px, y: y, z: b.z + pz, nx: 0.0, ny: 1.0, nz: 0.0, r: col.r, g: col.g, b: col.b, pick: 0.0 })
+    let i3 = push_v(mut m, Vertex { x: b.x - px, y: y, z: b.z - pz, nx: 0.0, ny: 1.0, nz: 0.0, r: col.r, g: col.g, b: col.b, pick: 0.0 })
+    quad(mut m, i0, i1, i2, i3)
+}
+
 pub fn emit_path_ribbon(mut m: Mesh, pts: [Pt2], half_w: f32, y: f32, col: FamilyColor) {
     if pts.len() < 2 {
         return
     }
+    let max_seg: f32 = 42.0
     loop (i: u64 = 0) {
         if i + 1 >= pts.len() {
             break
@@ -357,17 +387,23 @@ pub fn emit_path_ribbon(mut m: Mesh, pts: [Pt2], half_w: f32, y: f32, col: Famil
         if len < 0.05 {
             continue(i + 1)
         }
-        // Skip absurd OSM shortcuts (motorway chunks, broken ways) that read as fins.
-        if len > 75.0 {
-            continue(i + 1)
+        // Subdivide long segments (arterials / rail) instead of dropping them.
+        if len > max_seg {
+            let steps = (len / max_seg).to_u64() + 1
+            loop (s: u64 = 0) {
+                if s >= steps {
+                    break
+                }
+                let t0 = s.to_f32() / steps.to_f32()
+                let t1 = (s + 1).to_f32() / steps.to_f32()
+                let p0 = Pt2 { x: a.x + dx * t0, z: a.z + dz * t0 }
+                let p1 = Pt2 { x: a.x + dx * t1, z: a.z + dz * t1 }
+                emit_ribbon_seg(mut m, p0, p1, half_w, y, col)
+                continue(s + 1)
+            }
+        } else {
+            emit_ribbon_seg(mut m, a, b, half_w, y, col)
         }
-        let px = -dz / len * half_w
-        let pz = dx / len * half_w
-        let i0 = push_v(mut m, Vertex { x: a.x - px, y: y, z: a.z - pz, nx: 0.0, ny: 1.0, nz: 0.0, r: col.r, g: col.g, b: col.b, pick: 0.0 })
-        let i1 = push_v(mut m, Vertex { x: a.x + px, y: y, z: a.z + pz, nx: 0.0, ny: 1.0, nz: 0.0, r: col.r, g: col.g, b: col.b, pick: 0.0 })
-        let i2 = push_v(mut m, Vertex { x: b.x + px, y: y, z: b.z + pz, nx: 0.0, ny: 1.0, nz: 0.0, r: col.r, g: col.g, b: col.b, pick: 0.0 })
-        let i3 = push_v(mut m, Vertex { x: b.x - px, y: y, z: b.z - pz, nx: 0.0, ny: 1.0, nz: 0.0, r: col.r, g: col.g, b: col.b, pick: 0.0 })
-        quad(mut m, i0, i1, i2, i3)
         continue(i + 1)
     }
 }
@@ -451,20 +487,32 @@ pub fn build_campus_mesh(c: Campus) -> Mesh {
         emit_poly_flat(mut m, w.footprint.view_of(), 0.04, FamilyColor { r: 0.45, g: 0.62, b: 0.72 })
     }
     for r in c.roads.view_of() {
-        if r.cls == "motorway" || r.cls == "motorway_link" || r.cls == "trunk" || r.cls == "trunk_link" {
+        if r.cls == "motorway" || r.cls == "motorway_link" {
             continue
         }
-        let w = if r.w > 0.5 { r.w * 0.45 } else { 2.8 }
-        // Cap width so service roads stay subtle
-        let half = if w > 5.0 { 5.0 } else { w }
-        emit_path_ribbon(mut m, r.pts.view_of(), half, 0.06, FamilyColor { r: 0.78, g: 0.76, b: 0.7 })
+        // Lancaster (trunk/primary), Ithan (tertiary), and other arterials as continuous ribbons.
+        let arterial = r.cls == "trunk" || r.cls == "primary" || r.cls == "secondary" || r.cls == "tertiary"
+        let w = if r.w > 0.5 { r.w * 0.45 } else { if arterial { 4.2 } else { 2.6 } }
+        let half = if arterial {
+            if w > 7.5 { 7.5 } else { if w < 3.2 { 3.2 } else { w } }
+        } else {
+            if w > 4.5 { 4.5 } else { w }
+        }
+        let col = if arterial {
+            FamilyColor { r: 0.8, g: 0.78, b: 0.72 }
+        } else {
+            FamilyColor { r: 0.78, g: 0.76, b: 0.7 }
+        }
+        let y = if arterial { 0.08 } else { 0.06 }
+        emit_path_ribbon(mut m, r.pts.view_of(), half, y, col)
     }
     for p in c.paths.view_of() {
         let w = if p.w > 0.3 { p.w * 0.5 } else { 0.9 }
         emit_path_ribbon(mut m, p.pts.view_of(), w, 0.07, FamilyColor { r: 0.82, g: 0.78, b: 0.7 })
     }
     for r in c.rail.view_of() {
-        emit_path_ribbon(mut m, r.pts.view_of(), 1.2, 0.08, FamilyColor { r: 0.55, g: 0.52, b: 0.48 })
+        // Continuous rail ribbon (slightly raised) for orientation along the SEPTA cut.
+        emit_path_ribbon(mut m, r.pts.view_of(), 1.55, 0.11, FamilyColor { r: 0.42, g: 0.4, b: 0.38 })
     }
 
     emit_stadium(mut m, c.stadium.outer.view_of(), c.stadium.inner.view_of(), if c.stadium.h > 5.0 { c.stadium.h } else { 15.0 })
@@ -490,18 +538,17 @@ pub fn build_campus_mesh(c: Campus) -> Mesh {
     move m
 }
 
-/// Route ribbon + start/end markers (drawn above ground).
+/// Route ribbon + start/end markers (teal — distinct from amber selection).
 pub fn emit_route(mut m: Mesh, pts: [Pt2], half_w: f32) {
     if pts.len() < 2 {
         return
     }
-    emit_path_ribbon(mut m, pts, half_w, 0.55, FamilyColor { r: 0.92, g: 0.48, b: 0.12 })
-    // Slightly wider underlay for visibility
-    emit_path_ribbon(mut m, pts, half_w * 1.55, 0.42, FamilyColor { r: 0.95, g: 0.78, b: 0.35 })
+    emit_path_ribbon(mut m, pts, half_w * 1.65, 0.4, FamilyColor { r: 0.2, g: 0.45, b: 0.55 })
+    emit_path_ribbon(mut m, pts, half_w, 0.58, FamilyColor { r: 0.12, g: 0.72, b: 0.78 })
     let start = pts[0]
     let end = pts[pts.len() - 1]
-    emit_route_marker(mut m, start.x, start.z, FamilyColor { r: 0.2, g: 0.55, b: 0.35 })
-    emit_route_marker(mut m, end.x, end.z, FamilyColor { r: 0.85, g: 0.25, b: 0.18 })
+    emit_route_marker(mut m, start.x, start.z, FamilyColor { r: 0.15, g: 0.55, b: 0.4 })
+    emit_route_marker(mut m, end.x, end.z, FamilyColor { r: 0.1, g: 0.45, b: 0.7 })
 }
 
 priv fn emit_route_marker(mut m: Mesh, x: f32, z: f32, col: FamilyColor) {
