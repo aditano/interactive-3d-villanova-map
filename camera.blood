@@ -1,0 +1,152 @@
+/// Orbit / pan / zoom camera for the campus scene.
+namespace villanova_map
+
+@derive(Copy, Eq, Show)
+pub struct Camera {
+    /// Look-at target on the ground plane (metres).
+    /// Default centers the church / main academic core (not the SEPTA rail cut).
+    pub target_x: f32 = 55.0
+    pub target_y: f32 = 0.0
+    pub target_z: f32 = -20.0
+    /// Spherical orbit around the target.
+    pub yaw: f32 = 0.35
+    pub pitch: f32 = 0.85
+    pub distance: f32 = 480.0
+    pub fov_y: f32 = 0.78
+    pub near: f32 = 1.0
+    pub far: f32 = 4000.0
+    pub min_distance: f32 = 40.0
+    pub max_distance: f32 = 1400.0
+    pub min_pitch: f32 = 0.12
+    pub max_pitch: f32 = 1.45
+}
+
+pub fn camera_default() -> Camera {
+    Camera {}
+}
+
+pub fn camera_eye(c: Camera) -> math.Vec3 {
+    let cp = std.f32.cos(c.pitch)
+    let sp = std.f32.sin(c.pitch)
+    let cy = std.f32.cos(c.yaw)
+    let sy = std.f32.sin(c.yaw)
+    math.Vec3.new(
+        c.target_x + c.distance * cp * sy,
+        c.target_y + c.distance * sp,
+        c.target_z + c.distance * cp * cy,
+    )
+}
+
+pub fn camera_view(c: Camera) -> math.Mat4 {
+    let eye = camera_eye(c)
+    let center = math.Vec3.new(c.target_x, c.target_y, c.target_z)
+    math.Mat4.look_at_rh(eye, center, math.Vec3.Y)
+}
+
+pub fn camera_proj(c: Camera, aspect: f32) -> math.Mat4 {
+    let a = if aspect > 0.05 { aspect } else { 1.0 }
+    math.Mat4.perspective_rh_zo(c.fov_y, a, c.near, c.far)
+}
+
+pub fn camera_view_proj(c: Camera, aspect: f32) -> math.Mat4 {
+    camera_proj(c, aspect).mul(camera_view(c))
+}
+
+/// Orbit with pointer deltas in CSS pixels (right-drag or one-finger drag).
+pub fn camera_orbit(mut c: Camera, dx: f32, dy: f32) {
+    c.yaw -= dx * 0.005
+    c.pitch += dy * 0.004
+    c.pitch = std.num.clamp(c.pitch, c.min_pitch, c.max_pitch)
+}
+
+/// Pan along the ground plane relative to the current yaw.
+pub fn camera_pan(mut c: Camera, dx: f32, dy: f32) {
+    let scale = c.distance * 0.0015
+    let cy = std.f32.cos(c.yaw)
+    let sy = std.f32.sin(c.yaw)
+    // Screen-right ≈ world (+X * cy + Z * -sy) when looking along yaw.
+    c.target_x += (-dx * cy - dy * sy) * scale
+    c.target_z += (dx * sy - dy * cy) * scale
+}
+
+pub fn camera_zoom(mut c: Camera, delta: f32) {
+    let factor = std.f32.exp(delta * 0.0012)
+    c.distance = std.num.clamp(c.distance * factor, c.min_distance, c.max_distance)
+}
+
+pub fn camera_focus(mut c: Camera, x: f32, z: f32, distance: f32) {
+    camera_focus_clear_of_panel(mut c, x, z, distance, 1)
+}
+
+/// panel_mode: 0 = none, 1 = right side panel, 2 = bottom sheet (phone).
+pub fn camera_focus_clear_of_panel(mut c: Camera, x: f32, z: f32, distance: f32, panel_mode: u32) {
+    c.distance = std.num.clamp(distance, c.min_distance, c.max_distance)
+    c.target_y = 0.0
+    let cy = std.f32.cos(c.yaw)
+    let sy = std.f32.sin(c.yaw)
+    if panel_mode == 1 {
+        // Shift look-at toward the panel so the subject sits in the open map area.
+        let shift = c.distance * 0.16
+        c.target_x = x + shift * cy
+        c.target_z = z - shift * sy
+    } else if panel_mode == 2 {
+        // Bottom sheet: shift look-at toward screen-bottom so the subject rises into the
+        // clear map above the sheet (same ground-forward basis as camera_eye).
+        let shift = c.distance * 0.36
+        c.target_x = x + shift * sy
+        c.target_z = z + shift * cy
+    } else {
+        c.target_x = x
+        c.target_z = z
+    }
+}
+
+/// Focus a building so its full height fits in the clear viewport (above a phone sheet).
+pub fn camera_focus_building(mut c: Camera, x: f32, z: f32, height: f32, panel_mode: u32) {
+    let h = if height > 4.0 { height } else { 12.0 }
+    let dist = if panel_mode == 2 {
+        // Close enough to read the subject; sheet bias handles vertical placement.
+        std.num.clamp(h * 6.5 + 140.0, 180.0, 420.0)
+    } else {
+        std.num.clamp(h * 5.5 + 140.0, 160.0, 400.0)
+    }
+    camera_focus_clear_of_panel(mut c, x, z, dist, panel_mode)
+}
+
+/// Fit an XZ bounding box (route + buildings) into the clear viewport.
+pub fn camera_fit_bounds(mut c: Camera, min_x: f32, max_x: f32, min_z: f32, max_z: f32, panel_mode: u32) {
+    let cx = 0.5 * (min_x + max_x)
+    let cz = 0.5 * (min_z + max_z)
+    let dx = max_x - min_x
+    let dz = max_z - min_z
+    let span = if dx > dz { dx } else { dz }
+    let dist = std.num.clamp(span * 1.85 + 110.0, 180.0, 980.0)
+    camera_focus_clear_of_panel(mut c, cx, cz, dist, panel_mode)
+}
+
+/// Unproject a screen point (origin top-left, y down) to a world ray.
+pub fn camera_ray(c: Camera, aspect: f32, sx: f32, sy: f32, width: f32, height: f32) -> math.Ray {
+    let ndc_x = (sx / width) * 2.0 - 1.0
+    let ndc_y = 1.0 - (sy / height) * 2.0
+    let inv = camera_view_proj(c, aspect).try_inverse()
+    let m = match inv {
+        .Some(mat) => mat,
+        .None => math.Mat4.IDENTITY,
+    }
+    let near_p = m.transform_point3(math.Vec3.new(ndc_x, ndc_y, 0.0))
+    let far_p = m.transform_point3(math.Vec3.new(ndc_x, ndc_y, 1.0))
+    let dir = math.Vec3.sub(far_p, near_p).normalize_or_zero()
+    math.Ray.new(near_p, dir)
+}
+
+/// Intersect a ray with the y=0 ground plane.
+pub fn ray_ground(r: math.Ray) -> Option<math.Vec3> {
+    if std.f32.abs(r.dir.y) < 1.0e-6 {
+        return .None
+    }
+    let t = -r.origin.y / r.dir.y
+    if t < 0.0 {
+        return .None
+    }
+    .Some(r.at(t))
+}

@@ -1,0 +1,563 @@
+/// Extrude campus footprints into triangle meshes (Blood-side geometry).
+namespace villanova_map
+
+@derive(Copy, Eq, Show)
+pub struct Vertex {
+    pub x: f32
+    pub y: f32
+    pub z: f32
+    pub nx: f32
+    pub ny: f32
+    pub nz: f32
+    pub r: f32
+    pub g: f32
+    pub b: f32
+    /// Packed building index + 1 (0 = non-pickable ground/road).
+    pub pick: f32
+}
+
+pub struct Mesh {
+    pub vertices: Vec<Vertex>
+    pub indices: Vec<u32>
+}
+
+pub fn mesh_new() -> Mesh {
+    Mesh { vertices: [], indices: [] }
+}
+
+pub fn mesh_clear(mut m: Mesh) {
+    m.vertices.clear()
+    m.indices.clear()
+}
+
+@derive(Copy, Eq, Show)
+pub struct FamilyColor {
+    pub r: f32
+    pub g: f32
+    pub b: f32
+}
+
+pub fn family_color(family: str) -> FamilyColor {
+    if family == "limestone" {
+        return FamilyColor { r: 0.86, g: 0.82, b: 0.72 }
+    }
+    if family == "brick" {
+        return FamilyColor { r: 0.72, g: 0.48, b: 0.38 }
+    }
+    if family == "glass" {
+        return FamilyColor { r: 0.62, g: 0.72, b: 0.78 }
+    }
+    if family == "arena" {
+        return FamilyColor { r: 0.78, g: 0.76, b: 0.72 }
+    }
+    if family == "concrete" {
+        return FamilyColor { r: 0.74, g: 0.73, b: 0.7 }
+    }
+    if family == "station" {
+        return FamilyColor { r: 0.8, g: 0.76, b: 0.68 }
+    }
+    // Villanova limestone / campus stone
+    FamilyColor { r: 0.82, g: 0.78, b: 0.68 }
+}
+
+pub fn roof_color(family: str) -> FamilyColor {
+    if family == "arena" {
+        return FamilyColor { r: 0.55, g: 0.58, b: 0.6 }
+    }
+    if family == "glass" {
+        return FamilyColor { r: 0.58, g: 0.64, b: 0.68 }
+    }
+    if family == "limestone" {
+        return FamilyColor { r: 0.52, g: 0.48, b: 0.42 }
+    }
+    FamilyColor { r: 0.48, g: 0.46, b: 0.42 }
+}
+
+/// Subtle wall tint by building category (still stone-forward).
+pub fn category_tint(category: str) -> FamilyColor {
+    if category == "Academic" {
+        return FamilyColor { r: 1.02, g: 1.0, b: 0.96 }
+    }
+    if category == "Residence" {
+        return FamilyColor { r: 1.0, g: 0.97, b: 0.94 }
+    }
+    if category == "Library" {
+        return FamilyColor { r: 0.98, g: 0.99, b: 1.02 }
+    }
+    if category == "Athletics" {
+        return FamilyColor { r: 0.96, g: 0.97, b: 1.0 }
+    }
+    if category == "Worship" {
+        return FamilyColor { r: 1.04, g: 1.02, b: 0.95 }
+    }
+    if category == "Dining" {
+        return FamilyColor { r: 1.01, g: 0.98, b: 0.94 }
+    }
+    FamilyColor { r: 1.0, g: 1.0, b: 1.0 }
+}
+
+priv fn tint_color(base: FamilyColor, tint: FamilyColor) -> FamilyColor {
+    FamilyColor {
+        r: std.num.clamp(base.r * tint.r, 0.0, 1.0),
+        g: std.num.clamp(base.g * tint.g, 0.0, 1.0),
+        b: std.num.clamp(base.b * tint.b, 0.0, 1.0),
+    }
+}
+
+priv fn push_v(mut m: Mesh, move v: Vertex) -> u32 {
+    let i = m.vertices.len().to_u32()
+    m.vertices.push(move v)
+    i
+}
+
+priv fn tri(mut m: Mesh, a: u32, b: u32, c: u32) {
+    m.indices.push(a)
+    m.indices.push(b)
+    m.indices.push(c)
+}
+
+priv fn quad(mut m: Mesh, a: u32, b: u32, c: u32, d: u32) {
+    tri(mut m, a, b, c)
+    tri(mut m, a, c, d)
+}
+
+priv fn emit_walls(mut m: Mesh, ring: [Pt2], y0: f32, y1: f32, col: FamilyColor, pick: f32) {
+    let cleaned = clean_ring(ring)
+    if cleaned.len() < 3 {
+        return
+    }
+    let n = cleaned.len()
+    loop (i: u64 = 0) {
+        if i >= n {
+            break
+        }
+        let a = cleaned[i]
+        let b = cleaned[(i + 1) % n]
+        // Outward normal in XZ (CCW ring, +Y up): perpendicular to edge.
+        let ex = b.x - a.x
+        let ez = b.z - a.z
+        let nx = ez
+        let nz = -ex
+        let len = std.f32.sqrt(nx * nx + nz * nz)
+        let nnx: f32 = if len > 1.0e-5 { nx / len } else { 0.0 }
+        let nnz: f32 = if len > 1.0e-5 { nz / len } else { 1.0 }
+        // Sunlit vs shaded faces for readable massing.
+        let sun = 0.55 + 0.45 * std.num.clamp(nnx * 0.55 + nnz * 0.35, -1.0, 1.0)
+        let shade = 0.62 + 0.38 * sun
+        let cr = col.r * shade
+        let cg = col.g * shade
+        let cb = col.b * shade
+        let i0 = push_v(mut m, Vertex { x: a.x, y: y0, z: a.z, nx: nnx, ny: 0.0, nz: nnz, r: cr, g: cg, b: cb, pick: pick })
+        let i1 = push_v(mut m, Vertex { x: b.x, y: y0, z: b.z, nx: nnx, ny: 0.0, nz: nnz, r: cr, g: cg, b: cb, pick: pick })
+        let i2 = push_v(mut m, Vertex { x: b.x, y: y1, z: b.z, nx: nnx, ny: 0.0, nz: nnz, r: cr, g: cg, b: cb, pick: pick })
+        let i3 = push_v(mut m, Vertex { x: a.x, y: y1, z: a.z, nx: nnx, ny: 0.0, nz: nnz, r: cr, g: cg, b: cb, pick: pick })
+        quad(mut m, i0, i1, i2, i3)
+        continue(i + 1)
+    }
+}
+
+/// Tight contact shadow that follows the cleaned footprint (slight outward inflate).
+priv fn emit_grounding(mut m: Mesh, ring: [Pt2], pick: f32) {
+    let cleaned = clean_ring(ring)
+    if cleaned.len() < 3 {
+        return
+    }
+    // Only when the ring triangulates cleanly — never invent oversized pads.
+    if !roof_matches_footprint(cleaned.view_of(), 0.12) {
+        return
+    }
+    let cx: f32 = 0.0
+    let cz: f32 = 0.0
+    loop (i: u64 = 0) {
+        if i >= cleaned.len() {
+            break
+        }
+        cx += cleaned[i].x
+        cz += cleaned[i].z
+        continue(i + 1)
+    }
+    let inv = 1.0 / cleaned.len().to_f32()
+    cx *= inv
+    cz *= inv
+    let pad: Vec<Pt2> = []
+    loop (i: u64 = 0) {
+        if i >= cleaned.len() {
+            break
+        }
+        let p = cleaned[i]
+        pad.push(Pt2 { x: cx + (p.x - cx) * 1.015, z: cz + (p.z - cz) * 1.015 })
+        continue(i + 1)
+    }
+    if !roof_matches_footprint(pad.view_of(), 0.12) {
+        return
+    }
+    let _ = emit_capped_poly(mut m, pad.view_of(), 0.012, FamilyColor {
+        r: 0.36, g: 0.42, b: 0.32,
+    }, pick)
+}
+
+/// Simple extruded building: plinth + body + crown + roof (ear-clipped).
+pub fn extrude_building(mut m: Mesh, b: Building, building_index: u64) {
+    if b.footprint.len() < 3 {
+        return
+    }
+    let pick = (building_index + 1).to_f32()
+    let tint = category_tint(b.category)
+    let wall = tint_color(family_color(b.family), tint)
+    let roof = roof_color(b.family)
+    let h = if b.height > 1.0 { b.height } else { 8.0 }
+    // Pathological OSM rings → simple box massing at the centroid (no fins).
+    if ring_max_edge(b.footprint.view_of()) > 95.0 || !roof_matches_footprint(b.footprint.view_of(), 0.1) {
+        let span = approx_span(b.footprint.view_of())
+        emit_box(mut m, b.cx, 0.0, b.cz, span.x, h, span.z, wall, pick)
+        return
+    }
+    let plinth = 0.35
+    let body = h * 0.86
+    let crown = h
+    emit_grounding(mut m, b.footprint.view_of(), 0.0)
+    // Darker base band / floor line
+    emit_walls(mut m, b.footprint.view_of(), 0.0, plinth, FamilyColor {
+        r: wall.r * 0.78, g: wall.g * 0.78, b: wall.b * 0.76,
+    }, pick)
+    // Body
+    emit_walls(mut m, b.footprint.view_of(), plinth, body, wall, pick)
+    // Lighter roof-edge / cornice band
+    emit_walls(mut m, b.footprint.view_of(), body, crown, FamilyColor {
+        r: std.num.clamp(wall.r * 1.08, 0.0, 1.0),
+        g: std.num.clamp(wall.g * 1.06, 0.0, 1.0),
+        b: std.num.clamp(wall.b * 1.02, 0.0, 1.0),
+    }, pick)
+    let _ = emit_capped_poly(mut m, b.footprint.view_of(), crown + 0.02, roof, pick)
+}
+
+priv fn approx_span(ring: [Pt2]) -> Pt2 {
+    let cleaned = clean_ring(ring)
+    if cleaned.len() == 0 {
+        return Pt2 { x: 12.0, z: 12.0 }
+    }
+    let min_x = cleaned[0].x
+    let max_x = cleaned[0].x
+    let min_z = cleaned[0].z
+    let max_z = cleaned[0].z
+    loop (i: u64 = 1) {
+        if i >= cleaned.len() {
+            break
+        }
+        let p = cleaned[i]
+        if p.x < min_x { min_x = p.x }
+        if p.x > max_x { max_x = p.x }
+        if p.z < min_z { min_z = p.z }
+        if p.z > max_z { max_z = p.z }
+        continue(i + 1)
+    }
+    Pt2 {
+        x: std.num.clamp(max_x - min_x, 6.0, 80.0),
+        z: std.num.clamp(max_z - min_z, 6.0, 80.0),
+    }
+}
+
+/// Twin-spire church massing — nave + tall pointed twin towers.
+pub fn emit_church_spires(mut m: Mesh, cx: f32, cz: f32, h: f32, pick: f32) {
+    let limestone = family_color("limestone")
+    let roof = roof_color("limestone")
+    let nave_h = std.num.clamp(h * 0.4, 14.0, 20.0)
+    let spire_shaft = std.num.clamp(h * 1.05, 38.0, 56.0)
+    let spire_cap = std.num.clamp(h * 0.55, 18.0, 28.0)
+    // Cruciform-ish nave (longer N-S)
+    emit_box(mut m, cx, 0.0, cz, 26.0, nave_h, 58.0, limestone, pick)
+    emit_box(mut m, cx, nave_h * 0.55, cz, 42.0, nave_h * 0.45, 18.0, limestone, pick)
+    // Twin west-facing spires (toward -Z) — taller, thinner, pointed
+    let sy = cz - 20.0
+    emit_box(mut m, cx - 9.0, 0.0, sy, 6.5, spire_shaft, 6.5, limestone, pick)
+    emit_box(mut m, cx + 9.0, 0.0, sy, 6.5, spire_shaft, 6.5, limestone, pick)
+    emit_pyramid(mut m, cx - 9.0, spire_shaft, sy, 4.2, spire_cap, roof, pick)
+    emit_pyramid(mut m, cx + 9.0, spire_shaft, sy, 4.2, spire_cap, roof, pick)
+}
+
+pub fn emit_box(mut m: Mesh, cx: f32, y0: f32, cz: f32, sx: f32, h: f32, sz: f32, col: FamilyColor, pick: f32) {
+    let hx = sx * 0.5
+    let hz = sz * 0.5
+    let y1 = y0 + h
+    let pts: Vec<Pt2> = [
+        Pt2 { x: cx - hx, z: cz - hz },
+        Pt2 { x: cx + hx, z: cz - hz },
+        Pt2 { x: cx + hx, z: cz + hz },
+        Pt2 { x: cx - hx, z: cz + hz },
+    ]
+    emit_walls(mut m, pts.view_of(), y0, y1, col, pick)
+    let _ = emit_capped_poly(mut m, pts.view_of(), y1, FamilyColor {
+        r: col.r * 0.9, g: col.g * 0.9, b: col.b * 0.88,
+    }, pick)
+}
+
+pub fn emit_pyramid(mut m: Mesh, cx: f32, y0: f32, cz: f32, half: f32, h: f32, col: FamilyColor, pick: f32) {
+    let tip = push_v(mut m, Vertex {
+        x: cx, y: y0 + h, z: cz,
+        nx: 0.0, ny: 1.0, nz: 0.0,
+        r: col.r, g: col.g, b: col.b, pick: pick,
+    })
+    let c0 = push_v(mut m, Vertex { x: cx - half, y: y0, z: cz - half, nx: -0.5, ny: 0.5, nz: -0.5, r: col.r, g: col.g, b: col.b, pick: pick })
+    let c1 = push_v(mut m, Vertex { x: cx + half, y: y0, z: cz - half, nx: 0.5, ny: 0.5, nz: -0.5, r: col.r, g: col.g, b: col.b, pick: pick })
+    let c2 = push_v(mut m, Vertex { x: cx + half, y: y0, z: cz + half, nx: 0.5, ny: 0.5, nz: 0.5, r: col.r, g: col.g, b: col.b, pick: pick })
+    let c3 = push_v(mut m, Vertex { x: cx - half, y: y0, z: cz + half, nx: -0.5, ny: 0.5, nz: 0.5, r: col.r, g: col.g, b: col.b, pick: pick })
+    tri(mut m, tip, c0, c1)
+    tri(mut m, tip, c1, c2)
+    tri(mut m, tip, c2, c3)
+    tri(mut m, tip, c3, c0)
+}
+
+/// Finneran Pavilion: arena mass with raised roof volume.
+pub fn emit_pavilion(mut m: Mesh, b: Building, building_index: u64) {
+    extrude_building(mut m, b, building_index)
+    let pick = (building_index + 1).to_f32()
+    let wall = family_color("arena")
+    let roof = roof_color("arena")
+    let h = if b.height > 8.0 { b.height } else { 14.0 }
+    // Distinctive wide roof shell above the footprint
+    emit_box(mut m, b.cx, h * 0.72, b.cz, 52.0, h * 0.38, 70.0, wall, pick)
+    emit_box(mut m, b.cx, h * 1.05, b.cz, 36.0, h * 0.18, 48.0, roof, pick)
+}
+
+/// Bowl stadium: outer ring walls + raised field (avoids pitch z-fighting).
+pub fn emit_stadium(mut m: Mesh, outer: [Pt2], inner: [Pt2], h: f32) {
+    if outer.len() >= 3 {
+        let wall = FamilyColor { r: 0.76, g: 0.74, b: 0.7 }
+        emit_walls(mut m, outer, 0.0, h * 0.55, wall, 0.0)
+        emit_walls(mut m, outer, h * 0.55, h, FamilyColor {
+            r: wall.r * 0.92, g: wall.g * 0.92, b: wall.b * 0.9,
+        }, 0.0)
+        let _ = emit_capped_poly(mut m, outer, h, FamilyColor { r: 0.58, g: 0.56, b: 0.52 }, 0.0)
+    }
+    if inner.len() >= 3 {
+        // Field sits clearly above lawn/greens to avoid z-fighting on circular pitches.
+        let _ = emit_capped_poly(mut m, inner, 0.35, FamilyColor { r: 0.42, g: 0.62, b: 0.38 }, 0.0)
+    }
+}
+
+pub fn emit_ground_quad(mut m: Mesh, min_x: f32, max_x: f32, min_z: f32, max_z: f32, col: FamilyColor) {
+    let i0 = push_v(mut m, Vertex { x: min_x, y: 0.0, z: min_z, nx: 0.0, ny: 1.0, nz: 0.0, r: col.r, g: col.g, b: col.b, pick: 0.0 })
+    let i1 = push_v(mut m, Vertex { x: max_x, y: 0.0, z: min_z, nx: 0.0, ny: 1.0, nz: 0.0, r: col.r, g: col.g, b: col.b, pick: 0.0 })
+    let i2 = push_v(mut m, Vertex { x: max_x, y: 0.0, z: max_z, nx: 0.0, ny: 1.0, nz: 0.0, r: col.r, g: col.g, b: col.b, pick: 0.0 })
+    let i3 = push_v(mut m, Vertex { x: min_x, y: 0.0, z: max_z, nx: 0.0, ny: 1.0, nz: 0.0, r: col.r, g: col.g, b: col.b, pick: 0.0 })
+    quad(mut m, i0, i1, i2, i3)
+}
+
+pub fn emit_poly_flat(mut m: Mesh, ring: [Pt2], y: f32, col: FamilyColor) {
+    let _ = emit_capped_poly(mut m, ring, y, col, 0.0)
+}
+
+priv fn pt_in_map(p: Pt2) -> bool {
+    p.x >= -900.0 && p.x <= 1100.0 && p.z >= -1100.0 && p.z <= 900.0
+}
+
+priv fn emit_ribbon_seg(mut m: Mesh, a: Pt2, b: Pt2, half_w: f32, y: f32, col: FamilyColor) {
+    if !pt_in_map(a) && !pt_in_map(b) {
+        return
+    }
+    let dx = b.x - a.x
+    let dz = b.z - a.z
+    let len = std.f32.sqrt(dx * dx + dz * dz)
+    if len < 0.05 {
+        return
+    }
+    let px = -dz / len * half_w
+    let pz = dx / len * half_w
+    let i0 = push_v(mut m, Vertex { x: a.x - px, y: y, z: a.z - pz, nx: 0.0, ny: 1.0, nz: 0.0, r: col.r, g: col.g, b: col.b, pick: 0.0 })
+    let i1 = push_v(mut m, Vertex { x: a.x + px, y: y, z: a.z + pz, nx: 0.0, ny: 1.0, nz: 0.0, r: col.r, g: col.g, b: col.b, pick: 0.0 })
+    let i2 = push_v(mut m, Vertex { x: b.x + px, y: y, z: b.z + pz, nx: 0.0, ny: 1.0, nz: 0.0, r: col.r, g: col.g, b: col.b, pick: 0.0 })
+    let i3 = push_v(mut m, Vertex { x: b.x - px, y: y, z: b.z - pz, nx: 0.0, ny: 1.0, nz: 0.0, r: col.r, g: col.g, b: col.b, pick: 0.0 })
+    quad(mut m, i0, i1, i2, i3)
+}
+
+pub fn emit_path_ribbon(mut m: Mesh, pts: [Pt2], half_w: f32, y: f32, col: FamilyColor) {
+    if pts.len() < 2 {
+        return
+    }
+    let max_seg: f32 = 42.0
+    loop (i: u64 = 0) {
+        if i + 1 >= pts.len() {
+            break
+        }
+        let a = pts[i]
+        let b = pts[i + 1]
+        let dx = b.x - a.x
+        let dz = b.z - a.z
+        let len = std.f32.sqrt(dx * dx + dz * dz)
+        if len < 0.05 {
+            continue(i + 1)
+        }
+        // Subdivide long segments (arterials / rail) instead of dropping them.
+        if len > max_seg {
+            let steps = (len / max_seg).to_u64() + 1
+            loop (s: u64 = 0) {
+                if s >= steps {
+                    break
+                }
+                let t0 = s.to_f32() / steps.to_f32()
+                let t1 = (s + 1).to_f32() / steps.to_f32()
+                let p0 = Pt2 { x: a.x + dx * t0, z: a.z + dz * t0 }
+                let p1 = Pt2 { x: a.x + dx * t1, z: a.z + dz * t1 }
+                emit_ribbon_seg(mut m, p0, p1, half_w, y, col)
+                continue(s + 1)
+            }
+        } else {
+            emit_ribbon_seg(mut m, a, b, half_w, y, col)
+        }
+        continue(i + 1)
+    }
+}
+
+priv fn ring_max_edge(ring: [Pt2]) -> f32 {
+    let cleaned = clean_ring(ring)
+    if cleaned.len() < 2 {
+        return 0.0
+    }
+    let best: f32 = 0.0
+    let n = cleaned.len()
+    loop (i: u64 = 0) {
+        if i >= n {
+            break
+        }
+        let a = cleaned[i]
+        let b = cleaned[(i + 1) % n]
+        let dx = b.x - a.x
+        let dz = b.z - a.z
+        let d = std.f32.sqrt(dx * dx + dz * dz)
+        if d > best {
+            best = d
+        }
+        continue(i + 1)
+    }
+    best
+}
+
+priv fn poly_centroid(ring: [Pt2]) -> Pt2 {
+    if ring.len() == 0 {
+        return Pt2 { x: 0.0, z: 0.0 }
+    }
+    let sx: f32 = 0.0
+    let sz: f32 = 0.0
+    loop (i: u64 = 0) {
+        if i >= ring.len() {
+            break
+        }
+        sx += ring[i].x
+        sz += ring[i].z
+        continue(i + 1)
+    }
+    let inv = 1.0 / ring.len().to_f32()
+    Pt2 { x: sx * inv, z: sz * inv }
+}
+
+priv fn near_stadium_field(c: Campus, p: Pt2) -> bool {
+    if c.stadium.inner.len() < 3 {
+        return false
+    }
+    let sc = poly_centroid(c.stadium.inner.view_of())
+    let dx = p.x - sc.x
+    let dz = p.z - sc.z
+    dx * dx + dz * dz < 90.0 * 90.0
+}
+
+/// Build the full static campus mesh from loaded data.
+pub fn build_campus_mesh(c: Campus) -> Mesh {
+    let m = mesh_new()
+    // Soft warm lawn ground
+    emit_ground_quad(mut m, -900.0, 1100.0, -1100.0, 900.0, FamilyColor { r: 0.55, g: 0.66, b: 0.42 })
+
+    for g in c.greens.view_of() {
+        let c0 = poly_centroid(g.footprint.view_of())
+        if near_stadium_field(c, c0) {
+            continue
+        }
+        // Skip pathological OSM greens (huge edges / open multipolygon scraps).
+        if ring_max_edge(g.footprint.view_of()) > 160.0 {
+            continue
+        }
+        if !roof_matches_footprint(g.footprint.view_of(), 0.1) {
+            continue
+        }
+        emit_poly_flat(mut m, g.footprint.view_of(), 0.05, FamilyColor { r: 0.5, g: 0.72, b: 0.42 })
+    }
+    for p in c.plazas.view_of() {
+        emit_poly_flat(mut m, p.footprint.view_of(), 0.05, FamilyColor { r: 0.78, g: 0.74, b: 0.64 })
+    }
+    for w in c.water.view_of() {
+        emit_poly_flat(mut m, w.footprint.view_of(), 0.04, FamilyColor { r: 0.45, g: 0.62, b: 0.72 })
+    }
+    for r in c.roads.view_of() {
+        if r.cls == "motorway" || r.cls == "motorway_link" {
+            continue
+        }
+        // Lancaster (trunk/primary), Ithan (tertiary), and other arterials as continuous ribbons.
+        let arterial = r.cls == "trunk" || r.cls == "primary" || r.cls == "secondary" || r.cls == "tertiary"
+        let w = if r.w > 0.5 { r.w * 0.45 } else { if arterial { 4.2 } else { 2.6 } }
+        let half = if arterial {
+            if w > 7.5 { 7.5 } else { if w < 3.2 { 3.2 } else { w } }
+        } else {
+            if w > 4.5 { 4.5 } else { w }
+        }
+        let col = if arterial {
+            FamilyColor { r: 0.8, g: 0.78, b: 0.72 }
+        } else {
+            FamilyColor { r: 0.78, g: 0.76, b: 0.7 }
+        }
+        let y = if arterial { 0.08 } else { 0.06 }
+        emit_path_ribbon(mut m, r.pts.view_of(), half, y, col)
+    }
+    for p in c.paths.view_of() {
+        let w = if p.w > 0.3 { p.w * 0.5 } else { 0.9 }
+        emit_path_ribbon(mut m, p.pts.view_of(), w, 0.07, FamilyColor { r: 0.82, g: 0.78, b: 0.7 })
+    }
+    for r in c.rail.view_of() {
+        // Continuous rail ribbon (slightly raised) for orientation along the SEPTA cut.
+        emit_path_ribbon(mut m, r.pts.view_of(), 1.55, 0.11, FamilyColor { r: 0.42, g: 0.4, b: 0.38 })
+    }
+
+    emit_stadium(mut m, c.stadium.outer.view_of(), c.stadium.inner.view_of(), if c.stadium.h > 5.0 { c.stadium.h } else { 15.0 })
+
+    loop (i: u64 = 0) {
+        if i >= c.buildings.len() {
+            break
+        }
+        let b = c.buildings.get_cloned(i) ?? Building {
+            id: 0, osm: "", name: "", category: "", height: 8.0, family: "stone",
+            cx: 0.0, cz: 0.0, footprint: [],
+        }
+        let lname = b.name
+        if name_contains_ci(lname, "St. Thomas of Villanova Church") {
+            emit_church_spires(mut m, b.cx, b.cz, if b.height > 20.0 { b.height } else { 36.0 }, (i + 1).to_f32())
+        } else if name_contains_ci(lname, "Finneran") {
+            emit_pavilion(mut m, b, i)
+        } else {
+            extrude_building(mut m, b, i)
+        }
+        continue(i + 1)
+    }
+    move m
+}
+
+/// Route ribbon + start/end markers (teal — distinct from amber selection).
+pub fn emit_route(mut m: Mesh, pts: [Pt2], half_w: f32) {
+    if pts.len() < 2 {
+        return
+    }
+    emit_path_ribbon(mut m, pts, half_w * 1.65, 0.4, FamilyColor { r: 0.2, g: 0.45, b: 0.55 })
+    emit_path_ribbon(mut m, pts, half_w, 0.58, FamilyColor { r: 0.12, g: 0.72, b: 0.78 })
+    let start = pts[0]
+    let end = pts[pts.len() - 1]
+    emit_route_marker(mut m, start.x, start.z, FamilyColor { r: 0.15, g: 0.55, b: 0.4 })
+    emit_route_marker(mut m, end.x, end.z, FamilyColor { r: 0.1, g: 0.45, b: 0.7 })
+}
+
+priv fn emit_route_marker(mut m: Mesh, x: f32, z: f32, col: FamilyColor) {
+    let ring: Vec<Pt2> = [
+        Pt2 { x: x - 3.2, z: z - 3.2 },
+        Pt2 { x: x + 3.2, z: z - 3.2 },
+        Pt2 { x: x + 3.2, z: z + 3.2 },
+        Pt2 { x: x - 3.2, z: z + 3.2 },
+    ]
+    let _ = emit_capped_poly(mut m, ring.view_of(), 0.7, col, 0.0)
+    emit_box(mut m, x, 0.0, z, 2.2, 4.5, 2.2, col, 0.0)
+}

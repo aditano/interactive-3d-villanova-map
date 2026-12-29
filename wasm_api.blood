@@ -1,0 +1,428 @@
+/// Freestanding wasm32 exports: thin ABI over App for the browser host.
+namespace villanova_map
+
+@export("vm_load")
+pub fn vm_load(bytes: [u8]) -> u64 {
+    let campus = try {
+        load_campus_bytes(bytes)?
+    } catch {
+        std.json.Bad { .. } => return 0
+    }
+    let app = try {
+        app_from_campus(move campus)?
+    } catch {
+        graph.Error.InvalidNode { .. } | graph.Error.InvalidEdge { .. } | graph.Error.CapacityExceeded | graph.Error.Cycle { .. } | graph.Error.NegativeWeight { .. } | graph.Error.NonFiniteWeight { .. } | graph.Error.NegativeCycle { .. } | graph.Error.DistanceOverflow => return 0
+    }
+    std.hot.box_new<App>(move app)
+}
+
+@export("vm_destroy")
+pub fn vm_destroy(handle: u64) -> bool {
+    std.hot.try_box_drop<App>(handle)
+}
+
+@export("vm_set_viewport")
+pub fn vm_set_viewport(handle: u64, w: f32, h: f32) -> bool {
+    let .Some(a) = std.hot.try_box_take<App>(handle) else { return false }
+    defer { std.hot.box_put<App>(handle, move a) }
+    app_set_viewport(mut a, w, h)
+    true
+}
+
+@export("vm_pointer")
+pub fn vm_pointer(handle: u64, kind: u32, x: f32, y: f32, buttons: u32, mods: u32) -> bool {
+    let .Some(a) = std.hot.try_box_take<App>(handle) else { return false }
+    defer { std.hot.box_put<App>(handle, move a) }
+    app_pointer(mut a, kind, x, y, buttons, mods)
+    true
+}
+
+@export("vm_select")
+pub fn vm_select(handle: u64, index: i32) -> bool {
+    let .Some(a) = std.hot.try_box_take<App>(handle) else { return false }
+    defer { std.hot.box_put<App>(handle, move a) }
+    app_select(mut a, index)
+    true
+}
+
+@export("vm_set_panel_mode")
+pub fn vm_set_panel_mode(handle: u64, mode: u32) -> bool {
+    let .Some(a) = std.hot.try_box_take<App>(handle) else { return false }
+    defer { std.hot.box_put<App>(handle, move a) }
+    app_set_panel_mode(mut a, mode)
+    true
+}
+
+@export("vm_set_search")
+pub fn vm_set_search(handle: u64, bytes: [u8]) -> bool {
+    let q = try {
+        std.text.from_utf8_slice(bytes)?
+    } catch {
+        std.Malformed { .. } => return false
+    }
+    let .Some(a) = std.hot.try_box_take<App>(handle) else { return false }
+    defer { std.hot.box_put<App>(handle, move a) }
+    app_set_search(mut a, move q)
+    true
+}
+
+@export("vm_set_category")
+pub fn vm_set_category(handle: u64, bytes: [u8]) -> bool {
+    let cat = try {
+        std.text.from_utf8_slice(bytes)?
+    } catch {
+        std.Malformed { .. } => return false
+    }
+    let .Some(a) = std.hot.try_box_take<App>(handle) else { return false }
+    defer { std.hot.box_put<App>(handle, move a) }
+    app_set_category(mut a, move cat)
+    true
+}
+
+@export("vm_route")
+pub fn vm_route(handle: u64, from_i: i32, to_i: i32) -> i32 {
+    let .Some(a) = std.hot.try_box_take<App>(handle) else { return -1 }
+    defer { std.hot.box_put<App>(handle, move a) }
+    try {
+        app_set_route_endpoints(mut a, from_i, to_i)?
+    } catch {
+        graph.Error.InvalidNode { .. } | graph.Error.InvalidEdge { .. } | graph.Error.CapacityExceeded | graph.Error.Cycle { .. } | graph.Error.NegativeWeight { .. } | graph.Error.NonFiniteWeight { .. } | graph.Error.NegativeCycle { .. } | graph.Error.DistanceOverflow => return -2
+    }
+    if a.has_route { 1 } else { 0 }
+}
+
+@export("vm_clear_route")
+pub fn vm_clear_route(handle: u64) -> bool {
+    let .Some(a) = std.hot.try_box_take<App>(handle) else { return false }
+    defer { std.hot.box_put<App>(handle, move a) }
+    app_clear_route(mut a)
+    true
+}
+
+@export("vm_selected")
+pub fn vm_selected(handle: u64) -> i32 {
+    let .Some(a) = std.hot.try_box_take<App>(handle) else { return -1 }
+    defer { std.hot.box_put<App>(handle, move a) }
+    a.selected
+}
+
+@export("vm_building_count")
+pub fn vm_building_count(handle: u64) -> u32 {
+    let .Some(a) = std.hot.try_box_take<App>(handle) else { return 0 }
+    defer { std.hot.box_put<App>(handle, move a) }
+    a.campus.buildings.len().to_u32()
+}
+
+@export("vm_view_proj")
+pub fn vm_view_proj(handle: u64, mut out: [f32]) -> bool {
+    let .Some(a) = std.hot.try_box_take<App>(handle) else { return false }
+    defer { std.hot.box_put<App>(handle, move a) }
+    let m = camera_view_proj(a.camera, app_aspect(a))
+    let n = out.len()
+    write_mat4_column_major(m, mut out[0u64..n])
+    true
+}
+
+@export("vm_mesh_vertex_count")
+pub fn vm_mesh_vertex_count(handle: u64) -> u32 {
+    let .Some(a) = std.hot.try_box_take<App>(handle) else { return 0 }
+    defer { std.hot.box_put<App>(handle, move a) }
+    a.mesh.vertices.len().to_u32()
+}
+
+@export("vm_mesh_index_count")
+pub fn vm_mesh_index_count(handle: u64) -> u32 {
+    let .Some(a) = std.hot.try_box_take<App>(handle) else { return 0 }
+    defer { std.hot.box_put<App>(handle, move a) }
+    a.mesh.indices.len().to_u32()
+}
+
+@export("vm_copy_vertices")
+pub fn vm_copy_vertices(handle: u64, mut out: [f32]) -> u32 {
+    let .Some(a) = std.hot.try_box_take<App>(handle) else { return 0 }
+    defer { std.hot.box_put<App>(handle, move a) }
+    let need = a.mesh.vertices.len() * 10
+    if out.len() < need {
+        return 0
+    }
+    loop (i: u64 = 0) {
+        if i >= a.mesh.vertices.len() {
+            break
+        }
+        let v = a.mesh.vertices[i]
+        let o = i * 10
+        out[o] = v.x
+        out[o + 1] = v.y
+        out[o + 2] = v.z
+        out[o + 3] = v.nx
+        out[o + 4] = v.ny
+        out[o + 5] = v.nz
+        out[o + 6] = v.r
+        out[o + 7] = v.g
+        out[o + 8] = v.b
+        out[o + 9] = v.pick
+        continue(i + 1)
+    }
+    a.mesh.vertices.len().to_u32()
+}
+
+@export("vm_copy_indices")
+pub fn vm_copy_indices(handle: u64, mut out: [u32]) -> u32 {
+    let .Some(a) = std.hot.try_box_take<App>(handle) else { return 0 }
+    defer { std.hot.box_put<App>(handle, move a) }
+    if out.len() < a.mesh.indices.len() {
+        return 0
+    }
+    loop (i: u64 = 0) {
+        if i >= a.mesh.indices.len() {
+            break
+        }
+        out[i] = a.mesh.indices[i]
+        continue(i + 1)
+    }
+    a.mesh.indices.len().to_u32()
+}
+
+@export("vm_route_vertex_count")
+pub fn vm_route_vertex_count(handle: u64) -> u32 {
+    let .Some(a) = std.hot.try_box_take<App>(handle) else { return 0 }
+    defer { std.hot.box_put<App>(handle, move a) }
+    a.route_mesh.vertices.len().to_u32()
+}
+
+@export("vm_route_index_count")
+pub fn vm_route_index_count(handle: u64) -> u32 {
+    let .Some(a) = std.hot.try_box_take<App>(handle) else { return 0 }
+    defer { std.hot.box_put<App>(handle, move a) }
+    a.route_mesh.indices.len().to_u32()
+}
+
+@export("vm_copy_route_vertices")
+pub fn vm_copy_route_vertices(handle: u64, mut out: [f32]) -> u32 {
+    let .Some(a) = std.hot.try_box_take<App>(handle) else { return 0 }
+    defer { std.hot.box_put<App>(handle, move a) }
+    let need = a.route_mesh.vertices.len() * 10
+    if out.len() < need {
+        return 0
+    }
+    loop (i: u64 = 0) {
+        if i >= a.route_mesh.vertices.len() {
+            break
+        }
+        let v = a.route_mesh.vertices[i]
+        let o = i * 10
+        out[o] = v.x
+        out[o + 1] = v.y
+        out[o + 2] = v.z
+        out[o + 3] = v.nx
+        out[o + 4] = v.ny
+        out[o + 5] = v.nz
+        out[o + 6] = v.r
+        out[o + 7] = v.g
+        out[o + 8] = v.b
+        out[o + 9] = v.pick
+        continue(i + 1)
+    }
+    a.route_mesh.vertices.len().to_u32()
+}
+
+@export("vm_copy_route_indices")
+pub fn vm_copy_route_indices(handle: u64, mut out: [u32]) -> u32 {
+    let .Some(a) = std.hot.try_box_take<App>(handle) else { return 0 }
+    defer { std.hot.box_put<App>(handle, move a) }
+    if out.len() < a.route_mesh.indices.len() {
+        return 0
+    }
+    loop (i: u64 = 0) {
+        if i >= a.route_mesh.indices.len() {
+            break
+        }
+        out[i] = a.route_mesh.indices[i]
+        continue(i + 1)
+    }
+    a.route_mesh.indices.len().to_u32()
+}
+
+@export("vm_route_info")
+pub fn vm_route_info(handle: u64, mut out: [f32]) -> bool {
+    let .Some(a) = std.hot.try_box_take<App>(handle) else { return false }
+    defer { std.hot.box_put<App>(handle, move a) }
+    if out.len() < 4 {
+        return false
+    }
+    out[0] = if a.has_route { 1.0 } else { 0.0 }
+    out[1] = a.route_distance_m
+    out[2] = a.route_minutes
+    out[3] = a.route_steps.len().to_f32()
+    true
+}
+
+@export("vm_buildings_json")
+pub fn vm_buildings_json(handle: u64, mut out: [u8]) -> u32 {
+    let .Some(a) = std.hot.try_box_take<App>(handle) else { return 0 }
+    defer { std.hot.box_put<App>(handle, move a) }
+    let s = buildings_json(a)
+    copy_str_bytes(s, mut out)
+}
+
+@export("vm_selected_json")
+pub fn vm_selected_json(handle: u64, mut out: [u8]) -> u32 {
+    let .Some(a) = std.hot.try_box_take<App>(handle) else { return 0 }
+    defer { std.hot.box_put<App>(handle, move a) }
+    let s = selected_json(a)
+    copy_str_bytes(s, mut out)
+}
+
+@export("vm_route_steps_json")
+pub fn vm_route_steps_json(handle: u64, mut out: [u8]) -> u32 {
+    let .Some(a) = std.hot.try_box_take<App>(handle) else { return 0 }
+    defer { std.hot.box_put<App>(handle, move a) }
+    let s = route_steps_json(a)
+    copy_str_bytes(s, mut out)
+}
+
+@export("vm_meta_json")
+pub fn vm_meta_json(handle: u64, mut out: [u8]) -> u32 {
+    let .Some(a) = std.hot.try_box_take<App>(handle) else { return 0 }
+    defer { std.hot.box_put<App>(handle, move a) }
+    let s = std.json.encode(a.campus.meta)
+    copy_str_bytes(s, mut out)
+}
+
+priv fn copy_str_bytes(s: str, mut out: [u8]) -> u32 {
+    let n = s.len()
+    if out.len() < n {
+        return 0
+    }
+    loop (i: u64 = 0) {
+        if i >= n {
+            break
+        }
+        out[i] = s.byte(i)
+        continue(i + 1)
+    }
+    n.to_u32()
+}
+
+priv fn json_escape(s: str) -> str {
+    let out: str = ""
+    loop (i: u64 = 0) {
+        if i >= s.len() {
+            break
+        }
+        let b = s.byte(i)
+        if b == 34u8 {
+            out.push("\\\"")
+        } else if b == 92u8 {
+            out.push("\\\\")
+        } else if b == 10u8 {
+            out.push("\\n")
+        } else {
+            out.push(s[i..i + 1])
+        }
+        continue(i + 1)
+    }
+    move out
+}
+
+priv fn buildings_json(a: App) -> str {
+    let out: str = "["
+    let first = true
+    loop (i: u64 = 0) {
+        if i >= a.campus.buildings.len() {
+            break
+        }
+        let b = a.campus.buildings.get_view(i)
+        let .Some(bv) = b else { continue(i + 1) }
+        if bv.name.is_empty() {
+            continue(i + 1)
+        }
+        if !first {
+            out.push(",")
+        }
+        first = false
+        let matched = if building_matches(a, i) { "true" } else { "false" }
+        out.push("{\"i\":")
+        std.text.push_u64(mut out, i)
+        out.push(",\"id\":")
+        std.text.push_u64(mut out, bv.id.to_u64())
+        out.push(",\"name\":\"")
+        out.push(json_escape(bv.name))
+        out.push("\",\"category\":\"")
+        out.push(json_escape(bv.category))
+        out.push("\",\"match\":")
+        out.push(matched)
+        // Centimetres keep positions JSON-safe without float printers.
+        out.push(",\"cx_cm\":")
+        std.text.push_i64(mut out, (bv.cx * 100.0).to_i64())
+        out.push(",\"cz_cm\":")
+        std.text.push_i64(mut out, (bv.cz * 100.0).to_i64())
+        out.push(",\"h_cm\":")
+        std.text.push_u64(mut out, (bv.height * 100.0).to_u64())
+        out.push("}")
+        continue(i + 1)
+    }
+    out.push("]")
+    move out
+}
+
+priv fn selected_json(a: App) -> str {
+    if a.selected < 0 {
+        return "null"
+    }
+    let i = a.selected.to_u64()
+    if i >= a.campus.buildings.len() {
+        return "null"
+    }
+    let b = a.campus.buildings.get_view(i)
+    let .Some(bv) = b else { return "null" }
+    let out: str = "{\"i\":"
+    std.text.push_u64(mut out, i)
+    out.push(",\"id\":")
+    std.text.push_u64(mut out, bv.id.to_u64())
+    out.push(",\"name\":\"")
+    out.push(json_escape(bv.name))
+    out.push("\",\"category\":\"")
+    out.push(json_escape(bv.category))
+    out.push("\",\"height_cm\":")
+    std.text.push_u64(mut out, (bv.height * 100.0).to_u64())
+    out.push(",\"osm\":\"")
+    out.push(json_escape(bv.osm))
+    out.push("\",\"desc\":\"")
+    out.push(json_escape(bv.desc))
+    out.push("\",\"inside\":\"")
+    out.push(json_escape(bv.inside))
+    out.push("\",\"sources\":[")
+    loop (si: u64 = 0) {
+        if si >= bv.sources.len() {
+            break
+        }
+        if si > 0 {
+            out.push(",")
+        }
+        out.push("\"")
+        out.push(json_escape(bv.sources[si]))
+        out.push("\"")
+        continue(si + 1)
+    }
+    out.push("]}")
+    move out
+}
+
+priv fn route_steps_json(a: App) -> str {
+    let out: str = "["
+    loop (i: u64 = 0) {
+        if i >= a.route_steps.len() {
+            break
+        }
+        if i > 0 {
+            out.push(",")
+        }
+        out.push("\"")
+        out.push(json_escape(a.route_steps[i]))
+        out.push("\"")
+        continue(i + 1)
+    }
+    out.push("]")
+    move out
+}

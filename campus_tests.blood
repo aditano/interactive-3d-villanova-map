@@ -1,0 +1,248 @@
+namespace villanova_map
+
+test "name contains is case insensitive" {
+    assert name_contains_ci("Tolentine Hall", "tolentine")
+    assert name_contains_ci("CEER", "ceer")
+    assert !name_contains_ci("Bartley Hall", "falvey")
+}
+
+test "camera orbit stays in pitch bounds" {
+    let c = camera_default()
+    camera_orbit(mut c, 100.0, -5000.0)
+    assert c.pitch >= c.min_pitch
+    assert c.pitch <= c.max_pitch
+    camera_zoom(mut c, -10000.0)
+    assert c.distance >= c.min_distance
+}
+
+test "extrude simple rectangle produces triangles" {
+    let b = Building {
+        id: 1
+        osm: "way/1"
+        name: "Test Hall"
+        category: "Academic"
+        height: 12.0
+        family: "stone"
+        cx: 0.0
+        cz: 0.0
+        footprint: [
+            Pt2 { x: 0.0, z: 0.0 },
+            Pt2 { x: 10.0, z: 0.0 },
+            Pt2 { x: 10.0, z: 8.0 },
+            Pt2 { x: 0.0, z: 8.0 },
+            Pt2 { x: 0.0, z: 0.0 },
+        ]
+    }
+    let m = mesh_new()
+    extrude_building(mut m, b, 0)
+    assert m.vertices.len() > 10
+    assert m.indices.len() > 10
+    assert m.indices.len() % 3 == 0
+}
+
+test "concave footprint roof area matches footprint" {
+    // C-shaped concave ring — fan triangulation would overshoot; ear-clip must match.
+    let ring = [
+        Pt2 { x: 0.0, z: 0.0 },
+        Pt2 { x: 30.0, z: 0.0 },
+        Pt2 { x: 30.0, z: 10.0 },
+        Pt2 { x: 10.0, z: 10.0 },
+        Pt2 { x: 10.0, z: 20.0 },
+        Pt2 { x: 30.0, z: 20.0 },
+        Pt2 { x: 30.0, z: 30.0 },
+        Pt2 { x: 0.0, z: 30.0 },
+        Pt2 { x: 0.0, z: 0.0 },
+    ]
+    assert roof_matches_footprint(ring, 0.05)
+    let cleaned = clean_ring(ring)
+    let foot = std.f32.abs(ring_area_xz(cleaned.view_of()))
+    let (_tris, tri) = triangulate_ring(cleaned.view_of())
+    assert foot > 100.0
+    assert std.f32.abs(foot - tri) / foot < 0.05
+}
+
+test "invalid degenerate ring is skipped" {
+    let ring = [
+        Pt2 { x: 0.0, z: 0.0 },
+        Pt2 { x: 1.0, z: 0.0 },
+        Pt2 { x: 0.5, z: 0.01 },
+    ]
+    let cleaned = clean_ring(ring)
+    assert cleaned.len() == 0
+    assert roof_matches_footprint(ring, 0.05)
+}
+
+test "simplify path merges gentle bends" {
+    let pts = [
+        Pt2 { x: 0.0, z: 0.0 },
+        Pt2 { x: 10.0, z: 0.2 },
+        Pt2 { x: 20.0, z: 0.0 },
+        Pt2 { x: 30.0, z: 0.1 },
+        Pt2 { x: 40.0, z: 0.0 },
+        Pt2 { x: 40.0, z: 20.0 },
+    ]
+    let simple = simplify_path(pts, 3.5)
+    assert simple.len() < pts.len()
+    assert simple.len() >= 2
+    assert segment_endpoint(simple[0], pts[0])
+    assert segment_endpoint(simple[simple.len() - 1], pts[pts.len() - 1])
+}
+
+priv fn segment_endpoint(a: Pt2, b: Pt2) -> bool {
+    let dx = a.x - b.x
+    let dz = a.z - b.z
+    dx * dx + dz * dz < 0.01
+}
+
+test "load campus and every named building is reachable" {
+    provide { std.sys.Host } {
+        let text = std.sys.Fs.read_text("data/campus.min.json")?
+        let campus = load_campus_text(text)?
+        assert campus.buildings.len() > 50
+        assert named_building_count(campus) >= 60
+        assert campus.graph.building_nodes.len() == campus.buildings.len()
+        // Graph should follow ways — not a dense shortcut mesh.
+        let nodes = campus.graph.nodes.len() / 2
+        let edges = campus.graph.edges.len()
+        assert edges < nodes * 4
+        let wg = walk_graph_from_data(campus.graph)?
+        assert all_named_buildings_reachable(campus, wg)?
+    }
+}
+
+test "route step distances sum to total" {
+    provide { std.sys.Host } {
+        let text = std.sys.Fs.read_text("data/campus.min.json")?
+        let campus = load_campus_text(text)?
+        let from_i = find_building_by_name(campus, "Tolentine Hall")
+        let to_i = find_building_by_name(campus, "Falvey")
+        assert from_i is .Some(_)
+        assert to_i is .Some(_)
+        let .Some(fi) = from_i else { assert false; return }
+        let .Some(ti) = to_i else { assert false; return }
+        let wg = walk_graph_from_data(campus.graph)?
+        let route = route_between_buildings(wg, fi, ti)?
+        assert route is .Some(_)
+        let .Some(r) = route else { assert false; return }
+        assert r.pts.len() >= 2
+        assert r.distance_m > 10.0
+        assert r.steps.len() >= 2
+        let geom = path_length_m(r.pts.view_of())
+        assert std.f32.abs(geom - r.distance_m) < 1.5
+        let labeled = sum_step_meters(r.steps.view_of()).to_f32()
+        assert std.f32.abs(labeled - r.distance_m) <= 2.0 + r.steps.len().to_f32() * 0.5
+        // Should not zigzag every ~15 m with dozens of alternating turns.
+        assert r.steps.len() < 14
+        // Direct oval corridor — should not detour all the way to the church.
+        let b_from = campus.buildings.get_view(fi)
+        let b_to = campus.buildings.get_view(ti)
+        if b_from is .Some(bf) && b_to is .Some(bt) {
+            let dx = bf.cx - bt.cx
+            let dz = bf.cz - bt.cz
+            let straight = std.f32.sqrt(dx * dx + dz * dz)
+            assert r.distance_m < straight * 1.55 + 40.0
+            let near_church = false
+            loop (pi: u64 = 0) {
+                if pi >= r.pts.len() {
+                    break
+                }
+                let p = r.pts[pi]
+                if p.x * p.x + p.z * p.z < 35.0 * 35.0 {
+                    near_church = true
+                    break
+                }
+                continue(pi + 1)
+            }
+            assert !near_church
+        }
+    }
+}
+
+test "spot-check routes avoid absurd detours" {
+    provide { std.sys.Host } {
+        let text = std.sys.Fs.read_text("data/campus.min.json")?
+        let campus = load_campus_text(text)?
+        let wg = walk_graph_from_data(campus.graph)?
+        let pairs: Vec<(str, str, f32)> = [
+            ("Mendel Hall", "Falvey", 2.0),
+            ("Tolentine Hall", "Mendel Hall", 1.8),
+            ("Bartley Hall", "Finneran", 2.0),
+            ("Connelly Center", "Bartley Hall", 1.5),
+        ]
+        for pair in pairs.view_of() {
+            let from_i = find_building_by_name(campus, pair.0)
+            let to_i = find_building_by_name(campus, pair.1)
+            assert from_i is .Some(_)
+            assert to_i is .Some(_)
+            let .Some(fi) = from_i else { assert false; continue }
+            let .Some(ti) = to_i else { assert false; continue }
+            let route = route_between_buildings(wg, fi, ti)?
+            assert route is .Some(_)
+            let .Some(r) = route else { assert false; continue }
+            let b_from = campus.buildings.get_view(fi)
+            let b_to = campus.buildings.get_view(ti)
+            let .Some(bf) = b_from else { assert false; continue }
+            let .Some(bt) = b_to else { assert false; continue }
+            let dx = bf.cx - bt.cx
+            let dz = bf.cz - bt.cz
+            let straight = std.f32.sqrt(dx * dx + dz * dz)
+            assert straight > 1.0
+            assert r.distance_m / straight <= pair.2
+        }
+    }
+}
+
+test "pick hits building aabb" {
+    let boxes: Vec<BuildingAabb> = [
+        BuildingAabb {
+            min_x: -5.0, min_y: 0.0, min_z: -5.0,
+            max_x: 5.0, max_y: 12.0, max_z: 5.0,
+            index: 7,
+        },
+    ]
+    let ray = math.Ray.new(math.Vec3.new(0.0, 40.0, 40.0), math.Vec3.new(0.0, -1.0, -1.0).normalize_or_zero())
+    let hit = pick_building(boxes.view_of(), ray)
+    assert hit is .Some(7)
+}
+
+test "app builds mesh from campus" {
+    provide { std.sys.Host } {
+        let text = std.sys.Fs.read_text("data/campus.min.json")?
+        let campus = load_campus_text(text)?
+        let app = app_from_campus(move campus)?
+        assert app.mesh.vertices.len() > 1000
+        assert app.mesh.indices.len() > 1000
+        let idx = find_building_by_name(app.campus, "Mendel")
+        if idx is .Some(i) {
+            app_select(mut app, i.to_i32())
+            assert app.selected == i.to_i32()
+        }
+    }
+}
+
+test "campus building roofs match footprints" {
+    provide { std.sys.Host } {
+        let text = std.sys.Fs.read_text("data/campus.min.json")?
+        let campus = load_campus_text(text)?
+        let checked: u64 = 0
+        let failed: u64 = 0
+        loop (i: u64 = 0) {
+            if i >= campus.buildings.len() {
+                break
+            }
+            let b = campus.buildings.get_view(i)
+            let .Some(bv) = b else { continue(i + 1) }
+            if bv.footprint.len() < 3 {
+                continue(i + 1)
+            }
+            checked += 1
+            if !roof_matches_footprint(bv.footprint.view_of(), 0.08) {
+                failed += 1
+            }
+            continue(i + 1)
+        }
+        assert checked > 50
+        // Allow a tiny number of pathological OSM rings to be skipped by clean_ring.
+        assert failed * 20 < checked
+    }
+}

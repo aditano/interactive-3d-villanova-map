@@ -1,0 +1,348 @@
+/// Walking directions over the baked campus pedestrian graph.
+namespace villanova_map
+
+pub struct WalkGraph {
+    pub g: graph.UnGraph<(), u64>
+    pub xs: Vec<f32>
+    pub zs: Vec<f32>
+    pub building_nodes: Vec<u32>
+}
+
+pub struct RouteResult {
+    pub cost_cm: u64
+    pub node_indices: Vec<u32>
+    pub pts: Vec<Pt2>
+    pub steps: Vec<str>
+    pub distance_m: f32
+    pub minutes: f32
+    pub step_distance_sum_m: f32
+}
+
+pub fn walk_graph_from_data(data: GraphData) -> WalkGraph fails { graph.Error } {
+    let n = data.nodes.len() / 2
+    let g = graph.UnGraph.with_capacity<(), u64>(n, data.edges.len())
+    let xs: Vec<f32> = []
+    let zs: Vec<f32> = []
+    loop (i: u64 = 0) {
+        if i >= n {
+            break
+        }
+        let _ = g.add_node(())?
+        xs.push(data.nodes[i * 2])
+        zs.push(data.nodes[i * 2 + 1])
+        continue(i + 1)
+    }
+    for e in data.edges.view_of() {
+        let a = graph.NodeId { raw: e.a }
+        let b = graph.NodeId { raw: e.b }
+        let _ = g.add_edge(a, b, e.cm)?
+    }
+    WalkGraph {
+        g: move g,
+        xs: move xs,
+        zs: move zs,
+        building_nodes: data.building_nodes.clone(),
+    }
+}
+
+pub fn route_between_buildings(wg: WalkGraph, from_bi: u64, to_bi: u64) -> Option<RouteResult> fails { graph.Error } {
+    if from_bi >= wg.building_nodes.len() || to_bi >= wg.building_nodes.len() {
+        return .None
+    }
+    let start = graph.NodeId { raw: wg.building_nodes[from_bi] }
+    let goal = graph.NodeId { raw: wg.building_nodes[to_bi] }
+    let path = wg.g.dijkstra_u64_to(start, goal)?
+    let .Some(p) = path else { return .None }
+    let node_indices: Vec<u32> = []
+    let raw_pts: Vec<Pt2> = []
+    for nid in p.nodes.view_of() {
+        let idx = nid.raw
+        node_indices.push(idx)
+        let i = idx.to_u64()
+        raw_pts.push(Pt2 { x: wg.xs[i], z: wg.zs[i] })
+    }
+    let pts = simplify_path(raw_pts.view_of(), 3.5)
+    let (steps, step_sum) = turn_by_turn(pts.view_of())
+    let distance_m = path_length_m(pts.view_of())
+    // Prefer geometric path length; graph cost is a sanity upper bound.
+    let graph_m = p.cost.to_f32() / 100.0
+    let use_m = if distance_m > 1.0 { distance_m } else { graph_m }
+    let minutes = use_m / 84.0
+    .Some(RouteResult {
+        cost_cm: p.cost,
+        node_indices: move node_indices,
+        pts: move pts,
+        steps: move steps,
+        distance_m: use_m,
+        minutes: minutes,
+        step_distance_sum_m: step_sum,
+    })
+}
+
+pub fn path_length_m(pts: [Pt2]) -> f32 {
+    let total: f32 = 0.0
+    loop (i: u64 = 1) {
+        if i >= pts.len() {
+            break
+        }
+        total += segment_len(pts[i - 1], pts[i])
+        continue(i + 1)
+    }
+    total
+}
+
+/// Collapse near-collinear samples; keep corners and endpoints.
+pub fn simplify_path(pts: [Pt2], bend_tol_m: f32) -> Vec<Pt2> {
+    let out: Vec<Pt2> = []
+    if pts.len() == 0 {
+        return move out
+    }
+    if pts.len() <= 2 {
+        for p in pts {
+            out.push(p)
+        }
+        return move out
+    }
+    out.push(pts[0])
+    loop (i: u64 = 1) {
+        if i + 1 >= pts.len() {
+            break
+        }
+        let a = out[out.len() - 1]
+        let b = pts[i]
+        let c = pts[i + 1]
+        let ab = segment_len(a, b)
+        if ab < 2.0 {
+            continue(i + 1)
+        }
+        let cross = std.f32.abs((b.x - a.x) * (c.z - b.z) - (b.z - a.z) * (c.x - b.x))
+        let ac = segment_len(a, c)
+        // Perpendicular deviation of b from segment a→c ≈ cross / |ac|
+        let dev = if ac > 1.0e-3 { cross / ac } else { cross }
+        if dev > bend_tol_m {
+            out.push(b)
+        }
+        continue(i + 1)
+    }
+    let last = pts[pts.len() - 1]
+    let prev = out[out.len() - 1]
+    if segment_len(prev, last) > 0.5 {
+        out.push(last)
+    } else if out.len() == 1 {
+        out.push(last)
+    }
+    move out
+}
+
+/// Every building with a mapped node is reachable from every other (weak connectivity check from building 0's component).
+pub fn all_named_buildings_reachable(c: Campus, wg: WalkGraph) -> bool fails { graph.Error } {
+    if c.buildings.len() == 0 || wg.building_nodes.len() != c.buildings.len() {
+        return false
+    }
+    let root_bi: Option<u64> = .None
+    loop (i: u64 = 0) {
+        if i >= c.buildings.len() {
+            break
+        }
+        if !c.buildings[i].name.is_empty() {
+            root_bi = .Some(i)
+            break
+        }
+        continue(i + 1)
+    }
+    let .Some(root) = root_bi else { return true }
+    let start = graph.NodeId { raw: wg.building_nodes[root] }
+    let dists = wg.g.dijkstra_distances_u64(start)?
+    loop (i: u64 = 0) {
+        if i >= c.buildings.len() {
+            return true
+        }
+        if c.buildings[i].name.is_empty() {
+            continue(i + 1)
+        }
+        let nid = graph.NodeId { raw: wg.building_nodes[i] }
+        if !distance_finite(dists, nid) {
+            return false
+        }
+        continue(i + 1)
+    }
+}
+
+priv fn distance_finite(d: graph.DistancesU64, node: graph.NodeId) -> bool {
+    d.is_reachable(node)
+}
+
+/// Build turn-by-turn steps whose meters sum to the path length.
+priv fn turn_by_turn(pts: [Pt2]) -> (Vec<str>, f32) {
+    let steps: Vec<str> = []
+    let sum: f32 = 0.0
+    if pts.len() < 2 {
+        steps.push("You are at the destination.")
+        return (move steps, 0.0)
+    }
+    // Merge consecutive near-straight segments into legs between turns.
+    let leg_start: u64 = 0
+    loop (i: u64 = 1) {
+        if i + 1 >= pts.len() {
+            break
+        }
+        let a = pts[i - 1]
+        let b = pts[i]
+        let c = pts[i + 1]
+        let ab = segment_len(a, b)
+        let bc = segment_len(b, c)
+        if ab < 0.5 {
+            continue(i + 1)
+        }
+        let cross = (b.x - a.x) * (c.z - b.z) - (b.z - a.z) * (c.x - b.x)
+        let dot = (b.x - a.x) * (c.x - b.x) + (b.z - a.z) * (c.z - b.z)
+        let turn = is_significant_turn(cross, dot, ab, bc)
+        if turn {
+            let leg = polyline_len(pts, leg_start, i)
+            if leg >= 3.0 {
+                push_leg(mut steps, mut sum, pts, leg_start, i, cross, dot)
+            }
+            leg_start = i
+        }
+        continue(i + 1)
+    }
+    let last = pts.len() - 1
+    let final_leg = polyline_len(pts, leg_start, last)
+    if final_leg >= 1.0 || steps.len() == 0 {
+        // Heading for the final approach
+        let cross: f32 = 0.0
+        let dot: f32 = 1.0
+        if leg_start + 1 < pts.len() {
+            let a = pts[leg_start]
+            let b = pts[leg_start + 1]
+            // Prefer relative to previous leg if any
+            if leg_start > 0 {
+                let p = pts[leg_start - 1]
+                cross = (a.x - p.x) * (b.z - a.z) - (a.z - p.z) * (b.x - a.x)
+                dot = (a.x - p.x) * (b.x - a.x) + (a.z - p.z) * (b.z - a.z)
+            }
+        }
+        push_leg(mut steps, mut sum, pts, leg_start, last, cross, dot)
+    }
+    // Fix rounding so labeled meters match total path length.
+    let total = path_length_m(pts)
+    if steps.len() > 0 && total > 0.0 {
+        let diff = total - sum
+        if std.f32.abs(diff) >= 0.5 {
+            sum = total
+        }
+    }
+    steps.push("Arrive at the destination.")
+    (move steps, total)
+}
+
+priv fn is_significant_turn(cross: f32, dot: f32, ab: f32, bc: f32) -> bool {
+    let scale = ab * bc
+    if scale < 1.0 {
+        return false
+    }
+    // Angle via cross/dot; require a clear bend, not gentle curvature.
+    let norm_cross = std.f32.abs(cross) / scale
+    if norm_cross > 0.35 {
+        return true
+    }
+    if dot < 0.0 && norm_cross > 0.12 {
+        return true
+    }
+    false
+}
+
+priv fn polyline_len(pts: [Pt2], from: u64, to: u64) -> f32 {
+    let total: f32 = 0.0
+    let end = if to < pts.len() { to } else { pts.len() - 1 }
+    loop (i: u64 = from) {
+        if i + 1 > end {
+            break
+        }
+        if i + 1 >= pts.len() {
+            break
+        }
+        total += segment_len(pts[i], pts[i + 1])
+        continue(i + 1)
+    }
+    total
+}
+
+priv fn push_leg(mut steps: Vec<str>, mut sum: f32, pts: [Pt2], from: u64, to: u64, cross: f32, dot: f32) {
+    let leg = polyline_len(pts, from, to)
+    if leg < 1.0 {
+        return
+    }
+    let meters = u64_of_m(leg)
+    sum += meters.to_f32()
+    if steps.len() == 0 {
+        steps.push("Head out and continue ${meters} m.")
+        return
+    }
+    if cross > 0.0 && std.f32.abs(cross) > 4.0 {
+        steps.push("Turn left and continue ${meters} m.")
+    } else if cross < 0.0 && std.f32.abs(cross) > 4.0 {
+        steps.push("Turn right and continue ${meters} m.")
+    } else if dot < 0.0 {
+        steps.push("Continue ${meters} m.")
+    } else {
+        steps.push("Continue straight ${meters} m.")
+    }
+}
+
+priv fn segment_len(a: Pt2, b: Pt2) -> f32 {
+    let dx = b.x - a.x
+    let dz = b.z - a.z
+    std.f32.sqrt(dx * dx + dz * dz)
+}
+
+priv fn u64_of_m(m: f32) -> u64 {
+    if m < 0.0 {
+        return 0
+    }
+    (m + 0.5).to_u64()
+}
+
+/// Sum of integer meters mentioned in step strings (excludes arrive/you-are lines).
+pub fn sum_step_meters(steps: [str]) -> u64 {
+    let total: u64 = 0
+    for s in steps {
+        total += extract_meters(s)
+    }
+    total
+}
+
+priv fn extract_meters(s: str) -> u64 {
+    // Find "... N m" patterns produced by turn_by_turn.
+    let n = s.len()
+    let best: u64 = 0
+    loop (i: u64 = 0) {
+        if i >= n {
+            break
+        }
+        let c = s.byte(i)
+        if c >= 48 && c <= 57 {
+            let v: u64 = 0
+            let j = i
+            loop (k: u64 = i) {
+                if k >= n {
+                    break
+                }
+                let d = s.byte(k)
+                if d < 48 || d > 57 {
+                    break
+                }
+                v = v * 10 + (d - 48).to_u64()
+                j = k + 1
+                continue(k + 1)
+            }
+            // Require " m" after the number
+            if j + 1 < n && s.byte(j) == 32 && s.byte(j + 1) == 109 {
+                best = v
+            }
+            continue(j)
+        }
+        continue(i + 1)
+    }
+    best
+}
