@@ -221,9 +221,14 @@ h1 {
   flex: 1;
   overflow-x: hidden;
   overflow-y: auto;
-  display: grid;
+  display: flex;
+  flex-direction: column;
   gap: 0.65rem;
   padding-right: 0.15rem;
+}
+
+.panel-scroll > * {
+  flex-shrink: 0;
 }
 
 .field {
@@ -436,48 +441,22 @@ h1 {
   .panel.collapsed .panel-body {
     display: none;
   }
-  /* List must keep a real hit area — grid shrink previously collapsed it to 0px. */
+  /* One scroll container — do not nest a second scroller in .list. */
   .list {
-    min-height: 3.4rem;
-    max-height: 5.2rem;
-    align-self: stretch;
+    max-height: none;
+    overflow: visible;
   }
-  /* When a building is selected, reclaim category space so Route actions fit. */
   .panel.has-selection {
-    max-height: 58%;
+    max-height: 48%;
   }
   .panel.has-selection .panel-body > .field:nth-of-type(2) {
     display: none;
   }
-  .panel.has-selection .list {
-    min-height: 0;
-    max-height: 2.6rem;
-  }
   .panel.has-selection .route-controls.idle {
     display: none;
   }
-  .panel.has-selection .details .sources {
-    display: none;
-  }
-  .panel.has-selection .details p {
-    display: -webkit-box;
-    -webkit-line-clamp: 3;
-    -webkit-box-orient: vertical;
-    overflow: hidden;
-  }
-  .panel.has-selection .details .meta {
-    -webkit-line-clamp: 1;
-  }
   .panel.has-route .panel-body > .field:nth-of-type(2) {
     display: none;
-  }
-  .panel.has-route .list {
-    min-height: 0;
-    max-height: 2.2rem;
-  }
-  .panel-scroll > .route-controls,
-  .panel-scroll > .details {
-    min-height: 0;
   }
   /* Idle directions block is a single heading until a route is active. */
   .route-controls.idle label.field,
@@ -492,6 +471,7 @@ h1 {
   }
   .panel-body > .field {
     gap: 0.12rem;
+    flex-shrink: 0;
   }
   .panel-body > .field input,
   .panel-body > .field select {
@@ -506,6 +486,17 @@ h1 {
     font-size: 0.84rem;
   }
   .map-label { font-size: 0.6rem; max-width: 7.5rem; }
+  /* Single compact attribution; map keeps the vertical space. */
+  .foot {
+    gap: 0;
+    font-size: 0.58rem;
+    line-height: 1.25;
+    max-height: 1.4rem;
+    overflow: hidden;
+  }
+  .foot .engine-note {
+    display: none;
+  }
 }
 
 @media (max-height: 500px) {
@@ -518,15 +509,11 @@ h1 {
   .panel {
     max-height: 82%;
   }
-  .list {
-    min-height: 2.8rem;
-    max-height: 4rem;
-  }
 }
 
 @media (max-width: 420px) {
-  .panel { max-height: 58%; }
+  .panel { max-height: 52%; }
   .panel.has-selection,
-  .panel.has-route { max-height: 62%; }
+  .panel.has-route { max-height: 48%; }
   .mark { width: 2rem; height: 2rem; }
 }

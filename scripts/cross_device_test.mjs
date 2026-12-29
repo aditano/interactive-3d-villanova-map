@@ -407,6 +407,52 @@ async function panelOverflow(page) {
   });
 }
 
+/** Visible panel sections must not intersect (overlap) each other. */
+async function panelSectionsNoOverlap(page) {
+  return page.evaluate(() => {
+    const scroll = document.querySelector(".panel-scroll");
+    if (!scroll) return { pass: false, detail: "no panel-scroll" };
+    const sections = [...scroll.children].filter((el) => {
+      const s = getComputedStyle(el);
+      const r = el.getBoundingClientRect();
+      return s.display !== "none" && s.visibility !== "hidden" && r.height > 1 && r.width > 1;
+    });
+    const hits = [];
+    for (let i = 0; i < sections.length; i++) {
+      for (let j = i + 1; j < sections.length; j++) {
+        const a = sections[i].getBoundingClientRect();
+        const b = sections[j].getBoundingClientRect();
+        const overlap = !(a.bottom <= b.top + 0.5 || b.bottom <= a.top + 0.5 || a.right <= b.left + 0.5 || b.right <= a.left + 0.5);
+        if (overlap) {
+          hits.push(`${sections[i].id || sections[i].className}∩${sections[j].id || sections[j].className}`);
+        }
+      }
+    }
+    return { pass: hits.length === 0, detail: hits.join("; ") || `sections=${sections.length}` };
+  });
+}
+
+/** Selected building screen projection must sit in the map area not covered by the panel. */
+async function selectedInClearMap(page) {
+  return page.evaluate(() => {
+    const stage = document.querySelector(".stage")?.getBoundingClientRect();
+    const panel = document.getElementById("panel")?.getBoundingClientRect();
+    const p = window.__vuSelectedScreen;
+    if (!stage || !panel || !p) return { pass: false, detail: `missing stage/panel/proj p=${JSON.stringify(p)}` };
+    const x = stage.left + p.x;
+    const y = stage.top + p.y;
+    const phone = window.matchMedia("(max-width: 820px), (max-height: 500px)").matches;
+    const clear = phone
+      ? { left: stage.left, top: stage.top, right: stage.right, bottom: panel.top - 4 }
+      : { left: stage.left, top: stage.top, right: panel.left - 4, bottom: stage.bottom };
+    const inside = x >= clear.left && x <= clear.right && y >= clear.top && y <= clear.bottom;
+    return {
+      pass: inside,
+      detail: `xy=(${x.toFixed(0)},${y.toFixed(0)}) clearBottom=${clear.bottom.toFixed(0)} phone=${phone}`,
+    };
+  });
+}
+
 async function tapTargets(page) {
   return page.evaluate(() => {
     const els = [
@@ -635,6 +681,13 @@ async function runDesktop(browserType, engineName, width, height) {
   const sceneClick = await clickBuildingInScene(page);
   checks.push(ok("scene-click-selects-building", sceneClick.pass, sceneClick.detail));
 
+  await selectBuildingByName(page, "St. Thomas of Villanova Church");
+  await page.waitForTimeout(450);
+  const noOverlap = await panelSectionsNoOverlap(page);
+  checks.push(ok("panel-sections-no-overlap", noOverlap.pass, noOverlap.detail));
+  const framed = await selectedInClearMap(page);
+  checks.push(ok("selected-in-clear-map", framed.pass, framed.detail));
+
   checks.push(...await uiSearchFilter(page));
   checks.push(...await uiRouteFlow(page));
   checks.push(await routeFromToButtons(page));
@@ -649,10 +702,10 @@ async function runDesktop(browserType, engineName, width, height) {
   let fpsEst = null;
   try { fpsEst = await estimateFps(page); } catch { /* ignore */ }
 
-  // Screenshot one representative laptop size
+  // Screenshot one representative laptop size (fresh select — not after pan)
   if (engineName === "chromium" && width === 1440 && height === 900) {
-    await page.locator(".b-item", { hasText: "St. Thomas of Villanova Church" }).first().click();
-    await page.waitForTimeout(400);
+    await selectBuildingByName(page, "St. Thomas of Villanova Church");
+    await page.waitForTimeout(450);
     const shot = path.join(ARTIFACTS, "test_laptop.png");
     await page.screenshot({ path: shot, type: "png" });
     fs.copyFileSync(shot, path.join(OUT_DIR, "test_laptop.png"));
@@ -717,6 +770,37 @@ async function runTouch(browserType, engineName, deviceName, orientation) {
 
   const box = await page.locator("#view").boundingBox();
   const center = { x: box.x + box.width * 0.5, y: box.y + box.height * 0.4 };
+
+  // Fresh select BEFORE orbit/pan so framing + screenshots are not polluted by harness gestures.
+  await selectBuildingByName(page, "St. Thomas of Villanova Church");
+  await page.waitForTimeout(500);
+  const noOverlap0 = await panelSectionsNoOverlap(page);
+  checks.push(ok("panel-sections-no-overlap", noOverlap0.pass, noOverlap0.detail));
+  const framed0 = await selectedInClearMap(page);
+  checks.push(ok("selected-in-clear-map", framed0.pass, framed0.detail));
+  if (orientation === "portrait") {
+    let name = null;
+    let finalName = null;
+    if (/iPhone SE/i.test(deviceName)) {
+      name = "test_iphone.png";
+      finalName = "final_iphone.png";
+    } else if (/iPad/i.test(deviceName)) name = "test_ipad.png";
+    else if (/Pixel/i.test(deviceName)) {
+      name = "test_android.png";
+      finalName = "final_android.png";
+    }
+    if (name) {
+      const shot = path.join(ARTIFACTS, name);
+      await page.screenshot({ path: shot, type: "png" });
+      fs.copyFileSync(shot, path.join(OUT_DIR, name));
+    }
+    if (finalName) {
+      const shot = path.join(ARTIFACTS, finalName);
+      await page.screenshot({ path: shot, type: "png" });
+      fs.copyFileSync(shot, path.join(OUT_DIR, finalName));
+    }
+  }
+  notes.push("Screenshots taken right after select, before orbit/pinch/pan.");
 
   // One-finger drag (orbit)
   try {
@@ -872,21 +956,6 @@ async function runTouch(browserType, engineName, deviceName, orientation) {
     catch (e) { checks.push(ok("random-routes", false, String(e.message || e).slice(0, 100))); }
   }
 
-  // Screenshots for representative devices (portrait)
-  if (orientation === "portrait") {
-    await selectBuildingByName(page, "St. Thomas of Villanova Church");
-    await page.waitForTimeout(400);
-    let name = null;
-    if (/iPhone SE/i.test(deviceName)) name = "test_iphone.png";
-    else if (/iPad/i.test(deviceName)) name = "test_ipad.png";
-    else if (/Pixel/i.test(deviceName)) name = "test_android.png";
-    if (name) {
-      const shot = path.join(ARTIFACTS, name);
-      await page.screenshot({ path: shot, type: "png" });
-      fs.copyFileSync(shot, path.join(OUT_DIR, name));
-    }
-  }
-
   // Orientation swap check: resize and ensure map still renders
   try {
     const flipped = isLandscape
@@ -943,7 +1012,12 @@ function writeReport() {
   for (const row of rows) {
     const vp = row.orientation ? `${row.viewport} (${row.orientation})` : row.viewport;
     for (const c of row.checks) {
-      const det = (c.detail || "").replace(/\|/g, "/").slice(0, 80);
+      const det = (c.detail || "")
+        .replace(/\|/g, "/")
+        .replace(/[\r\n]+/g, " ")
+        .replace(/\s+/g, " ")
+        .trim()
+        .slice(0, 100);
       lines.push(`| ${row.device} | ${row.engine} | ${vp} | ${c.name} | ${c.pass ? "PASS" : "FAIL"} | ${det} |`);
     }
   }
@@ -989,9 +1063,10 @@ function writeReport() {
   lines.push("## Screenshots");
   lines.push("");
   lines.push("- `test_laptop.png` — Chromium 1440×900");
-  lines.push("- `test_iphone.png` — iPhone SE portrait (WebKit)");
+  lines.push("- `test_iphone.png` / `final_iphone.png` — iPhone SE portrait right after selecting the church (before orbit/pan)");
   lines.push("- `test_ipad.png` — iPad portrait (WebKit)");
-  lines.push("- `test_android.png` — Pixel portrait (Chromium)");
+  lines.push("- `test_android.png` / `final_android.png` — Pixel portrait right after selecting the church");
+  lines.push("- Earlier rail-centered mobile shots were from capturing after the harness had already orbited/pinched/panned the camera; framing after a fresh select is what these finals show.");
   lines.push("");
 
   const md = lines.join("\n");
@@ -1004,12 +1079,15 @@ function writeReport() {
 
 async function main() {
   console.log("Testing", BASE, "at", commit);
-
-  const desktopSizes = [
-    [1280, 800],
-    [1440, 900],
-    [1920, 1080],
-  ];
+  // QUICK=1 → one laptop size per engine + all touch configs (post-fix recheck).
+  const quick = process.env.QUICK === "1";
+  const desktopSizes = quick
+    ? [[1440, 900]]
+    : [
+      [1280, 800],
+      [1440, 900],
+      [1920, 1080],
+    ];
   for (const [w, h] of desktopSizes) {
     for (const [eng, bt] of [["chromium", chromium], ["webkit", webkit], ["firefox", firefox]]) {
       console.log(`Desktop ${eng} ${w}x${h}`);
@@ -1080,6 +1158,11 @@ async function main() {
   bugsFixed.push("Landscape phones: hide header/footer and raise sheet max-height so controls remain reachable.");
   bugsFixed.push("Short-landscape viewports (e.g. Pixel ~839×412) skipped the phone CSS breakpoint — treat max-height ≤500px as phone layout.");
   bugsFixed.push("Search filtering rebuilt From/To dropdowns from matched buildings only, clearing an active From when picking To — route selects now use the full campus list.");
+  bugsFixed.push("Phone panel children could shrink/overlap (list over Route from/to) — flex-shrink:0 + single panel-scroll container.");
+  bugsFixed.push("Phone footer ate map space — one compact attribution line; hide engine note on narrow layouts.");
+  bugsFixed.push("Restored 50 curated building descriptions that had been shortened (including the Gothic Revival church text); rebaked campus.min.json (60 detailed descs).");
+  bugsFixed.push("TESTING.md table cells no longer embed raw newlines from route text.");
+  bugsFixed.push("Mobile screenshots were captured after harness orbit/pinch/pan; finals now take right after select.");
 
   remaining.push("Headless software GL FPS/load times are not representative of real GPU devices.");
   remaining.push("Scene pick after list-frame can select a neighbor building when the church is not exactly under canvas center (camera framing variance).");

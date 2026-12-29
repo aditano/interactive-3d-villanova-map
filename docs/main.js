@@ -191,6 +191,29 @@ async function main() {
     }
   }
 
+  function publishSelectedScreen(vp) {
+    if (selected < 0) {
+      window.__vuSelectedScreen = null;
+      return;
+    }
+    const b = buildings.find((x) => Number(x.i) === Number(selected));
+    const matrix = vp || readViewProj(exp, handle);
+    const { w, h } = cssSize();
+    if (!b || !matrix || b.cx_cm == null || b.cz_cm == null) {
+      window.__vuSelectedScreen = null;
+      return;
+    }
+    const y = Math.max(8, (b.h_cm || 1000) / 100) * 0.45;
+    window.__vuSelectedScreen = projectWorld(
+      matrix,
+      b.cx_cm / 100,
+      y,
+      b.cz_cm / 100,
+      w,
+      h,
+    );
+  }
+
   function selectBuilding(i) {
     exp.vm_select(handle, i | 0);
     selected = asI32(exp.vm_selected(handle));
@@ -497,9 +520,11 @@ async function main() {
 
   const meta = readJson(exp, handle, exp.vm_meta_json);
   if (meta) {
-    $("attrib").innerHTML =
-      `${escapeHtml(meta.copyright)} · ${escapeHtml(meta.license)}. ` +
-      `Geometry from OpenStreetMap; map logic in Blood.`;
+    // Phones show one short line; desktop keeps the fuller credit.
+    $("attrib").innerHTML = isPhone()
+      ? `${escapeHtml(meta.copyright)} · ${escapeHtml(meta.license)}`
+      : `${escapeHtml(meta.copyright)} · ${escapeHtml(meta.license)}. ` +
+        `Geometry from OpenStreetMap; map logic in Blood.`;
   }
   status("");
 
@@ -509,6 +534,7 @@ async function main() {
     if (vp) {
       renderer.draw(new Float32Array(vp), selected >= 0 ? selected + 1 : 0);
       updateLabels(vp);
+      publishSelectedScreen(vp);
     }
     requestAnimationFrame(frame);
   }
