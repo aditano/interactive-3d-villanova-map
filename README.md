@@ -1,2 +1,97 @@
-# interactive-3d-villanova-map
-Interactive 3D map of Villanova University with building details and walking directions, built in Blood.
+# Interactive 3D Villanova Map
+
+Interactive 3D map of Villanova University (Villanova, PA) with building details and walking directions. **Application logic is written in [Blood](https://blood-lang.org)** and compiled to WebAssembly. A thin JavaScript layer loads the module, uploads Blood-generated meshes to WebGL2, and hosts the HTML UI.
+
+Live (after Pages is enabled): [https://aditano.github.io/interactive-3d-villanova-map/](https://aditano.github.io/interactive-3d-villanova-map/)
+
+## Blood version
+
+Pinned toolchain: **0.0.26** (`toolchain: "0.0.26"` in `package.blood`).
+
+```sh
+curl -fsSL https://blood-lang.org/install.sh | sh
+export PATH="$HOME/.blood/bin:$PATH"
+blood toolchain use 0.0.26
+```
+
+WebAssembly builds need `wasm-ld` (LLVM LLD) and a wasm32-capable Clang.
+
+## What is in Blood vs JavaScript
+
+| In Blood (WASM) | Thin JS / HTML |
+|---|---|
+| Campus JSON parse | `fetch` + pass bytes into `vm_load` |
+| Footprint extrusion, landmark massing, path/road ribbons | WebGL2 draw of Blood vertex/index buffers |
+| Orbit / pan / zoom camera + view-projection matrix | Pointer / wheel / pinch forwarding |
+| Building AABB picking | Canvas event coordinates |
+| Pedestrian graph + Dijkstra walking routes + turn text | Search/category/details/route panels |
+| Search / category filter state | DOM bindings |
+
+Blood cannot drive a full PBR campus renderer through `ui.web` today (that package is a 2D UI host). The honest Blood-centric approach used here is: **Blood owns the scene and interaction math; WebGL2 is a dumb drawer.**
+
+## Features
+
+- Orbit, pan (shift-drag), and zoom with mouse and touch (including Safari)
+- Main / south / west campus coverage from OpenStreetMap footprints, paths, roads, rail, greens, water, plazas, and stadium bowl
+- Click/tap a named building for name, category, height, OSM id, and curated facts when sourced
+- Search + category filter
+- Walking directions between buildings along baked pedestrian paths (distance, ETA, steps)
+
+## Build
+
+```sh
+export PATH="$HOME/.blood/bin:$PATH"
+blood check
+blood test
+blood lint
+./scripts/build_site.sh   # writes docs/ for GitHub Pages
+```
+
+Refresh OSM-derived data (optional; needs network):
+
+```sh
+# Source extract lives at data/raw/villanova_osm.json
+python3 scripts/bake_campus.py
+./scripts/build_site.sh
+```
+
+## GitHub Pages
+
+This repo commits a prebuilt static site in `docs/` (with `.nojekyll` and relative asset paths). Enable Pages on `main` → deploy from `/docs`. No custom Actions workflow, no LFS, no paid APIs.
+
+Local preview of the project subpath:
+
+```sh
+mkdir -p /tmp/pages/interactive-3d-villanova-map
+cp -R docs/. /tmp/pages/interactive-3d-villanova-map/
+python3 -m http.server 8765 -d /tmp/pages
+# open http://127.0.0.1:8765/interactive-3d-villanova-map/
+```
+
+## Data sources
+
+- **OpenStreetMap** contributors — building footprints, roads, footways, rail, green space, water, plazas. © OpenStreetMap, [ODbL](https://opendatacommons.org/licenses/odbl/).
+- Origin: St. Thomas of Villanova Church OSM way center (~40.03598, −75.34329). Local frame: **+X east, +Y up, +Z south**.
+- Building heights use OSM `height` / `building:levels` when present; otherwise campus defaults from the extract.
+- Curated short descriptions (CEER, Tolentine, Falvey, etc.) cite OSM ids and public institutional naming only — unknown fields are omitted, never invented.
+- See `data/ATTRIBUTION.md`.
+
+## Layout
+
+```
+package.blood          Blood package (toolchain 0.0.26, math + graph)
+*.blood                Campus, camera, geom, pick, route, app, wasm_api, tests
+data/campus*.json      Baked campus + walk graph
+web/                   Source static host (copied into docs/)
+docs/                  GitHub Pages site
+scripts/bake_campus.py Data bake
+scripts/build_site.sh  WASM + docs staging
+```
+
+## Known gaps
+
+- Landmark massing is distinctive but simplified (church twin spires, pavilion roof block, stadium walls) — not photogrammetry.
+- Unnamed OSM footprints are drawn but not listed as clickable details targets.
+- Turn-by-turn steps are geometric (left/right/straight), not named campus walkways.
+- No interior routing; graph follows outdoor pedestrian paths and walkable roads.
+- `ui.web` is unused; 3D goes through WebGL2 as explained above.

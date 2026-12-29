@@ -1,0 +1,8 @@
+Package {
+    name: "villanova_map"
+    version: "0.1.0"
+    entry: "villanova_map.main"
+    deps: [Dep { name: "math", source: .Blood }, Dep { name: "graph", source: .Blood }]
+    toolchain: "0.0.26"
+    ffi: Ffi { symbols: ["vm_*"] }
+}

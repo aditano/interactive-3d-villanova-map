@@ -1,0 +1,257 @@
+import {
+  loadBlood,
+  callLoad,
+  callSetSearch,
+  callSetCategory,
+  copyMesh,
+  copyRouteMesh,
+  readJson,
+  readViewProj,
+  readRouteInfo,
+  asI32,
+} from "./glue.js";
+import { createRenderer } from "./gl.js";
+
+function $(id) {
+  return document.getElementById(id);
+}
+
+function status(msg) {
+  const el = $("status");
+  if (el) el.textContent = msg;
+}
+
+async function main() {
+  status("Loading Blood engine…");
+  const exp = await loadBlood(new URL("villanova_map.wasm", import.meta.url).href);
+  status("Loading campus data…");
+  const campusRes = await fetch(new URL("data/campus.min.json", import.meta.url).href);
+  const campusText = await campusRes.text();
+  const handle = callLoad(exp, campusText);
+  if (!handle || handle === 0n) {
+    status("Failed to load campus into Blood.");
+    return;
+  }
+
+  const canvas = $("view");
+  const renderer = createRenderer(canvas);
+  const mesh = copyMesh(exp, handle);
+  renderer.setMesh(mesh.vertices, mesh.indices);
+
+  let buildings = readJson(exp, handle, exp.vm_buildings_json) || [];
+  let selected = -1;
+  let routeFrom = -1;
+  let routeTo = -1;
+  let pointers = new Map();
+
+  const search = $("search");
+  const category = $("category");
+  const list = $("building-list");
+  const details = $("details");
+  const routeBox = $("route");
+  const fromSel = $("route-from");
+  const toSel = $("route-to");
+
+  const cats = new Set(["All"]);
+  for (const b of buildings) cats.add(b.category || "Other");
+  category.innerHTML = [...cats].map((c) => `<option value="${c}">${c}</option>`).join("");
+
+  function refreshBuildings() {
+    buildings = readJson(exp, handle, exp.vm_buildings_json) || [];
+    fillSelect(fromSel, buildings);
+    fillSelect(toSel, buildings);
+    renderList();
+  }
+
+  function fillSelect(sel, items) {
+    const prev = sel.value;
+    sel.innerHTML = `<option value="-1">—</option>` +
+      items.filter((b) => b.match !== false).map((b) =>
+        `<option value="${b.i}">${escapeHtml(b.name)}</option>`
+      ).join("");
+    if ([...sel.options].some((o) => o.value === prev)) sel.value = prev;
+  }
+
+  function renderList() {
+    list.innerHTML = "";
+    for (const b of buildings) {
+      if (b.match === false) continue;
+      const li = document.createElement("button");
+      li.type = "button";
+      li.className = "b-item" + (b.i === selected ? " active" : "");
+      li.textContent = b.name;
+      li.addEventListener("click", () => selectBuilding(b.i));
+      list.appendChild(li);
+    }
+  }
+
+  function selectBuilding(i) {
+    exp.vm_select(handle, i | 0);
+    selected = asI32(exp.vm_selected(handle));
+    updateDetails();
+    renderList();
+  }
+
+  function updateDetails() {
+    const info = readJson(exp, handle, exp.vm_selected_json);
+    if (!info) {
+      details.innerHTML = `<p class="muted">Click a building for details.</p>`;
+      return;
+    }
+    const heightM = ((info.height_cm || 0) / 100).toFixed(1);
+    const sources = (info.sources || []).map((s) => `<li>${escapeHtml(s)}</li>`).join("");
+    details.innerHTML = `
+      <h2>${escapeHtml(info.name)}</h2>
+      <p class="meta">${escapeHtml(info.category || "")}${info.category ? " · " : ""}${heightM} m · ${escapeHtml(info.osm || "")}</p>
+      ${info.inside ? `<p><strong>Inside:</strong> ${escapeHtml(info.inside)}</p>` : ""}
+      ${info.desc ? `<p>${escapeHtml(info.desc)}</p>` : ""}
+      ${sources ? `<ul class="sources">${sources}</ul>` : ""}
+      <div class="detail-actions">
+        <button type="button" id="use-from">Route from</button>
+        <button type="button" id="use-to">Route to</button>
+      </div>`;
+    $("use-from")?.addEventListener("click", () => {
+      fromSel.value = String(info.i);
+      maybeRoute();
+    });
+    $("use-to")?.addEventListener("click", () => {
+      toSel.value = String(info.i);
+      maybeRoute();
+    });
+  }
+
+  function maybeRoute() {
+    routeFrom = Number(fromSel.value);
+    routeTo = Number(toSel.value);
+    if (routeFrom < 0 || routeTo < 0 || routeFrom === routeTo) {
+      exp.vm_clear_route(handle);
+      renderer.setRoute(new Float32Array(), new Uint32Array());
+      routeBox.innerHTML = "";
+      return;
+    }
+    const rc = asI32(exp.vm_route(handle, routeFrom, routeTo));
+    const routeMesh = copyRouteMesh(exp, handle);
+    renderer.setRoute(routeMesh.vertices, routeMesh.indices);
+    const info = readRouteInfo(exp, handle);
+    const steps = readJson(exp, handle, exp.vm_route_steps_json) || [];
+    if (rc > 0 && info?.active) {
+      routeBox.innerHTML = `
+        <h3>Walking route</h3>
+        <p>${info.distanceM.toFixed(0)} m · ~${Math.max(1, Math.round(info.minutes))} min</p>
+        <ol>${steps.map((s) => `<li>${escapeHtml(s)}</li>`).join("")}</ol>`;
+    } else {
+      routeBox.innerHTML = `<p class="muted">No walking path found between those buildings.</p>`;
+    }
+  }
+
+  search.addEventListener("input", () => {
+    callSetSearch(exp, handle, search.value.trim());
+    refreshBuildings();
+  });
+  category.addEventListener("change", () => {
+    callSetCategory(exp, handle, category.value);
+    refreshBuildings();
+  });
+  fromSel.addEventListener("change", maybeRoute);
+  toSel.addEventListener("change", maybeRoute);
+  $("clear-route")?.addEventListener("click", () => {
+    fromSel.value = "-1";
+    toSel.value = "-1";
+    maybeRoute();
+  });
+
+  function cssSize() {
+    const rect = canvas.getBoundingClientRect();
+    return { w: rect.width, h: rect.height, dpr: Math.min(window.devicePixelRatio || 1, 2) };
+  }
+
+  function syncViewport() {
+    const { w, h, dpr } = cssSize();
+    renderer.resize(w, h, dpr);
+    exp.vm_set_viewport(handle, w, h);
+  }
+
+  function pointerPos(e) {
+    const rect = canvas.getBoundingClientRect();
+    return { x: e.clientX - rect.left, y: e.clientY - rect.top };
+  }
+
+  canvas.addEventListener("pointerdown", (e) => {
+    canvas.setPointerCapture(e.pointerId);
+    pointers.set(e.pointerId, pointerPos(e));
+    const p = pointerPos(e);
+    const buttons = e.buttons >>> 0;
+    const mods = e.shiftKey ? 1 : 0;
+    exp.vm_pointer(handle, 0, p.x, p.y, buttons, mods);
+  });
+  canvas.addEventListener("pointermove", (e) => {
+    if (!pointers.has(e.pointerId)) return;
+    const p = pointerPos(e);
+    exp.vm_pointer(handle, 1, p.x, p.y, e.buttons >>> 0, e.shiftKey ? 1 : 0);
+  });
+  canvas.addEventListener("pointerup", (e) => {
+    const p = pointerPos(e);
+    exp.vm_pointer(handle, 2, p.x, p.y, 0, 0);
+    pointers.delete(e.pointerId);
+    selected = asI32(exp.vm_selected(handle));
+    updateDetails();
+    renderList();
+  });
+  canvas.addEventListener("pointercancel", (e) => {
+    pointers.delete(e.pointerId);
+    exp.vm_pointer(handle, 2, 0, 0, 0, 0);
+  });
+  canvas.addEventListener("wheel", (e) => {
+    e.preventDefault();
+    exp.vm_pointer(handle, 3, 0, e.deltaY, 0, 0);
+  }, { passive: false });
+
+  // Touch pinch zoom (two pointers)
+  let pinchDist = 0;
+  canvas.addEventListener("touchmove", (e) => {
+    if (e.touches.length === 2) {
+      const a = e.touches[0];
+      const b = e.touches[1];
+      const d = Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY);
+      if (pinchDist > 0) {
+        exp.vm_pointer(handle, 3, 0, (pinchDist - d) * 2, 0, 0);
+      }
+      pinchDist = d;
+    }
+  }, { passive: true });
+  canvas.addEventListener("touchend", () => { pinchDist = 0; });
+
+  window.addEventListener("resize", syncViewport);
+  syncViewport();
+  refreshBuildings();
+  updateDetails();
+
+  const meta = readJson(exp, handle, exp.vm_meta_json);
+  if (meta) {
+    $("attrib").innerHTML =
+      `${escapeHtml(meta.copyright)} · ${escapeHtml(meta.license)}. ` +
+      `Geometry from OpenStreetMap; map logic in Blood.`;
+  }
+  status("Ready — drag to orbit, shift-drag to pan, scroll to zoom.");
+
+  function frame() {
+    syncViewport();
+    const vp = readViewProj(exp, handle);
+    if (vp) renderer.draw(new Float32Array(vp), selected >= 0 ? selected + 1 : 0);
+    requestAnimationFrame(frame);
+  }
+  requestAnimationFrame(frame);
+}
+
+function escapeHtml(s) {
+  return String(s)
+    .replaceAll("&", "&amp;")
+    .replaceAll("<", "&lt;")
+    .replaceAll(">", "&gt;")
+    .replaceAll('"', "&quot;");
+}
+
+main().catch((err) => {
+  console.error(err);
+  status(String(err?.message || err));
+});

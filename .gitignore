@@ -1,0 +1,12 @@
+.blood/
+*.exe
+*.dll
+*.pdb
+*.lib
+*.exp
+*.o
+*.obj
+/villanova_map
+node_modules/
+.DS_Store
+*.wasm.bak

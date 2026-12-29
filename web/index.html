@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>Interactive 3D Villanova Map</title>
+  <meta name="description" content="Interactive 3D map of Villanova University with building details and walking directions, written in Blood." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400;0,9..40,600;0,9..40,700;1,9..40,400&family=Fraunces:opsz,wght@9..144,600;9..144,700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="./style.css" />
+</head>
+<body>
+  <div class="shell">
+    <header class="top">
+      <div class="brand">
+        <span class="mark" aria-hidden="true"></span>
+        <div>
+          <p class="eyebrow">Villanova University</p>
+          <h1>Interactive 3D Campus Map</h1>
+        </div>
+      </div>
+      <p id="status" class="status">Starting…</p>
+    </header>
+
+    <main class="stage">
+      <canvas id="view" tabindex="0" aria-label="3D campus map"></canvas>
+
+      <aside class="panel" aria-label="Campus controls">
+        <label class="field">
+          <span>Search</span>
+          <input id="search" type="search" placeholder="Building name" autocomplete="off" />
+        </label>
+        <label class="field">
+          <span>Category</span>
+          <select id="category"></select>
+        </label>
+        <div id="building-list" class="list" role="listbox" aria-label="Buildings"></div>
+
+        <section id="details" class="details">
+          <p class="muted">Click a building for details.</p>
+        </section>
+
+        <section class="route-controls">
+          <h3>Walking directions</h3>
+          <label class="field">
+            <span>From</span>
+            <select id="route-from"></select>
+          </label>
+          <label class="field">
+            <span>To</span>
+            <select id="route-to"></select>
+          </label>
+          <button type="button" id="clear-route" class="ghost">Clear route</button>
+          <div id="route"></div>
+        </section>
+      </aside>
+    </main>
+
+    <footer class="foot">
+      <p id="attrib"></p>
+      <p>Engine: Blood 0.0.26 (WebAssembly). WebGL2 draws Blood-generated meshes.</p>
+    </footer>
+  </div>
+  <script type="module" src="./main.js"></script>
+</body>
+</html>

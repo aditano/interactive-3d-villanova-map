@@ -1,0 +1,239 @@
+/// Application state: selection, search, filters, routing, camera.
+namespace villanova_map
+
+pub struct App {
+    pub campus: Campus
+    pub mesh: Mesh
+    pub route_mesh: Mesh
+    pub walk: WalkGraph
+    pub aabbs: Vec<BuildingAabb>
+    pub camera: Camera
+    pub width: f32
+    pub height: f32
+    pub selected: i32
+    pub route_from: i32
+    pub route_to: i32
+    pub has_route: bool
+    pub route_distance_m: f32
+    pub route_minutes: f32
+    pub route_pts: Vec<Pt2>
+    pub route_steps: Vec<str>
+    pub search: str
+    pub category: str
+    pub drag_mode: u32
+    pub last_x: f32
+    pub last_y: f32
+    pub dragging: bool
+    pub mesh_dirty: bool
+    pub route_dirty: bool
+}
+
+pub fn app_from_campus(move campus: Campus) -> App fails { graph.Error } {
+    let walk = walk_graph_from_data(campus.graph)?
+    let aabbs = building_aabbs(campus)
+    let mesh = build_campus_mesh(campus)
+    App {
+        campus: move campus,
+        mesh: move mesh,
+        route_mesh: mesh_new(),
+        walk: move walk,
+        aabbs: move aabbs,
+        camera: camera_default(),
+        width: 1280.0,
+        height: 720.0,
+        selected: -1,
+        route_from: -1,
+        route_to: -1,
+        has_route: false,
+        route_distance_m: 0.0,
+        route_minutes: 0.0,
+        route_pts: [],
+        route_steps: [],
+        search: "",
+        category: "All",
+        drag_mode: 0,
+        last_x: 0.0,
+        last_y: 0.0,
+        dragging: false,
+        mesh_dirty: true,
+        route_dirty: false,
+    }
+}
+
+pub fn app_set_viewport(mut a: App, w: f32, h: f32) {
+    a.width = if w > 1.0 { w } else { 1.0 }
+    a.height = if h > 1.0 { h } else { 1.0 }
+}
+
+pub fn app_aspect(a: App) -> f32 {
+    a.width / a.height
+}
+
+/// buttons: bit0=left, bit1=middle, bit2=right; mods unused for now.
+pub fn app_pointer(mut a: App, kind: u32, x: f32, y: f32, buttons: u32, mods: u32) {
+    match kind {
+        0 => {
+            a.dragging = true
+            a.last_x = x
+            a.last_y = y
+            if (buttons & 2) != 0 || (mods & 1) != 0 {
+                a.drag_mode = 2 // pan
+            } else {
+                a.drag_mode = 1 // orbit
+            }
+        }
+        1 => {
+            if a.dragging {
+                let dx = x - a.last_x
+                let dy = y - a.last_y
+                a.last_x = x
+                a.last_y = y
+                if a.drag_mode == 2 {
+                    camera_pan(mut a.camera, dx, dy)
+                } else {
+                    camera_orbit(mut a.camera, dx, dy)
+                }
+            }
+        }
+        2 => {
+            if a.dragging && a.drag_mode == 1 {
+                let dx = x - a.last_x
+                let dy = y - a.last_y
+                if std.f32.abs(dx) < 4.0 && std.f32.abs(dy) < 4.0 {
+                    app_click(mut a, x, y)
+                }
+            }
+            a.dragging = false
+            a.drag_mode = 0
+        }
+        3 => {
+            // wheel: y carries delta
+            camera_zoom(mut a.camera, y)
+        }
+        4 => {
+            app_click(mut a, x, y)
+        }
+        _ => {}
+    }
+}
+
+priv fn app_click(mut a: App, x: f32, y: f32) {
+    let aspect = app_aspect(a)
+    let ray = camera_ray(a.camera, aspect, x, y, a.width, a.height)
+    let hit = pick_building(a.aabbs.view_of(), ray)
+    match hit {
+        .Some(idx) => {
+            a.selected = idx.to_i32()
+            let b = a.campus.buildings.get_view(idx.to_u64())
+            if b is .Some(bv) {
+                camera_focus(mut a.camera, bv.cx, bv.cz, std.num.clamp(a.camera.distance, 120.0, 380.0))
+            }
+        }
+        .None => {
+            a.selected = -1
+        }
+    }
+}
+
+pub fn app_select(mut a: App, index: i32) {
+    if index < 0 || index.to_u64() >= a.campus.buildings.len() {
+        a.selected = -1
+        return
+    }
+    a.selected = index
+    let b = a.campus.buildings.get_view(index.to_u64())
+    if b is .Some(bv) {
+        camera_focus(mut a.camera, bv.cx, bv.cz, 220.0)
+    }
+}
+
+pub fn app_set_search(mut a: App, move q: str) {
+    a.search = move q
+}
+
+pub fn app_set_category(mut a: App, move cat: str) {
+    a.category = move cat
+}
+
+pub fn app_set_route_endpoints(mut a: App, from_i: i32, to_i: i32) fails { graph.Error } {
+    a.route_from = from_i
+    a.route_to = to_i
+    a.has_route = false
+    a.route_pts.clear()
+    a.route_steps.clear()
+    a.route_mesh = mesh_new()
+    if from_i < 0 || to_i < 0 {
+        a.route_dirty = true
+        return
+    }
+    let route = route_between_buildings(a.walk, from_i.to_u64(), to_i.to_u64())?
+    match route {
+        .Some(r) => {
+            a.has_route = true
+            a.route_distance_m = r.distance_m
+            a.route_minutes = r.minutes
+            a.route_pts = r.pts.clone()
+            a.route_steps = r.steps.clone()
+            let rm = mesh_new()
+            emit_route(mut rm, a.route_pts.view_of(), 1.6)
+            a.route_mesh = move rm
+            a.route_dirty = true
+        }
+        .None => {
+            a.has_route = false
+            a.route_dirty = true
+        }
+    }
+}
+
+pub fn app_clear_route(mut a: App) {
+    a.route_from = -1
+    a.route_to = -1
+    a.has_route = false
+    a.route_pts.clear()
+    a.route_steps.clear()
+    a.route_mesh = mesh_new()
+    a.route_dirty = true
+}
+
+/// Whether a building passes the current search + category filter.
+pub fn building_matches(a: App, index: u64) -> bool {
+    if index >= a.campus.buildings.len() {
+        return false
+    }
+    let b = a.campus.buildings.get_view(index)
+    let .Some(bv) = b else { return false }
+    if bv.name.is_empty() {
+        return false
+    }
+    if a.category != "All" && bv.category != a.category {
+        return false
+    }
+    if !a.search.is_empty() && !name_contains_ci(bv.name, a.search) {
+        return false
+    }
+    true
+}
+
+pub fn write_mat4_column_major(m: math.Mat4, mut out: [f32]) {
+    if out.len() < 16 {
+        return
+    }
+    // Mat4 is column-major: x_axis, y_axis, z_axis, w_axis as Vec4
+    out[0] = m.x_axis.x
+    out[1] = m.x_axis.y
+    out[2] = m.x_axis.z
+    out[3] = m.x_axis.w
+    out[4] = m.y_axis.x
+    out[5] = m.y_axis.y
+    out[6] = m.y_axis.z
+    out[7] = m.y_axis.w
+    out[8] = m.z_axis.x
+    out[9] = m.z_axis.y
+    out[10] = m.z_axis.z
+    out[11] = m.z_axis.w
+    out[12] = m.w_axis.x
+    out[13] = m.w_axis.y
+    out[14] = m.w_axis.z
+    out[15] = m.w_axis.w
+}

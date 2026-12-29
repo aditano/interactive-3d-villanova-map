@@ -1,0 +1,146 @@
+[
+  {
+    "match_osm": "way/26314841",
+    "match_name": "Center for Engineering Education and Research",
+    "name": "Center for Engineering Education and Research",
+    "category": "Academic",
+    "desc": "College of Engineering academic and research building commonly known as CEER on the Villanova campus.",
+    "inside": "Engineering teaching and research spaces",
+    "sources": [
+      "OpenStreetMap way/26314841",
+      "https://www.villanova.edu/university/engineering.html"
+    ]
+  },
+  {
+    "match_osm": "way/23547093",
+    "match_name": "Tolentine Hall",
+    "name": "Tolentine Hall",
+    "category": "Academic",
+    "desc": "Major academic building on the main campus quad area, named for Augustine Tolentine.",
+    "inside": "Classrooms and academic offices",
+    "sources": [
+      "OpenStreetMap way/23547093",
+      "Villanova University public campus map naming"
+    ]
+  },
+  {
+    "match_osm": "way/23529512",
+    "match_name": "Falvey Memorial Library",
+    "name": "Falvey Memorial Library",
+    "category": "Library",
+    "desc": "Villanova University's main library building.",
+    "inside": "Library collections and study spaces",
+    "sources": [
+      "OpenStreetMap way/23529512",
+      "https://library.villanova.edu/"
+    ]
+  },
+  {
+    "match_osm": "way/837494917",
+    "match_name": "St. Thomas of Villanova Church",
+    "name": "St. Thomas of Villanova Church",
+    "category": "Worship",
+    "desc": "Campus church and landmark at the center of Villanova University.",
+    "inside": "Church sanctuary and worship space",
+    "sources": [
+      "OpenStreetMap way/837494917",
+      "Villanova University public campus map naming"
+    ]
+  },
+  {
+    "match_osm": "way/27925504",
+    "match_name": "Finneran Pavilion",
+    "name": "Finneran Pavilion",
+    "category": "Athletics",
+    "desc": "Indoor athletics venue for Villanova basketball and other campus events.",
+    "inside": "Arena and event seating",
+    "sources": [
+      "OpenStreetMap way/27925504",
+      "https://villanova.com/sports/2020/3/2/finneran-pavilion.aspx"
+    ]
+  },
+  {
+    "match_osm": "way/27925494",
+    "match_name": "Villanova Stadium",
+    "name": "Villanova Stadium",
+    "category": "Athletics",
+    "desc": "Outdoor stadium used for Villanova football and other athletic events.",
+    "inside": "Stadium seating and playing field",
+    "sources": [
+      "OpenStreetMap way/27925494",
+      "Villanova University public campus map naming"
+    ]
+  },
+  {
+    "match_osm": "way/23547547",
+    "match_name": "Connelly Center",
+    "name": "Connelly Center",
+    "category": "Dining",
+    "desc": "Student center that serves as a central hub for campus life, dining, and meetings.",
+    "inside": "Dining venues and student meeting spaces",
+    "sources": [
+      "OpenStreetMap way/23547547",
+      "https://www.villanova.edu/university/student-life/connelly-center.html"
+    ]
+  },
+  {
+    "match_osm": "way/23529504",
+    "match_name": "Bartley Hall",
+    "name": "Bartley Hall",
+    "category": "Academic",
+    "desc": "Academic building associated with the Villanova School of Business.",
+    "inside": "Business school classrooms and offices",
+    "sources": [
+      "OpenStreetMap way/23529504",
+      "https://www.villanova.edu/university/business.html"
+    ]
+  },
+  {
+    "match_osm": "way/23529508",
+    "match_name": "Mendel Hall",
+    "name": "Mendel Hall",
+    "category": "Academic",
+    "desc": "Science and mathematics academic building on the main campus.",
+    "inside": "Science and math teaching labs and offices",
+    "sources": [
+      "OpenStreetMap way/23529508",
+      "Villanova University public campus map naming"
+    ]
+  },
+  {
+    "match_osm": "way/575589669",
+    "match_name": "Charles Widger School of Law",
+    "name": "Charles Widger School of Law",
+    "category": "Academic",
+    "desc": "Law school building for Villanova's Charles Widger School of Law.",
+    "inside": "Law school classrooms, clinics, and offices",
+    "sources": [
+      "OpenStreetMap way/575589669",
+      "https://www.villanova.edu/university/law.html"
+    ]
+  },
+  {
+    "match_osm": "way/23547271",
+    "match_name": "Dougherty Hall",
+    "name": "Dougherty Hall",
+    "category": "Academic",
+    "desc": "Academic building serving liberal arts and sciences programs.",
+    "inside": "Classrooms and faculty offices",
+    "sources": [
+      "OpenStreetMap way/23547271",
+      "Villanova University public campus map naming"
+    ]
+  },
+  {
+    "match_osm": "way/23547566",
+    "match_name": "Alumni Hall",
+    "name": "Alumni Hall",
+    "category": "Academic",
+    "desc": "Campus academic building on the main quad area.",
+    "inside": "Classrooms and academic spaces",
+    "sources": [
+      "OpenStreetMap way/23547566",
+      "Villanova University public campus map naming"
+    ]
+  }
+]

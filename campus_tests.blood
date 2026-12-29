@@ -1,0 +1,101 @@
+namespace villanova_map
+
+test "name contains is case insensitive" {
+    assert name_contains_ci("Tolentine Hall", "tolentine")
+    assert name_contains_ci("CEER", "ceer")
+    assert !name_contains_ci("Bartley Hall", "falvey")
+}
+
+test "camera orbit stays in pitch bounds" {
+    let c = camera_default()
+    camera_orbit(mut c, 100.0, -5000.0)
+    assert c.pitch >= c.min_pitch
+    assert c.pitch <= c.max_pitch
+    camera_zoom(mut c, -10000.0)
+    assert c.distance >= c.min_distance
+}
+
+test "extrude simple rectangle produces triangles" {
+    let b = Building {
+        id: 1
+        osm: "way/1"
+        name: "Test Hall"
+        category: "Academic"
+        height: 12.0
+        family: "stone"
+        cx: 0.0
+        cz: 0.0
+        footprint: [
+            Pt2 { x: 0.0, z: 0.0 },
+            Pt2 { x: 10.0, z: 0.0 },
+            Pt2 { x: 10.0, z: 8.0 },
+            Pt2 { x: 0.0, z: 8.0 },
+            Pt2 { x: 0.0, z: 0.0 },
+        ]
+    }
+    let m = mesh_new()
+    extrude_building(mut m, b, 0)
+    assert m.vertices.len() > 10
+    assert m.indices.len() > 10
+    assert m.indices.len() % 3 == 0
+}
+
+test "load campus and every named building is reachable" {
+    provide { std.sys.Host } {
+        let text = std.sys.Fs.read_text("data/campus.json")?
+        let campus = load_campus_text(text)?
+        assert campus.buildings.len() > 50
+        assert named_building_count(campus) >= 60
+        assert campus.graph.building_nodes.len() == campus.buildings.len()
+        let wg = walk_graph_from_data(campus.graph)?
+        assert all_named_buildings_reachable(campus, wg)?
+    }
+}
+
+test "route between two named academic buildings" {
+    provide { std.sys.Host } {
+        let text = std.sys.Fs.read_text("data/campus.json")?
+        let campus = load_campus_text(text)?
+        let from_i = find_building_by_name(campus, "Tolentine Hall")
+        let to_i = find_building_by_name(campus, "Falvey")
+        assert from_i is .Some(_)
+        assert to_i is .Some(_)
+        let .Some(fi) = from_i else { assert false; return }
+        let .Some(ti) = to_i else { assert false; return }
+        let wg = walk_graph_from_data(campus.graph)?
+        let route = route_between_buildings(wg, fi, ti)?
+        assert route is .Some(_)
+        let .Some(r) = route else { assert false; return }
+        assert r.pts.len() >= 2
+        assert r.distance_m > 10.0
+        assert r.steps.len() >= 2
+    }
+}
+
+test "pick hits building aabb" {
+    let boxes: Vec<BuildingAabb> = [
+        BuildingAabb {
+            min_x: -5.0, min_y: 0.0, min_z: -5.0,
+            max_x: 5.0, max_y: 12.0, max_z: 5.0,
+            index: 7,
+        },
+    ]
+    let ray = math.Ray.new(math.Vec3.new(0.0, 40.0, 40.0), math.Vec3.new(0.0, -1.0, -1.0).normalize_or_zero())
+    let hit = pick_building(boxes.view_of(), ray)
+    assert hit is .Some(7)
+}
+
+test "app builds mesh from campus" {
+    provide { std.sys.Host } {
+        let text = std.sys.Fs.read_text("data/campus.json")?
+        let campus = load_campus_text(text)?
+        let app = app_from_campus(move campus)?
+        assert app.mesh.vertices.len() > 1000
+        assert app.mesh.indices.len() > 1000
+        let idx = find_building_by_name(app.campus, "Mendel")
+        if idx is .Some(i) {
+            app_select(mut app, i.to_i32())
+            assert app.selected == i.to_i32()
+        }
+    }
+}

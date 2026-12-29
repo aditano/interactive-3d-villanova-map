@@ -1,0 +1,222 @@
+/// Campus data types and JSON loaders for the Villanova map.
+namespace villanova_map
+
+@derive(std.Json, Eq, Show)
+pub struct Meta {
+    pub name: str
+    pub place: str
+    pub copyright: str
+    pub license: str
+    pub disclaimer: str
+    pub origin_lat: f64
+    pub origin_lon: f64
+}
+
+@derive(std.Json, Eq, Show, Copy)
+pub struct Pt2 {
+    pub x: f32
+    pub z: f32
+}
+
+@derive(std.Json, Eq, Show)
+pub struct Building {
+    pub id: u32
+    pub osm: str
+    pub name: str
+    pub category: str
+    pub height: f32
+    pub family: str
+    pub cx: f32
+    pub cz: f32
+    pub footprint: Vec<Pt2>
+    @std.Json(omit_empty)
+    pub desc: str = ""
+    @std.Json(omit_empty)
+    pub inside: str = ""
+    @std.Json(omit_empty)
+    pub sources: Vec<str> = []
+}
+
+@derive(std.Json, Eq, Show)
+pub struct Green {
+    pub id: u32
+    pub name: str
+    pub kind: str
+    pub footprint: Vec<Pt2>
+}
+
+@derive(std.Json, Eq, Show)
+pub struct Road {
+    pub id: u32
+    pub name: str
+    pub cls: str
+    pub w: f32
+    pub pts: Vec<Pt2>
+}
+
+@derive(std.Json, Eq, Show)
+pub struct PathWay {
+    pub id: u32
+    pub cls: str
+    pub w: f32
+    pub pts: Vec<Pt2>
+}
+
+@derive(std.Json, Eq, Show)
+pub struct Rail {
+    pub id: u32
+    pub name: str
+    pub cls: str
+    pub pts: Vec<Pt2>
+}
+
+@derive(std.Json, Eq, Show)
+pub struct Water {
+    pub id: u32
+    pub name: str
+    pub footprint: Vec<Pt2>
+}
+
+@derive(std.Json, Eq, Show)
+pub struct Plaza {
+    pub id: u32
+    pub name: str
+    pub footprint: Vec<Pt2>
+}
+
+@derive(std.Json, Eq, Show)
+pub struct Stadium {
+    pub name: str
+    pub h: f32
+    pub outer: Vec<Pt2>
+    pub inner: Vec<Pt2>
+}
+
+@derive(std.Json, Eq, Show)
+pub struct Landmark {
+    pub id: str
+    pub name: str
+    pub x: f32
+    pub z: f32
+    pub h: f32
+    pub preset: str
+    pub osm: str
+    pub family: str
+}
+
+@derive(std.Json, Eq, Show, Copy)
+pub struct GraphEdge {
+    pub a: u32
+    pub b: u32
+    pub cm: u64
+}
+
+@derive(std.Json, Eq, Show)
+pub struct GraphData {
+    /// Flat `[x0, z0, x1, z1, ...]` walk-graph node positions in metres.
+    pub nodes: Vec<f32>
+    pub edges: Vec<GraphEdge>
+    /// Parallel to `buildings`: walk-graph node index for each building.
+    pub building_nodes: Vec<u32>
+}
+
+@derive(std.Json, Eq, Show)
+pub struct Campus {
+    pub meta: Meta
+    pub buildings: Vec<Building>
+    pub greens: Vec<Green>
+    pub roads: Vec<Road>
+    pub paths: Vec<PathWay>
+    pub rail: Vec<Rail>
+    pub water: Vec<Water>
+    pub plazas: Vec<Plaza>
+    pub stadium: Stadium
+    pub landmarks: Vec<Landmark>
+    pub graph: GraphData
+}
+
+pub fn load_campus_text(text: str) -> Campus fails { std.json.Bad } {
+    std.json.decode<Campus>(text)?
+}
+
+pub fn load_campus_bytes(bytes: [u8]) -> Campus fails { std.json.Bad } {
+    std.json.decode_bytes<Campus>(bytes)?
+}
+
+pub fn named_building_count(c: Campus) -> u64 {
+    let n: u64 = 0
+    for b in c.buildings.view_of() {
+        if !b.name.is_empty() {
+            n += 1
+        }
+    }
+    n
+}
+
+pub fn building_index_by_id(c: Campus, id: u32) -> Option<u64> {
+    loop (i: u64 = 0) {
+        if i >= c.buildings.len() {
+            return .None
+        }
+        if c.buildings[i].id == id {
+            return .Some(i)
+        }
+        continue(i + 1)
+    }
+}
+
+pub fn find_building_by_name(c: Campus, needle: str) -> Option<u64> {
+    let lower_needle = needle
+    loop (i: u64 = 0) {
+        if i >= c.buildings.len() {
+            return .None
+        }
+        let name = c.buildings[i].name
+        if name_contains_ci(name, lower_needle) {
+            return .Some(i)
+        }
+        continue(i + 1)
+    }
+}
+
+/// ASCII case-insensitive substring check (campus names are ASCII).
+pub fn name_contains_ci(hay: str, needle: str) -> bool {
+    if needle.is_empty() {
+        return true
+    }
+    if needle.len() > hay.len() {
+        return false
+    }
+    let nlen = needle.len()
+    let limit = hay.len() - nlen
+    loop (i: u64 = 0) {
+        if i > limit {
+            return false
+        }
+        if slice_eq_ci(hay, i, needle) {
+            return true
+        }
+        continue(i + 1)
+    }
+}
+
+priv fn slice_eq_ci(hay: str, start: u64, needle: str) -> bool {
+    loop (j: u64 = 0) {
+        if j >= needle.len() {
+            return true
+        }
+        let a = ascii_lower(hay.byte(start + j))
+        let b = ascii_lower(needle.byte(j))
+        if a != b {
+            return false
+        }
+        continue(j + 1)
+    }
+}
+
+priv fn ascii_lower(b: u8) -> u8 {
+    if b >= 65u8 && b <= 90u8 {
+        return b + 32u8
+    }
+    b
+}

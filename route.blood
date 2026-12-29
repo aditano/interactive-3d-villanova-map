@@ -1,0 +1,163 @@
+/// Walking directions over the baked campus pedestrian graph.
+namespace villanova_map
+
+pub struct WalkGraph {
+    pub g: graph.UnGraph<(), u64>
+    pub xs: Vec<f32>
+    pub zs: Vec<f32>
+    pub building_nodes: Vec<u32>
+}
+
+pub struct RouteResult {
+    pub cost_cm: u64
+    pub node_indices: Vec<u32>
+    pub pts: Vec<Pt2>
+    pub steps: Vec<str>
+    pub distance_m: f32
+    pub minutes: f32
+}
+
+pub fn walk_graph_from_data(data: GraphData) -> WalkGraph fails { graph.Error } {
+    let n = data.nodes.len() / 2
+    let g = graph.UnGraph.with_capacity<(), u64>(n, data.edges.len())
+    let xs: Vec<f32> = []
+    let zs: Vec<f32> = []
+    loop (i: u64 = 0) {
+        if i >= n {
+            break
+        }
+        let _ = g.add_node(())?
+        xs.push(data.nodes[i * 2])
+        zs.push(data.nodes[i * 2 + 1])
+        continue(i + 1)
+    }
+    for e in data.edges.view_of() {
+        let a = graph.NodeId { raw: e.a }
+        let b = graph.NodeId { raw: e.b }
+        let _ = g.add_edge(a, b, e.cm)?
+    }
+    WalkGraph {
+        g: move g,
+        xs: move xs,
+        zs: move zs,
+        building_nodes: data.building_nodes.clone(),
+    }
+}
+
+pub fn route_between_buildings(wg: WalkGraph, from_bi: u64, to_bi: u64) -> Option<RouteResult> fails { graph.Error } {
+    if from_bi >= wg.building_nodes.len() || to_bi >= wg.building_nodes.len() {
+        return .None
+    }
+    let start = graph.NodeId { raw: wg.building_nodes[from_bi] }
+    let goal = graph.NodeId { raw: wg.building_nodes[to_bi] }
+    let path = wg.g.dijkstra_u64_to(start, goal)?
+    let .Some(p) = path else { return .None }
+    let node_indices: Vec<u32> = []
+    let pts: Vec<Pt2> = []
+    for nid in p.nodes.view_of() {
+        let idx = nid.raw
+        node_indices.push(idx)
+        let i = idx.to_u64()
+        pts.push(Pt2 { x: wg.xs[i], z: wg.zs[i] })
+    }
+    let steps = turn_by_turn(pts.view_of())
+    let distance_m = p.cost.to_f32() / 100.0
+    // ~1.4 m/s walking pace
+    let minutes = distance_m / 84.0
+    .Some(RouteResult {
+        cost_cm: p.cost,
+        node_indices: move node_indices,
+        pts: move pts,
+        steps: move steps,
+        distance_m: distance_m,
+        minutes: minutes,
+    })
+}
+
+/// Every building with a mapped node is reachable from every other (weak connectivity check from building 0's component).
+pub fn all_named_buildings_reachable(c: Campus, wg: WalkGraph) -> bool fails { graph.Error } {
+    if c.buildings.len() == 0 || wg.building_nodes.len() != c.buildings.len() {
+        return false
+    }
+    // Pick first named building as root.
+    let root_bi: Option<u64> = .None
+    loop (i: u64 = 0) {
+        if i >= c.buildings.len() {
+            break
+        }
+        if !c.buildings[i].name.is_empty() {
+            root_bi = .Some(i)
+            break
+        }
+        continue(i + 1)
+    }
+    let .Some(root) = root_bi else { return true }
+    let start = graph.NodeId { raw: wg.building_nodes[root] }
+    let dists = wg.g.dijkstra_distances_u64(start)?
+    loop (i: u64 = 0) {
+        if i >= c.buildings.len() {
+            return true
+        }
+        if c.buildings[i].name.is_empty() {
+            continue(i + 1)
+        }
+        let nid = graph.NodeId { raw: wg.building_nodes[i] }
+        // DistancesU64 API: check reachable
+        if !distance_finite(dists, nid) {
+            return false
+        }
+        continue(i + 1)
+    }
+}
+
+priv fn distance_finite(d: graph.DistancesU64, node: graph.NodeId) -> bool {
+    d.is_reachable(node)
+}
+
+priv fn turn_by_turn(pts: [Pt2]) -> Vec<str> {
+    let steps: Vec<str> = []
+    if pts.len() < 2 {
+        steps.push("You are at the destination.")
+        return move steps
+    }
+    steps.push("Head toward the first path segment.")
+    loop (i: u64 = 1) {
+        if i + 1 >= pts.len() {
+            break
+        }
+        let a = pts[i - 1]
+        let b = pts[i]
+        let c = pts[i + 1]
+        let cross = (b.x - a.x) * (c.z - b.z) - (b.z - a.z) * (c.x - b.x)
+        let dot = (b.x - a.x) * (c.x - b.x) + (b.z - a.z) * (c.z - b.z)
+        let seg = segment_len(b, c)
+        if seg < 8.0 {
+            continue(i + 1)
+        }
+        if cross > 12.0 {
+            steps.push("Turn left and continue ${u64_of_m(seg)} m.")
+        } else if cross < -12.0 {
+            steps.push("Turn right and continue ${u64_of_m(seg)} m.")
+        } else if dot < 0.0 {
+            steps.push("Continue ${u64_of_m(seg)} m.")
+        } else {
+            steps.push("Continue straight ${u64_of_m(seg)} m.")
+        }
+        continue(i + 1)
+    }
+    steps.push("Arrive at the destination.")
+    move steps
+}
+
+priv fn segment_len(a: Pt2, b: Pt2) -> f32 {
+    let dx = b.x - a.x
+    let dz = b.z - a.z
+    std.f32.sqrt(dx * dx + dz * dz)
+}
+
+priv fn u64_of_m(m: f32) -> u64 {
+    if m < 0.0 {
+        return 0
+    }
+    m.to_u64()
+}
