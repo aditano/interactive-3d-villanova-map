@@ -190,6 +190,16 @@ export function prepareMesh(vertices, indices, grid, buildings = [], maxEdge = 1
       ground.n += 12;
     }
   };
+  // Context houses carry a negative group id as pick; each group sits level.
+  const groups = new Map();
+  for (let i = 0; i < count; i++) {
+    const g = src[i * 10 + 9];
+    if (g >= 0) continue;
+    let a = groups.get(g);
+    if (!a) groups.set(g, (a = [0, 0]));
+    a[0] += sampleTerrain(grid, src[i * 10], src[i * 10 + 2]);
+    a[1]++;
+  }
   let inGround = true;
   for (let t = 0; t + 2 < indices.length; t += 3) {
     const o = indices[t] * 10;
@@ -205,10 +215,12 @@ export function prepareMesh(vertices, indices, grid, buildings = [], maxEdge = 1
         const pick = Math.round(src[s + 9]);
         const b = pick > 0 ? buildings[pick - 1] : null;
         // Small unpicked landmarks sit level on the ground at their centre.
-        const mark = b ? null : LANDMARKS.find(([x, z]) => Math.hypot(src[s] - x, src[s + 2] - z) < 6);
-        const base = b?.ground ? b.ground[0] : mark ? sampleTerrain(grid, mark[0], mark[1]) : sampleTerrain(grid, src[s], src[s + 2]);
+        const grp = pick < 0 ? groups.get(src[s + 9]) : null;
+        const mark = b || grp ? null : LANDMARKS.find(([x, z]) => Math.hypot(src[s] - x, src[s + 2] - z) < 6);
+        const base = grp ? grp[0] / grp[1] : b?.ground ? b.ground[0] : mark ? sampleTerrain(grid, mark[0], mark[1]) : sampleTerrain(grid, src[s], src[s + 2]);
         solid.need(12);
         solid.a.set(src.subarray(s, s + 10), solid.n);
+        if (grp) solid.a[solid.n + 9] = 0;
         solid.a[solid.n + 1] += base;
         solid.a[solid.n + 10] = dims[i * 2];
         solid.a[solid.n + 11] = dims[i * 2 + 1];

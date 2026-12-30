@@ -267,6 +267,8 @@ class Ctx:
         C["meta"].pop("fix8", None)
         C["shells"] = [s for s in C.get("shells", []) if s.get("_fix") != TAG]
         self.shells = []
+        C.pop("context", None)
+        self.context = []
         undo_graph(G)
         for i, b in C.pop("fix8_unbrick", []):
             if b not in C["brick_paths"]:
@@ -465,6 +467,8 @@ class Ctx:
         C["shells"] = C.pop("shells") + self.shells
         if not C["shells"]:
             del C["shells"]
+        if self.context:
+            C["context"] = self.context
         C["meta"]["fix8"] = ",".join(groups)
         self.PR["sources"]["fix8"] = ("scripts/bake_fix8_aerial.py: lots, stalls, courts and paving traced from "
                                       "DVRPC 2025 / Google imagery and OSM. Parked cars are illustrative.")
@@ -716,7 +720,7 @@ OLD_TREE_BOX = box(-393, -454, 429, 370)
 AUSTIN_WOODS = box(60, -110, 140, -20)
 
 
-def tree_block(cx):
+def tree_block(cx, extra=()):
     C = cx.C
     hard = [poly(xy(s["footprint"])).buffer(1.5) for s in C["surfaces"] if s["kind"] not in ("forest", "grass", "brickring")]
     hard += [LineString(xy(s["footprint"])).buffer(3.0) for s in C["surfaces"] if s["kind"] == "brickring"]
@@ -726,7 +730,7 @@ def tree_block(cx):
              and poly(p["ring"]).area < 20000]
     hard += [poly(p["ring"]).buffer(1.0) for p in cx.PR["parking"] if len(p["ring"]) > 3]
     hard += [LineString(xy(p["pts"])).buffer(p.get("w", 2) / 2 + 0.6) for p in C["paths"]]
-    return prep(unary_union(hard + [cx.bld.buffer(3.0), cx.major.buffer(1.2), cx.service.buffer(1.0),
+    return prep(unary_union(hard + list(extra) + [cx.bld.buffer(3.0), cx.major.buffer(1.2), cx.service.buffer(1.0),
                                     cx.rail.buffer(2.0), cx.xing.buffer(3.0)]))
 
 
@@ -1871,7 +1875,44 @@ def fields(cx):
     cx.log.append("fields: %d surfaces, %d site faces" % (sum(len(v) for v in cx.surf.values()) - n0, len(S.f) // 13))
 
 
-GROUPS = [("parking", parking), ("trees", trees), ("paths", paths), ("buildings", buildings), ("roofs", roofs), ("fields", fields)]
+# ---- 7. off-campus edges -----------------------------------------------------
+
+EDGE_WALLS = (STONE, STONE, STUCCO, STUCCO, BRICK, LIME)
+EDGE_ROOFS = (SLATE, ZINC, WOOD) # slate, light grey, warm brown
+
+
+def edge(cx):
+    """Lean houses and trees just outside the campus boundary."""
+    taken = unary_union([poly(xy(b["footprint"])) for b in cx.C["buildings"]] + [cx.zones, cx.station_walks])
+    roads = unary_union([LineString(xy(r["pts"])).buffer(max(r["w"] / 2 - 1.0, 0.5)) for r in cx.C["roads"]] + [cx.rail])
+    hard = unary_union([poly(xy(s["footprint"])) for k in cx.surf for s in cx.surf[k]] + [cx.lots0])
+    block = unary_union([taken, roads, hard])
+    feet = []
+    for n, (h, tone, blocks) in enumerate(cx.src.get("edge_houses", [])):
+        rects = [Frame(*b[:4]).rect(-b[4], -b[5], b[4], b[5]) for b in blocks]
+        g = unary_union(rects)
+        # Skip anything another stream built over or a road runs through.
+        if block.intersection(g).area > 0.1 * g.area or cx.graph_hits(g) > 1.0:
+            continue
+        feet.append(g)
+        rng = random.Random(zlib.crc32(f"{blocks[0][0]},{blocks[0][1]}".encode()))
+        wall, roof = rng.choice(EDGE_WALLS), EDGE_ROOFS[tone]
+        hipped = rng.random() < 0.5
+        top = min(max(h, 6.5), 10.5) if h > 2.5 else 8.0
+        eave = 4.0 if top < 7.0 else 6.5 if top < 9.5 else 7.5
+        rise0 = min(max(blocks[0][5] * 0.75, 2.2), 4.5)
+        for k, (x, z, ux, uz, hl, hw) in enumerate(blocks):
+            rise = rise0 if k == 0 else min(rise0 - 0.3, max(hw * 0.75, 1.8))
+            hipd = min(hw * 0.9, hl * 0.8) if hipped else 0.0
+            cx.context += [x, z, ux, uz, hl, hw, eave, round(rise, 1), round(hipd, 1), wall, roof, n]
+    houses = unary_union(feet) if feet else Polygon()
+    cx.clear.append(houses.buffer(2.0))
+    n = plant(cx, cx.src.get("edge_trees", []), tree_block(cx, [houses.buffer(3.0), cx.zones, cx.station_walks]),
+              lambda x, z: 18.0)
+    cx.log.append("edge: %d context houses, %d trees" % (len(feet), n))
+
+
+GROUPS = [("parking", parking), ("trees", trees), ("paths", paths), ("buildings", buildings), ("roofs", roofs), ("fields", fields), ("edge", edge)]
 
 
 def main():

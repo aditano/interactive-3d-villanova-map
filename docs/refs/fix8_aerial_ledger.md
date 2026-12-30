@@ -126,3 +126,12 @@ Surfaces in this group carry pre-cut triangles (`tris`), so thin markings and sh
 | commons | (50, 165), (185, 240) Commons courtyards | Wider paving, junction plazas, brick inlay, mulch beds, shrubs and small trees. Bed outlines are approximate | DVRPC 2025, Google |
 | commons | (50, 240) | Gravel ballast beside the light-rail tracks | DVRPC 2025 |
 | south | (220, 375) Stadium-Ithan Avenue stop | Two platforms of about 50 m with canopies | DVRPC 2025 |
+
+## Off-campus edges
+
+| Finding | Location | Change | Source |
+|---|---|---|---|
+| main_west, south, athletics and the off-campus notes on the other tiles | (-330, 250), (-450, -50), (-70, 550), (500, 620) and the rest of the band within 130 m of the campus boundary | 256 low-cost houses with gable or hip roofs. Each footprint is simplified to one or two rectangles; heights come from lidar. Wall colours and roof shapes are illustrative | Microsoft Global ML Building Footprints (ODbL), USGS lidar 2015 |
+| Same | Same band | 321 widely spaced trees on canopy peaks | USGS lidar 2015 |
+
+The houses live in `context` in `data/campus.min.json` and stay out of the `buildings` list, so they cannot be selected and draw no pedestrians. `emit_context` in `shells.blood` draws them and `prepareMesh` in `web/terrain.js` sets each one level on the terrain. The bake skips any house that overlaps a building, road, track, paved surface or walk-graph edge.

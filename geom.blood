@@ -772,6 +772,7 @@ pub fn build_campus_mesh(c: Campus) -> Mesh {
         }
     }
     let _ = emit_shells(mut m, c.shells.view_of(), 0, 0.0, false)
+    emit_context(mut m, c.context.view_of())
     move m
 }
 

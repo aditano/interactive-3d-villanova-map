@@ -138,3 +138,38 @@ pub fn emit_ground_tris(mut m: Mesh, t: [f32], mat: f32) {
         i += 6
     }
 }
+
+priv fn context_walls(mut m: Mesh, f: Fr, hl: f32, hw: f32, y0: f32, y1: f32, mat: f32) {
+    let mid = p3(0.0, 0.0, (y0 + y1) * 0.5)
+    fwall(mut m, f, -hl, -hw, hl, -hw, y0, y1, mid, mat)
+    fwall(mut m, f, hl, -hw, hl, hw, y0, y1, mid, mat)
+    fwall(mut m, f, hl, hw, -hl, hw, y0, y1, mid, mat)
+    fwall(mut m, f, -hl, hw, -hl, -hw, y0, y1, mid, mat)
+}
+
+/// Low-cost houses around the campus. They stay out of `buildings`, so they
+/// cannot be picked and draw no pedestrians. Each block is 12 floats: centre
+/// x, z, axis x, z, half length, half width, eave, roof rise, hip inset, wall
+/// material, roof material and a group number. Blocks of one group share a
+/// level base: prepareMesh in web/terrain.js reads it from the negative pick.
+pub fn emit_context(mut m: Mesh, t: [f32]) {
+    let i: u64 = 0
+    while i + 11 < t.len() {
+        let f = Fr { ox: t[i], oz: t[i + 1], c: t[i + 2], s: t[i + 3], pick: 0.0 - t[i + 11] - 1.0 }
+        let hl = t[i + 4]
+        let hw = t[i + 5]
+        let eave = t[i + 6]
+        let rise = t[i + 7]
+        let hip = t[i + 8]
+        let wall = t[i + 9]
+        let roof = t[i + 10]
+        context_walls(mut m, f, hl, hw, -4.0, 0.0, wall)
+        context_walls(mut m, f, hl, hw, 0.0, eave, wall + WIN)
+        if rise > 0.0 {
+            froof(mut m, f, -hl - 0.4, -hw - 0.4, hl + 0.4, hw + 0.4, eave - 0.2, rise, true, hip, roof, wall)
+        } else {
+            fquad(mut m, f, p3(-hl, -hw, eave), p3(hl, -hw, eave), p3(hl, hw, eave), p3(-hl, hw, eave), p3(0.0, 0.0, 0.0), roof)
+        }
+        i += 12
+    }
+}

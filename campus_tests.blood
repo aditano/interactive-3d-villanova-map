@@ -376,6 +376,17 @@ test "pre-cut surface triangles replace ear clipping" {
     assert m.vertices[0].r == -5.0
 }
 
+test "context houses are unpicked blocks on a shared base" {
+    let m = mesh_new()
+    let t: Vec<f32> = [100.0, 50.0, 1.0, 0.0, 8.0, 5.0, 6.0, 3.0, 4.0, 1.0, 5.0, 2.0]
+    emit_context(mut m, t.view_of())
+    assert m.indices.len() == 22 * 3
+    for v in m.vertices.view_of() {
+        assert v.pick == -3.0
+        assert v.y <= 8.81
+    }
+}
+
 test "every ground triangle precedes the first solid" {
     provide { std.sys.Host } {
         let text = std.sys.Fs.read_text("data/campus.min.json")?
