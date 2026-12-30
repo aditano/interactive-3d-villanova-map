@@ -45,6 +45,14 @@ pub fn vm_select(handle: u64, index: i32) -> bool {
     true
 }
 
+@export("vm_set_camera_lift")
+pub fn vm_set_camera_lift(handle: u64, lift: f32) -> bool {
+    let .Some(a) = std.hot.try_box_take<App>(handle) else { return false }
+    defer { std.hot.box_put<App>(handle, move a) }
+    app_set_camera_lift(mut a, lift)
+    true
+}
+
 @export("vm_set_panel_mode")
 pub fn vm_set_panel_mode(handle: u64, mode: u32) -> bool {
     let .Some(a) = std.hot.try_box_take<App>(handle) else { return false }
@@ -128,6 +136,51 @@ pub fn vm_camera_distance(handle: u64) -> f32 {
     let .Some(a) = std.hot.try_box_take<App>(handle) else { return 480.0 }
     defer { std.hot.box_put<App>(handle, move a) }
     a.camera.distance
+}
+
+@export("vm_camera_eye")
+pub fn vm_camera_eye(handle: u64, mut out: [f32]) -> bool {
+    let .Some(a) = std.hot.try_box_take<App>(handle) else { return false }
+    defer { std.hot.box_put<App>(handle, move a) }
+    if out.len() < 3 {
+        return false
+    }
+    let eye = camera_eye(a.camera)
+    out[0] = eye.x
+    out[1] = eye.y
+    out[2] = eye.z
+    true
+}
+
+/// Debug / screenshot helper: set orbit camera pose (target xz, yaw, pitch, distance).
+@export("vm_camera_pose")
+pub fn vm_camera_pose(handle: u64, tx: f32, tz: f32, yaw: f32, pitch: f32, distance: f32) -> bool {
+    let .Some(a) = std.hot.try_box_take<App>(handle) else { return false }
+    defer { std.hot.box_put<App>(handle, move a) }
+    a.camera.target_x = tx
+    a.camera.target_y = 0.0
+    a.camera.target_z = tz
+    a.camera.yaw = yaw
+    a.camera.pitch = std.num.clamp(pitch, a.camera.min_pitch, a.camera.max_pitch)
+    a.camera.distance = std.num.clamp(distance, a.camera.min_distance, a.camera.max_distance)
+    true
+}
+
+/// Screenshot helper: orbit pose with an explicit look-at height and a pitch
+/// that may drop below the interactive minimum so a street-level camera can
+/// look up at a facade. Interactive orbit still clamps to min_pitch.
+@export("vm_camera_look")
+pub fn vm_camera_look(handle: u64, tx: f32, ty: f32, tz: f32, yaw: f32, pitch: f32, distance: f32) -> bool {
+    let .Some(a) = std.hot.try_box_take<App>(handle) else { return false }
+    defer { std.hot.box_put<App>(handle, move a) }
+    a.camera.target_x = tx
+    a.camera.target_y = ty
+    a.camera.target_z = tz
+    a.camera.yaw = yaw
+    a.camera.pitch = std.num.clamp(pitch, -0.55, a.camera.max_pitch)
+    // Street-level captures may sit closer than the interactive zoom floor.
+    a.camera.distance = std.num.clamp(distance, 6.0, a.camera.max_distance)
+    true
 }
 
 @export("vm_mesh_vertex_count")

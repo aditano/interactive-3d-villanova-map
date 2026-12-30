@@ -28,6 +28,8 @@ pub struct App {
     pub route_dirty: bool
     /// 0 = no inset, 1 = right panel, 2 = bottom sheet.
     pub panel_mode: u32
+    /// Terrain height the renderer adds to the camera.
+    pub camera_lift: f32
 }
 
 pub fn app_from_campus(move campus: Campus) -> App fails { graph.Error } {
@@ -60,11 +62,16 @@ pub fn app_from_campus(move campus: Campus) -> App fails { graph.Error } {
         mesh_dirty: true,
         route_dirty: false,
         panel_mode: 1,
+        camera_lift: 0.0,
     }
 }
 
 pub fn app_set_panel_mode(mut a: App, mode: u32) {
     a.panel_mode = if mode <= 2 { mode } else { 1 }
+}
+
+pub fn app_set_camera_lift(mut a: App, lift: f32) {
+    a.camera_lift = lift
 }
 
 pub fn app_set_viewport(mut a: App, w: f32, h: f32) {
@@ -126,7 +133,9 @@ pub fn app_pointer(mut a: App, kind: u32, x: f32, y: f32, buttons: u32, mods: u3
 
 priv fn app_click(mut a: App, x: f32, y: f32) {
     let aspect = app_aspect(a)
-    let ray = camera_ray(a.camera, aspect, x, y, a.width, a.height)
+    let cam = a.camera
+    cam.target_y += a.camera_lift
+    let ray = camera_ray(cam, aspect, x, y, a.width, a.height)
     let hit = pick_building(a.aabbs.view_of(), ray)
     match hit {
         .Some(idx) => {

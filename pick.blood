@@ -25,6 +25,10 @@ pub fn building_aabbs(c: Campus) -> Vec<BuildingAabb> {
         }
         let h = if bv.height > 1.0 { bv.height } else { 8.0 }
         let aabb = footprint_aabb(bv.footprint.view_of(), h, i.to_u32())
+        if bv.ground.len() > 0 {
+            aabb.min_y += bv.ground[0]
+            aabb.max_y += bv.ground[0]
+        }
         out.push(aabb)
         continue(i + 1)
     }

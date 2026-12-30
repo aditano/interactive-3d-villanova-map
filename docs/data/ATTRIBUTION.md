@@ -13,3 +13,54 @@ Cabrini campus (Radnor) is out of scope.
 You must respect ODbL share-alike and attribution requirements when redistributing or building upon this data.
 
 Bake input (not shipped to Pages): `data/raw/villanova_osm.json`.
+
+## Materials (Textured 3D style)
+
+Wall, roof, ground, and path textures are CC0 assets from [Poly Haven](https://polyhaven.com/):
+`castle_wall_slates`, `red_brick_03`, `roof_slates_02`, `leafy_grass`,
+`concrete_floor_02`, and `asphalt_02`. Each file under `web/tex/` packs that asset's
+OpenGL normal map (red, green) with the relative luminance of its diffuse map (blue).
+
+The ground mask (`ground.jpg`: ambient occlusion, lawn, woodland) and tree placements
+are derived from OpenStreetMap footprints, greens and paths (ODbL). No paid imagery APIs
+are used in the shipped site.
+
+## Cinematic skies and terrain
+
+Image-based lighting uses CC0 HDRIs from [Poly Haven](https://polyhaven.com/):
+`kloofendal_48d_partly_cloudy_puresky` (day), `qwantani_sunset_puresky` (golden hour),
+`syferfontein_0d_clear_puresky` (dawn), `qwantani_dusk_2_puresky` (dusk), and
+`qwantani_night_puresky` (night), shipped as 1k
+Radiance files under `web/hdri/`. Pure-sky maps are used so ground scenery from a
+location HDRI is not projected onto the campus.
+
+Ground relief uses a campus height grid derived from public USGS 3DEP / Mapzen
+terrarium elevation samples,
+stored in metres relative to St. Thomas of Villanova Church (`data/terrain.json`).
+
+## Hero building references (not shipped)
+
+Geometry for **Drosdick Hall** (College of Engineering; OSM `way/26314841`) and the
+front of **St. Thomas of Villanova Church** was matched against public photos.
+Reference images are used for modeling only and are **not** committed as textures.
+
+- Church front faces south-southwest toward Lancaster Avenue. Sources: OSM `way/837494917`,
+  https://sah-archipedia.org/buildings/PA-02-DE44.1 and
+  https://commons.wikimedia.org/wiki/Category:St._Thomas_of_Villanova_Church_(Villanova,_Pennsylvania)
+- Drosdick Hall: https://www.highconcrete.com/portfolio/projects/DrosdickHallVillanova/ and
+  https://thelightingpractice.com/project/villanova-ceer-drosdick-hall/
+- Identity check: Drosdick Hall is the College of Engineering building that opened in 2022
+  as the Center for Engineering Education and Research (CEER). The John and Joan Mullen
+  Center for the Performing Arts is a separate building. The OSM outline predates
+  construction, so the footprint was traced from aerial imagery.
+
+## Campus life and landmarks
+
+- **Wildcat Shuttle, Villanova Campus Loop.** Villanova Parking & Transportation lists six weekday stops: South (by Stanford Hall), Ithan Ave. Entrance, Connelly Center, Law School/Garey Hall, Farley Hall/St. Mary’s Hall, and Fedigan Hall/Tolentine Hall. Hours modeled as Monday–Friday 7:30 a.m.–10:30 p.m. Source: https://www.villanova.edu/university/parking-transportation/wildcat-shuttle.html. The travel order of those stops is the campus road loop connecting the modeled stop positions; the University page lists the stops and does not publish a separate stop sequence.
+- **Vic Maggitti Hall.** New home of Falvey Library, opened 19 October 2026 on the former Kennedy Hall site. OSM way/1573493170. https://www.villanova.edu/university/media/press-releases/2026/vmh.html and https://www.villanova.edu/university/media/press-releases/2026/vmhfacts.html
+- **Awakening (“the Oreo”).** Jay Dugan, 1985. Black marble disk about 12 ft high with two circular openings, three white travertine pylons. Dedicated 5 May 1985 outside the Connelly Center; moved in 2011 to the plaza by Dougherty Hall / Riley Ellipse. OSM node/4270283746. Falvey Library: https://blog.library.villanova.edu/2013/08/13/the-oreo-an-awakening/ and https://blog.library.villanova.edu/2019/03/27/do-you-know-about-the-oreo/
+  The paved pad under it approximates the paving seen in those photos; OSM does not map it.
+- **Fountain:** OSM `way/443469131` (`amenity=fountain`). Other water is drawn only where OpenStreetMap maps it.
+- **Benches, parking lots, sports fields:** OSM `amenity=bench`, `amenity=parking` and `leisure=pitch`. Parked cars and field markings are generated inside those mapped areas.
+- **Rail:** OSM Keystone Corridor and Norristown High Speed Line tracks and platforms.
+- **Flagpole:** in front of John Barry Hall, per a Falvey Library exhibit describing the flag raised there. Its exact position is approximate.

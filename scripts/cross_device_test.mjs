@@ -17,7 +17,7 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(__dirname, "..");
 const BASE = process.env.MAP_BASE || "http://127.0.0.1:8790/interactive-3d-villanova-map/";
 const OUT_DIR = path.join(ROOT, "artifacts", "cross-device");
-const ARTIFACTS = "/opt/cursor/artifacts";
+const ARTIFACTS = process.env.ARTIFACTS_DIR || "/opt/cursor/artifacts";
 
 fs.mkdirSync(OUT_DIR, { recursive: true });
 fs.mkdirSync(ARTIFACTS, { recursive: true });
@@ -55,7 +55,7 @@ async function waitForMap(page, timeout = 60000) {
       // Allow empty/hidden status; fail fast on visible errors.
     }
     return document.querySelectorAll(".b-item").length > 20;
-  }, { timeout });
+  }, null, { timeout });
   await page.waitForFunction(() => {
     const c = document.querySelector("#view");
     return c && c.width > 100 && c.height > 100;
@@ -446,10 +446,20 @@ async function panelScrollCollapse(page) {
       const before = await scroll.evaluate((el) => el.scrollTop);
       // User-like scroll: wheel on the panel body.
       await page.mouse.move(box.x + box.width * 0.5, box.y + Math.min(36, box.height * 0.35));
-      await page.mouse.wheel(0, 160);
+      let wheeled = true;
+      try {
+        await page.mouse.wheel(0, 160);
+      } catch {
+        // Playwright has no wheel in mobile WebKit; scroll the container directly
+        // and require that it is a real, user-scrollable overflow container.
+        wheeled = false;
+        await scroll.evaluate((el) => {
+          if (/auto|scroll/.test(getComputedStyle(el).overflowY)) el.scrollBy(0, 160);
+        });
+      }
       await page.waitForTimeout(120);
       let after = await scroll.evaluate((el) => el.scrollTop);
-      if (after <= before) {
+      if (wheeled && after <= before) {
         // Drag fallback (touch / trackpad-like).
         await page.mouse.move(box.x + box.width * 0.5, box.y + box.height * 0.75);
         await page.mouse.down();

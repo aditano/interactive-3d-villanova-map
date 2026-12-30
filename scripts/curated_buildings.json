@@ -399,13 +399,14 @@
     ]
   },
   {
-    "match_osm": "way/28355173",
-    "match_name": "Kennedy Hall",
+    "match_osm": "way/1573493170",
+    "match_name": "Vic Maggitti Hall",
     "name": "Vic Maggitti Hall",
     "category": "Library",
-    "desc": "Vic Maggitti Hall is the new home of Falvey Library, opened 19 October 2026 on the former Kennedy Hall site at the center of campus. The 150,000-square-foot building houses Falvey Library and academic support spaces.",
+    "desc": "Vic Maggitti Hall is the new home of Falvey Library, opened 19 October 2026 on the former Kennedy Hall site at the northeast end of the Riley Ellipse. The five-story, 150,000-square-foot collegiate Gothic building houses Falvey Library and academic support spaces.",
     "sources": [
-      "OpenStreetMap way/28355173",
+      "OpenStreetMap way/1573493170",
+      "https://www.villanova.edu/university/media/press-releases/2026/vmhfacts.html",
       "https://www.villanova.edu/university/media/press-releases/2026/vmh.html",
       "https://www.villanova.edu/university/strategic-plan/vic-maggitti-hall.html"
     ],

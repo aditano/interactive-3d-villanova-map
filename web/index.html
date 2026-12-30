@@ -27,6 +27,13 @@
       <canvas id="view" tabindex="0" aria-label="3D campus map"></canvas>
       <div id="labels" class="labels" aria-hidden="true"></div>
 
+      <div class="sim-control" id="sim-control">
+        <button type="button" id="sim-toggle" aria-pressed="true">Simulation on</button>
+        <button type="button" id="cine-toggle" aria-pressed="true">Cinematic on</button>
+        <button type="button" id="rain-toggle" aria-pressed="false">Dry</button>
+        <p id="sim-label">Wildcat Shuttle · Villanova Campus Loop</p>
+      </div>
+
       <div class="tod-control" id="tod-control" aria-label="Villanova time of day">
         <div class="tod-row">
           <time id="tod-clock" datetime="">--:--</time>
