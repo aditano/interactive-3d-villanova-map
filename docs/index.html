@@ -20,40 +20,49 @@
           <h1>Interactive 3D Campus Map</h1>
         </div>
       </div>
-      <p id="status" class="status">Starting…</p>
+      <div class="top-actions">
+        <button type="button" id="settings-toggle" class="settings-toggle" aria-expanded="false" aria-controls="settings-menu" title="Map settings">Menu</button>
+        <p id="status" class="status">Starting…</p>
+      </div>
     </header>
 
     <main class="stage">
       <canvas id="view" tabindex="0" aria-label="3D campus map"></canvas>
       <div id="labels" class="labels" aria-hidden="true"></div>
 
-      <div class="sim-control" id="sim-control">
-        <button type="button" id="sim-toggle" aria-pressed="true">Simulation on</button>
-        <button type="button" id="cine-toggle" aria-pressed="true">Cinematic on</button>
-        <button type="button" id="rain-toggle" aria-pressed="false">Dry</button>
-        <p id="sim-label">Wildcat Shuttle · Villanova Campus Loop</p>
-      </div>
-
       <div class="tod-control" id="tod-control" aria-label="Villanova time of day">
-        <div class="tod-row">
+        <button type="button" id="tod-chip" class="tod-chip" aria-expanded="false" aria-controls="tod-panel" title="Adjust campus time">
           <time id="tod-clock" datetime="">--:--</time>
           <span class="tod-tz" title="America/New_York">ET</span>
-          <button type="button" id="tod-live" class="tod-live is-live" title="Use live Villanova time">Live</button>
+        </button>
+        <div id="tod-panel" class="tod-panel">
+          <div class="tod-row">
+            <button type="button" id="tod-live" class="tod-live is-live" title="Use live Villanova time">Live</button>
+          </div>
+          <input id="tod-scrub" type="range" min="0" max="1439" step="1" value="720" aria-label="Scrub time of day" />
         </div>
-        <input id="tod-scrub" type="range" min="0" max="1439" step="1" value="720" aria-label="Scrub time of day" />
       </div>
 
-      <aside class="panel" id="panel" aria-label="Campus controls">
-        <button type="button" class="sheet-handle" id="sheet-toggle" aria-expanded="true" aria-controls="panel-body" title="Collapse panel">
+      <div class="sim-control" id="sim-control">
+        <div id="settings-menu" class="settings-menu" hidden>
+          <button type="button" id="sim-toggle" aria-pressed="true">Simulation on</button>
+          <button type="button" id="cine-toggle" aria-pressed="true">Cinematic on</button>
+          <button type="button" id="rain-toggle" aria-pressed="false">Dry</button>
+          <p id="sim-label">Wildcat Shuttle · Villanova Campus Loop</p>
+        </div>
+      </div>
+
+      <aside class="panel collapsed" id="panel" aria-label="Campus controls">
+        <button type="button" class="sheet-handle" id="sheet-toggle" aria-expanded="false" aria-controls="panel-body" title="Expand panel">
           <span class="sheet-bar" aria-hidden="true"></span>
-          <span class="sheet-label">Panel</span>
+          <span class="sheet-label">Search campus</span>
         </button>
         <div class="panel-body" id="panel-body">
-          <label class="field">
+          <label class="field field-search">
             <span>Search</span>
             <input id="search" type="search" placeholder="Building name" autocomplete="off" />
           </label>
-          <label class="field">
+          <label class="field field-category">
             <span>Category</span>
             <select id="category"></select>
           </label>
