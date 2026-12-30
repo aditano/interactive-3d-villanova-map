@@ -1,0 +1,13 @@
+{
+  "name": "Interactive 3D Villanova Map",
+  "short_name": "Villanova Map",
+  "description": "Interactive 3D map of Villanova University with building details and walking directions.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "fullscreen",
+  "display_override": ["fullscreen", "standalone"],
+  "orientation": "any",
+  "background_color": "#8fb088",
+  "theme_color": "#8fb088",
+  "lang": "en"
+}

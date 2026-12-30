@@ -225,9 +225,19 @@ void main(){
       // Red running track (MAT_TERRACOTTA used as a ground surface).
       vec3 d = det(5.0, wuv, 4.0);
       alb = lin(vec3(0.62, 0.22, 0.14)) * (1.0 + d.z * 0.35 + (macro - 0.5) * 0.15);
-      // Subtle lane suggestion along the long axis.
-      float lane = line(fract(abs(uv.x) / 1.22) - 0.5, 0.015, aa);
-      alb = mix(alb, lin(vec3(0.72, 0.28, 0.16)), lane * 0.35);
+      // Eight lanes across the Elliott Track band (world-space oval).
+      // Cap aa so aerial views do not bloom the lines across the whole band.
+      vec2 tc = vP.xz - vec2(556.15, 327.18);
+      vec2 tu = vec2(0.7371, 0.6758), tv = vec2(-0.6758, 0.7371);
+      float er = length(vec2(dot(tc, tu) / 90.9, dot(tc, tv) / 39.4));
+      float band = smoothstep(0.82, 0.845, er) * (1.0 - smoothstep(0.992, 1.025, er));
+      float laneT = clamp((er - 0.84) / 0.16, 0.0, 1.0);
+      float lane = 0.0;
+      float laneAa = min(aa, 0.006);
+      for (int li = 0; li <= 8; li++) {
+        lane = max(lane, line(laneT - float(li) / 8.0, 0.006, laneAa));
+      }
+      alb = mix(alb, lin(vec3(0.90, 0.84, 0.78)), lane * band * 0.8);
       bump = d.xy; bs = 0.4; rough = 0.75; wetK = 0.6;
     } else if (m == 33) {
       // Forest floor under West Campus canopy — darker green, not dirt.
@@ -1300,7 +1310,7 @@ export function createRenderer(canvas, options = {}) {
   return {
     gl, quality, software,
     resize(cssW, cssH, dpr) {
-      const s = low ? 0.3 : full ? Math.min(dpr, 1.5) : Math.min(dpr, 1.25);
+      const s = low ? 0.3 : full ? Math.min(dpr, 1.5) : Math.min(dpr, 1.6);
       width = Math.max(1, Math.floor(cssW * s));
       height = Math.max(1, Math.floor(cssH * s));
       if (canvas.width !== width || canvas.height !== height) { canvas.width = width; canvas.height = height; }
