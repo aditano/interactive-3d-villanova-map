@@ -15,8 +15,9 @@ import {
 import { createRenderer } from "./gl.js";
 import { createCampusLife } from "./sim.js";
 import { prepareMesh, prepareTerrain, sampleTerrain } from "./terrain.js";
-import { addSites, createSiteLevels, gradeSites, siteTrees } from "./site.js";
+import { addSites, createSiteLevels, gradeSites, siteTrees, stationDeckAt } from "./site.js";
 import { createTapTracker, formatRoute, geoToWorld, groundHit, isOnCampus, routeRibbon } from "./nav.js";
+import { startWeather } from "./weather.js";
 
 const NY_TZ = "America/New_York";
 
@@ -196,15 +197,6 @@ function labelBudget(camDist) {
 
 async function main() {
   status("");
-  // Desktop keeps settings + time panel visible while Blood loads.
-  if (!window.matchMedia("(max-width: 820px), (max-height: 500px)").matches) {
-    const menu = $("settings-menu");
-    const panelEl = $("tod-panel");
-    if (menu) menu.hidden = false;
-    if (panelEl) panelEl.hidden = false;
-    $("tod-control")?.classList.add("is-open");
-    $("settings-toggle")?.setAttribute("aria-expanded", "true");
-  }
   const exp = await loadBlood(new URL("villanova_map.wasm", import.meta.url).href);
   const campusRes = await fetch(new URL("data/campus.min.json", import.meta.url).href);
   const campusText = await campusRes.text();
@@ -220,8 +212,13 @@ async function main() {
     window.matchMedia &&
     window.matchMedia("(max-width: 700px), (pointer: coarse)").matches;
   const params = new URLSearchParams(location.search);
-  const renderer = createRenderer(canvas, { phone, quality: params.get("quality") });
+  // Quality: explicit ?quality= wins; else phone → "phone", software GL → "low", else "full".
+  // Frame-time watchdog may later drop full → phone if the GPU cannot sustain it.
+  let qualityChoice = params.get("quality") || (phone ? "phone" : undefined);
+  const renderer = createRenderer(canvas, { phone, quality: qualityChoice });
   window.__vuQuality = renderer.quality;
+  let avgFrameMs = 16;
+  let qualityPinned = !!params.get("quality");
   const texReady = renderer.loadTextures(new URL("tex/", import.meta.url).href);
   let campusData = null;
   try {
@@ -243,8 +240,12 @@ async function main() {
     ["terrain.json", "props.json", "trees.min.json", "building_info.json", "sites.json"].map(loadJson),
   );
   const terrain = gradeSites(prepareTerrain(rawTerrain, footprints), footprints);
-  const heightAt = (x, z) => sampleTerrain(terrain, x, z);
-  const levels = createSiteLevels(terrain, footprints);
+  const levels = createSiteLevels(terrain, footprints, sites);
+  const heightAt = (x, z) => {
+    const g = sampleTerrain(terrain, x, z);
+    const deck = stationDeckAt(terrain, x, z, sites?.station);
+    return deck == null ? g : Math.max(g, deck);
+  };
   const baseOf = (b) => footprints[b.i]?.ground?.[0] ?? heightAt(b.cx_cm / 100, b.cz_cm / 100);
   const copied = copyMesh(exp, handle);
   renderer.setTerrain(terrain);
@@ -258,63 +259,64 @@ async function main() {
     const skies = renderer.loadSkies(new URL("hdri/", import.meta.url).href).then(invalidate);
     if (params.get("quality")) await skies;
   }
-  let cineEnabled = params.get("cine") !== "0";
-  let rainOn = params.get("rain") === "1";
+  // Simulation + cinematic always on when the quality tier can take them (never user toggles).
+  const cineEnabled = renderer.quality !== "low";
   renderer.setCinematic(cineEnabled);
-  renderer.setWet(rainOn ? 1 : 0);
-  const cineToggle = $("cine-toggle");
-  const rainToggle = $("rain-toggle");
-  function syncFxUi() {
-    renderer.setCinematic(cineEnabled);
-    renderer.setWet(rainOn ? 1 : 0);
-    if (cineToggle) {
-      cineToggle.setAttribute("aria-pressed", cineEnabled ? "true" : "false");
-      cineToggle.textContent = cineEnabled ? "Cinematic on" : "Cinematic off";
-    }
-    if (rainToggle) {
-      rainToggle.setAttribute("aria-pressed", rainOn ? "true" : "false");
-      rainToggle.textContent = rainOn ? "After rain" : "Dry";
-    }
-    window.__vuCinematic = cineEnabled;
-    window.__vuRain = rainOn;
+  window.__vuCinematic = cineEnabled;
+
+  let weatherState = { kind: "clear", wet: 0, snow: 0, storm: 0, clouds: 0, label: "…", source: "init" };
+  renderer.setWet(0);
+  if (typeof renderer.setSnow === "function") renderer.setSnow(0);
+  if (typeof renderer.setStorm === "function") renderer.setStorm(0);
+  const weatherChip = $("weather-chip");
+  const weatherFlash = $("weather-flash");
+  let thunderUnlocked = false;
+  let thunderAudio = null;
+  function applyWeather(state) {
+    weatherState = state;
+    renderer.setWet(state.wet);
+    if (typeof renderer.setSnow === "function") renderer.setSnow(state.snow);
+    if (typeof renderer.setStorm === "function") renderer.setStorm(state.storm);
+    if (weatherChip) weatherChip.textContent = state.label;
+    window.__vuWeather = state;
+    window.__vuRain = state.wet > 0.2;
     invalidate();
   }
-  cineToggle?.addEventListener("click", () => {
-    cineEnabled = !cineEnabled;
-    syncFxUi();
-  });
-  rainToggle?.addEventListener("click", () => {
-    rainOn = !rainOn;
-    syncFxUi();
-  });
-  syncFxUi();
+  startWeather(
+    applyWeather,
+    params.get("weather") || (params.get("rain") === "1" ? "rain" : null),
+  );
+  // Thunder only after a user gesture; muted by default.
+  const unlockThunder = () => {
+    thunderUnlocked = true;
+    if (!thunderAudio) {
+      try {
+        thunderAudio = new Audio("data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAESsAACJWAAACABAAZGF0YQAAAAA=");
+        thunderAudio.volume = 0.35;
+      } catch { /* no audio */ }
+    }
+  };
+  window.addEventListener("pointerdown", unlockThunder, { once: true });
+  window.__vuFlashStorm = () => {
+    if (!weatherFlash || weatherState.storm < 0.5) return;
+    weatherFlash.hidden = false;
+    requestAnimationFrame(() => { weatherFlash.classList.add("is-on"); });
+    setTimeout(() => {
+      weatherFlash.classList.remove("is-on");
+      weatherFlash.hidden = true;
+    }, 120);
+    if (thunderUnlocked && thunderAudio) {
+      try { thunderAudio.currentTime = 0; thunderAudio.play().catch(() => {}); } catch { /* ignore */ }
+    }
+  };
 
   const life = createCampusLife(campusData, rawProps || {}, phone || renderer.quality === "low", heightAt, levels.profile);
   renderer.setProps(life.fixed);
   let hourNow = 12;
-  let simEnabled = true;
-  const simToggle = $("sim-toggle");
-  const simLabel = $("sim-label");
-  function syncSimUi() {
-    life.setEnabled(simEnabled);
-    if (simToggle) {
-      simToggle.setAttribute("aria-pressed", simEnabled ? "true" : "false");
-      simToggle.textContent = simEnabled ? "Simulation on" : "Simulation off";
-    }
-    if (simLabel) {
-      simLabel.textContent = simEnabled
-        ? `Wildcat Shuttle · Villanova Campus Loop${life.shuttleRunning(hourNow) ? "" : " · runs Mon–Fri 7:30–22:30"}`
-        : "Simulation paused";
-    }
-    window.__vuSimEnabled = simEnabled;
-    window.__vuSimMoving = life.movingCount(hourNow);
-    invalidate();
-  }
-  simToggle?.addEventListener("click", () => {
-    simEnabled = !simEnabled;
-    syncSimUi();
-  });
-  syncSimUi();
+  const simEnabled = true;
+  life.setEnabled(true);
+  window.__vuSimEnabled = true;
+  window.__vuSimMoving = life.movingCount(hourNow);
   let lastSimNow = 0;
 
   // Instanced trees (non-pickable; routes draw over them).
@@ -331,19 +333,23 @@ async function main() {
   let sheetCollapsed = true;
 
   const search = $("search");
-  const category = $("category");
   const list = $("building-list");
   const details = $("details");
   const routeBox = $("route");
-  const fromSel = $("route-from");
-  const toSel = $("route-to");
+  const routeSection = $("route-section");
+  const routeEnds = $("route-ends");
   const panel = $("panel");
   const labelsEl = $("labels");
   const sheetToggle = $("sheet-toggle");
-
-  const cats = new Set(["All"]);
-  for (const b of buildings) cats.add(b.category || "Other");
-  category.innerHTML = [...cats].map((c) => `<option value="${c}">${c}</option>`).join("");
+  const drawerTab = $("drawer-tab");
+  const aboutToggle = $("about-toggle");
+  const aboutPanel = $("about-panel");
+  // Hidden From/To holders (UI no longer exposes dropdowns).
+  const fromSel = document.createElement("select");
+  const toSel = document.createElement("select");
+  fromSel.hidden = true;
+  toSel.hidden = true;
+  document.body.append(fromSel, toSel);
 
   function isPhone() {
     return window.matchMedia("(max-width: 820px), (max-height: 500px)").matches;
@@ -351,87 +357,60 @@ async function main() {
 
   function syncPanelMode() {
     let mode = 1;
-    if (isPhone()) {
-      mode = sheetCollapsed ? 0 : 2;
-    }
+    if (isPhone()) mode = sheetCollapsed ? 0 : 2;
+    else mode = sheetCollapsed ? 0 : 1;
     if (typeof exp.vm_set_panel_mode === "function") {
       exp.vm_set_panel_mode(handle, mode >>> 0);
     }
-    panel?.classList.toggle("collapsed", isPhone() && sheetCollapsed);
+    panel?.classList.toggle("collapsed", sheetCollapsed);
+    document.body.classList.toggle("drawer-open", !sheetCollapsed);
     camKey = "";
     if (sheetToggle) {
-      sheetToggle.setAttribute("aria-expanded", String(!(isPhone() && sheetCollapsed)));
-      sheetToggle.querySelector(".sheet-label").textContent =
-        isPhone() && sheetCollapsed ? "Expand" : "Panel";
+      sheetToggle.setAttribute("aria-expanded", String(!sheetCollapsed));
+      const lab = sheetToggle.querySelector(".sheet-label");
+      if (lab) lab.textContent = sheetCollapsed ? "Search campus" : "Campus";
+    }
+    if (drawerTab) {
+      drawerTab.setAttribute("aria-expanded", String(!sheetCollapsed));
+      const caret = drawerTab.querySelector(".drawer-caret");
+      if (caret) caret.textContent = sheetCollapsed ? "‹" : "›";
     }
   }
 
-  const settingsToggle = $("settings-toggle");
-  const settingsMenu = $("settings-menu");
-  const todControl = $("tod-control");
-  const todChip = $("tod-chip");
-  const todPanel = $("tod-panel");
-  let settingsOpen = false;
-  let todOpen = false;
   let wasPhoneLayout = isPhone();
   let meta = null;
-
-  function syncSettingsMenu() {
-    if (!settingsMenu) return;
-    if (!isPhone()) {
-      settingsMenu.hidden = false;
-      settingsToggle?.setAttribute("aria-expanded", "true");
-      return;
-    }
-    settingsMenu.hidden = !settingsOpen;
-    settingsToggle?.setAttribute("aria-expanded", settingsOpen ? "true" : "false");
-  }
-
-  function syncTodChrome() {
-    if (!todControl || !todPanel) return;
-    if (!isPhone()) {
-      todControl.classList.add("is-open");
-      todPanel.hidden = false;
-      todChip?.setAttribute("aria-expanded", "true");
-      return;
-    }
-    todControl.classList.toggle("is-open", todOpen);
-    todPanel.hidden = !todOpen;
-    todChip?.setAttribute("aria-expanded", todOpen ? "true" : "false");
-  }
+  let aboutOpen = false;
 
   function syncAttrib() {
     const attrib = $("attrib");
     if (!attrib || !meta) return;
-    // Phones show one short line that fits the peek layout; desktop keeps the fuller credit.
-    attrib.textContent = isPhone()
-      ? "© OSM · ODbL · Poly Haven CC0"
-      : `${meta.copyright} · ${meta.license}. ` +
-        `Geometry from OpenStreetMap; textures Poly Haven CC0; map logic in Blood.`;
+    attrib.textContent =
+      `${meta.copyright || "© OpenStreetMap contributors"} · ${meta.license || "ODbL"}. ` +
+      `Geometry from OpenStreetMap; textures Poly Haven CC0; weather Open-Meteo; map logic in Blood.`;
+  }
+
+  function syncAbout() {
+    if (!aboutPanel || !aboutToggle) return;
+    aboutPanel.hidden = !aboutOpen;
+    aboutToggle.setAttribute("aria-expanded", String(aboutOpen));
   }
 
   function syncChrome() {
-    const phoneNow = isPhone();
-    if (phoneNow !== wasPhoneLayout) {
-      if (phoneNow) {
-        settingsOpen = false;
-        todOpen = false;
-      }
-      wasPhoneLayout = phoneNow;
-    }
-    syncSettingsMenu();
-    syncTodChrome();
+    wasPhoneLayout = isPhone();
+    syncAbout();
   }
 
-  settingsToggle?.addEventListener("click", () => {
-    if (!isPhone()) return;
-    settingsOpen = !settingsOpen;
-    syncSettingsMenu();
+  aboutToggle?.addEventListener("click", () => {
+    aboutOpen = !aboutOpen;
+    syncAbout();
   });
-  todChip?.addEventListener("click", () => {
-    if (!isPhone()) return;
-    todOpen = !todOpen;
-    syncTodChrome();
+  $("about-close")?.addEventListener("click", () => {
+    aboutOpen = false;
+    syncAbout();
+  });
+  drawerTab?.addEventListener("click", () => {
+    sheetCollapsed = !sheetCollapsed;
+    syncPanelMode();
   });
 
   function refreshBuildings() {
@@ -502,7 +481,7 @@ async function main() {
   }
 
   function openSheet() {
-    if (isPhone() && sheetCollapsed) {
+    if (sheetCollapsed) {
       sheetCollapsed = false;
       syncPanelMode();
     }
@@ -510,7 +489,6 @@ async function main() {
 
   function selectBuilding(i) {
     go = null;
-    // Open first so the camera frames the building above the sheet.
     openSheet();
     exp.vm_select(handle, i | 0);
     selected = asI32(exp.vm_selected(handle));
@@ -523,7 +501,8 @@ async function main() {
     go = null;
     exp.vm_select(handle, -1);
     selected = -1;
-    if (isPhone() && !hasRoute) {
+    if (list) list.hidden = false;
+    if (!hasRoute) {
       sheetCollapsed = true;
       syncPanelMode();
     }
@@ -549,6 +528,23 @@ async function main() {
     if (!b) return false;
     selectBuilding(b.i);
     return true;
+  };
+
+  /** Test/debug: set a walking route by building-name substrings. */
+  window.__vuRouteByName = (fromName, toName) => {
+    const match = (q) => {
+      const n = String(q || "").toLowerCase();
+      return buildings.find((x) => String(x.name || "").toLowerCase().includes(n));
+    };
+    const a = match(fromName);
+    const b = match(toName);
+    if (!a || !b) return false;
+    go = null;
+    routeStart = null;
+    fromSel.value = String(a.i);
+    toSel.value = String(b.i);
+    maybeRoute();
+    return !!(window.__vuRoute && window.__vuRoute.pts && window.__vuRoute.pts.length);
   };
 
   /** Test/debug: set orbit camera pose (target xz, yaw, pitch, distance). */
@@ -639,30 +635,46 @@ async function main() {
       ${summary ? `<p id="detail-summary">${escapeHtml(summary)}</p>` : ""}
       ${year}
       <div class="detail-actions">
-        <button type="button" id="go" class="primary">Go</button>
-        <button type="button" id="use-from">Route from</button>
-        <button type="button" id="use-to">Route to</button>
+        <button type="button" id="use-from" class="primary">Route from here</button>
+        <button type="button" id="use-to">Route to here</button>
       </div>
       ${sources ? `<ul class="sources">${sources}</ul>` : ""}`;
     syncPanelOrder();
-    $("close-details").addEventListener("click", deselect);
-    $("go").addEventListener("click", () => {
-      go = { to: info.i, step: "ask", note: "" };
-      updateDetails();
+    // Selection replaces the building list with details + route actions.
+    if (list) list.hidden = true;
+    $("close-details").addEventListener("click", () => {
+      if (list) list.hidden = false;
+      deselect();
     });
     $("use-from")?.addEventListener("click", () => {
       routeStart = null;
       fromSel.value = String(info.i);
-      maybeRoute();
+      // If destination already chosen, route immediately; else ask for the other end.
+      if (Number(toSel.value) >= 0 && Number(toSel.value) !== info.i) {
+        go = null;
+        maybeRoute();
+      } else {
+        go = { to: -1, step: "ask", note: "", fromFixed: info.i };
+        updateDetails();
+      }
     });
     $("use-to")?.addEventListener("click", () => {
       toSel.value = String(info.i);
-      maybeRoute();
+      if (Number(fromSel.value) >= 0 && Number(fromSel.value) !== info.i) {
+        go = null;
+        routeStart = null;
+        maybeRoute();
+      } else if (routeStart) {
+        go = null;
+        maybeRoute();
+      } else {
+        go = { to: info.i, step: "ask", note: "" };
+        updateDetails();
+      }
     });
     if (!hasRoute) {
       requestAnimationFrame(() => {
         const scroll = document.querySelector(".panel-scroll");
-        // Reordering the sheet can leave scrollTop pointing at the list; pin to details.
         if (scroll) scroll.scrollTop = 0;
         details.scrollIntoView({ block: "start", behavior: "auto" });
       });
@@ -672,18 +684,23 @@ async function main() {
   // --- Go: choose a start, then route to the selected building ---
   function renderGo(info) {
     const picking = go.step === "pick";
+    const fromFixed = go.fromFixed != null && go.fromFixed >= 0;
+    const heading = fromFixed ? "Where to?" : "Where are you?";
+    const meta = fromFixed
+      ? `Walking from ${escapeHtml(footprints[go.fromFixed]?.name || "here")}`
+      : `Walking to ${escapeHtml(info.name)}`;
     details.innerHTML = `
       <div class="detail-head">
         <div>
-          <h2 id="title">Where are you?</h2>
-          <p class="meta">Walking to ${escapeHtml(info.name)}</p>
+          <h2 id="title">${heading}</h2>
+          <p class="meta">${meta}</p>
         </div>
         <button type="button" id="go-back" class="icon-btn" aria-label="Cancel directions" title="Cancel">×</button>
       </div>
       ${go.note ? `<p class="go-note" id="go-note" role="status">${escapeHtml(go.note)}</p>` : ""}
       ${picking ? `
         <label class="field"><span>Search for a building, or tap one or any spot on the map</span>
-          <input id="go-search" type="search" placeholder="Start building" autocomplete="off" /></label>
+          <input id="go-search" type="search" placeholder="${fromFixed ? "Destination" : "Start building"}" autocomplete="off" /></label>
         <div id="go-results" class="go-results"></div>` : `
         <div class="detail-actions go-choices">
           <button type="button" id="go-locate" class="primary" ${go.step === "locating" ? "disabled" : ""}>${go.step === "locating" ? "Finding you…" : "Use my location"}</button>
@@ -698,8 +715,9 @@ async function main() {
         const q = input.value.trim().toLowerCase();
         const box = $("go-results");
         box.innerHTML = "";
+        const exclude = fromFixed ? go.fromFixed : go.to;
         const hits = sortBuildings(buildings)
-          .filter((b) => b.i !== go.to && `${b.name}; ${footprints[b.i]?.aliases || ""}`.toLowerCase().includes(q))
+          .filter((b) => b.i !== exclude && `${b.name}; ${footprints[b.i]?.aliases || ""}`.toLowerCase().includes(q))
           .slice(0, 6);
         if (!hits.length) box.innerHTML = `<p class="muted">No building matches. Tap a spot on the map.</p>`;
         for (const b of hits) {
@@ -756,6 +774,19 @@ async function main() {
   }
 
   function goFromBuilding(i) {
+    if (go.fromFixed != null && go.fromFixed >= 0) {
+      if (i === go.fromFixed) {
+        startPicking("That's your start. Pick a different destination.");
+        return;
+      }
+      const from = go.fromFixed;
+      go = null;
+      routeStart = null;
+      fromSel.value = String(from);
+      toSel.value = String(i);
+      maybeRoute();
+      return;
+    }
     if (i === go.to) {
       startPicking("That's your destination. Pick a different start.");
       return;
@@ -769,6 +800,12 @@ async function main() {
   }
 
   function goFromPoint(x, z, label) {
+    if (go.fromFixed != null && go.fromFixed >= 0) {
+      // Point as destination: route from the fixed building to a snap near the point
+      // by temporarily selecting a nearby building is not available — use building pick.
+      startPicking("Tap a building for the destination, or search by name.");
+      return;
+    }
     const to = go.to;
     openSheet();
     const rc = asI32(exp.vm_route_from_point(handle, x, z, to));
@@ -812,6 +849,8 @@ async function main() {
       routeBox.innerHTML = "";
       hasRoute = false;
       window.__vuRoute = null;
+      if (routeSection) routeSection.hidden = true;
+      if (routeEnds) routeEnds.textContent = "";
       syncRouteIdle();
       updateDetails();
       return;
@@ -831,10 +870,14 @@ async function main() {
       selected = asI32(exp.vm_selected(handle));
       if (selected < 0) selected = routeTo;
       hasRoute = true;
+      if (list) list.hidden = true;
+      if (routeSection) routeSection.hidden = false;
       syncRouteIdle();
       renderList();
       const fromName = routeStart ? routeStart.label : footprints[routeFrom]?.name || "";
-      const toName = footprints[routeTo]?.name || "";
+      if (routeEnds) {
+        routeEnds.textContent = `${fromName} → ${footprints[routeTo]?.name || ""}`;
+      }      const toName = footprints[routeTo]?.name || "";
       window.__vuRoute = { from: fromName, to: toName, distanceM: info.distanceM, minutes: info.minutes, pts };
       routeBox.innerHTML = `
         <div class="detail-head">
@@ -912,10 +955,7 @@ async function main() {
 
   search.addEventListener("input", () => {
     callSetSearch(exp, handle, search.value.trim());
-    refreshBuildings();
-  });
-  category.addEventListener("change", () => {
-    callSetCategory(exp, handle, category.value);
+    callSetCategory(exp, handle, "All");
     refreshBuildings();
   });
   fromSel.addEventListener("change", maybeRoute);
@@ -923,11 +963,11 @@ async function main() {
   $("clear-route")?.addEventListener("click", clearRoute);
   let swipedAt = -1e9;
   sheetToggle?.addEventListener("click", () => {
-    if (!isPhone() || performance.now() - swipedAt < 400) return;
+    if (performance.now() - swipedAt < 400) return;
     sheetCollapsed = !sheetCollapsed;
     syncPanelMode();
   });
-  search.addEventListener("focus", openSheet);
+  search.addEventListener("focus", () => { sheetCollapsed = false; syncPanelMode(); });
 
   window.addEventListener("keydown", (e) => {
     if (e.key !== "Escape") return;
@@ -1006,11 +1046,12 @@ async function main() {
     return { x: e.clientX - rect.left, y: e.clientY - rect.top };
   }
 
-  // One-finger drag orbits; only a clean tap selects (see createTapTracker).
+  // Mouse: left-drag pans, right-drag orbits. Touch: one-finger orbits (unchanged).
   const taps = createTapTracker();
   const fingers = new Set();
   let pinchDist = 0;
   let pinchPanning = false;
+  canvas.addEventListener("contextmenu", (e) => e.preventDefault());
 
   function handleTap(p) {
     const hit = asI32(exp.vm_pick(handle, p.x, p.y));
@@ -1034,19 +1075,25 @@ async function main() {
     } else {
       taps.cancel();
     }
-    // Multi-touch pinch/pan is handled by touch listeners.
     if (pinchPanning || fingers.size > 1) { taps.spoil(); return; }
     taps.down(e.pointerId, p.x, p.y, e.timeStamp, { touch });
-    const pan = e.shiftKey || (e.buttons & 2) !== 0;
-    if (pan || (e.buttons & 4) !== 0) taps.spoil();
+    if ((e.buttons & 2) !== 0 || (e.buttons & 4) !== 0) taps.spoil();
     try { canvas.setPointerCapture(e.pointerId); } catch { /* synthetic event */ }
-    exp.vm_pointer(handle, 0, p.x, p.y, e.buttons >>> 0, e.shiftKey ? 1 : 0);
+    // mods: bit0 = pan (pinch), bit1 = force orbit (touch one-finger).
+    let mods = 0;
+    if (touch) mods = 2;
+    else if (e.shiftKey) mods = 1;
+    exp.vm_pointer(handle, 0, p.x, p.y, e.buttons >>> 0, mods);
   });
   canvas.addEventListener("pointermove", (e) => {
     if (!taps.owns(e.pointerId) || pinchPanning) return;
     const p = pointerPos(e);
     taps.move(e.pointerId, p.x, p.y);
-    exp.vm_pointer(handle, 1, p.x, p.y, e.buttons >>> 0, e.shiftKey ? 1 : 0);
+    const touch = e.pointerType !== "mouse";
+    let mods = 0;
+    if (touch) mods = 2;
+    else if (e.shiftKey) mods = 1;
+    exp.vm_pointer(handle, 1, p.x, p.y, e.buttons >>> 0, mods);
     publishCamera();
   });
   canvas.addEventListener("pointerup", (e) => {
@@ -1130,13 +1177,10 @@ async function main() {
   syncAttrib();
   status("");
 
-  // --- Villanova time-of-day (America/New_York), live by default ---
+  // --- Villanova time-of-day (America/New_York). Always live unless ?time= test param. ---
   const todClock = $("tod-clock");
-  const todScrub = $("tod-scrub");
-  const todLiveBtn = $("tod-live");
   let liveTime = true;
   let scrubMinutes = nyParts().hour * 60 + nyParts().minute;
-  /** Optional YYYY-MM-DD override (America/New_York calendar day) for testing. */
   let dateOverride = null;
   const urlParams = new URL(location.href).searchParams;
   const urlTime = parseTimeParam(urlParams.get("time"));
@@ -1149,44 +1193,17 @@ async function main() {
     liveTime = false;
     scrubMinutes = urlTime;
   }
-  if (todScrub) todScrub.value = String(scrubMinutes);
   let lastScrubSynced = scrubMinutes;
-
-  function setLive(on) {
-    liveTime = !!on;
-    todLiveBtn?.classList.toggle("is-live", liveTime);
-    if (liveTime) {
-      const p = nyParts();
-      scrubMinutes = p.hour * 60 + p.minute;
-      if (todScrub) todScrub.value = String(scrubMinutes);
-      const url = new URL(location.href);
-      url.searchParams.delete("time");
-      history.replaceState(null, "", url.pathname + url.search + url.hash);
-    }
-  }
-
-  todLiveBtn?.addEventListener("click", () => setLive(true));
-  todScrub?.addEventListener("input", () => {
-    liveTime = false;
-    todLiveBtn?.classList.remove("is-live");
-    scrubMinutes = Number(todScrub.value) | 0;
-    lastScrubSynced = -1; // force lighting refresh on next frame
-    const url = new URL(location.href);
-    url.searchParams.set("time", formatHm(scrubMinutes));
-    history.replaceState(null, "", url.pathname + url.search + url.hash);
-  });
 
   function currentNyCivil() {
     if (liveTime) return nyParts();
     const today = dateOverride || nyParts();
-    const hh = Math.floor(scrubMinutes / 60);
-    const mm = scrubMinutes % 60;
     return {
       year: today.year,
       month: today.month,
       day: today.day,
-      hour: hh,
-      minute: mm,
+      hour: Math.floor(scrubMinutes / 60),
+      minute: scrubMinutes % 60,
       second: 0,
     };
   }
@@ -1195,39 +1212,26 @@ async function main() {
   function syncSunLighting() {
     const civil = currentNyCivil();
     const utc = nyWallToUtcDate(
-      civil.year,
-      civil.month,
-      civil.day,
-      civil.hour,
-      civil.minute,
-      civil.second,
+      civil.year, civil.month, civil.day, civil.hour, civil.minute, civil.second,
     );
     const sun = readSunPosition(
-      exp,
-      handle,
-      utc.getUTCFullYear(),
-      utc.getUTCMonth() + 1,
-      utc.getUTCDate(),
-      utc.getUTCHours(),
-      utc.getUTCMinutes(),
-      utc.getUTCSeconds(),
+      exp, handle,
+      utc.getUTCFullYear(), utc.getUTCMonth() + 1, utc.getUTCDate(),
+      utc.getUTCHours(), utc.getUTCMinutes(), utc.getUTCSeconds(),
     );
     hourNow = civil.hour + civil.minute / 60;
     life.setWeekday(new Date(Date.UTC(civil.year, civil.month - 1, civil.day)).getUTCDay());
     const minuteKey = `${civil.day}|${scrubMinutes}|${civil.hour}|${civil.minute}`;
     if (minuteKey !== lastMinuteKey) {
       lastMinuteKey = minuteKey;
-      syncSimUi();
+      window.__vuSimMoving = life.movingCount(hourNow);
     }
     let lighting = null;
     if (sun) {
       lighting = renderer.setSun({ dir: sun.dir, elevation: sun.elevation });
       window.__vuSun = {
-        azimuth: sun.azimuth,
-        elevation: sun.elevation,
-        dir: sun.dir,
-        ny: `${formatHm(civil.hour * 60 + civil.minute)}`,
-        live: liveTime,
+        azimuth: sun.azimuth, elevation: sun.elevation, dir: sun.dir,
+        ny: `${formatHm(civil.hour * 60 + civil.minute)}`, live: liveTime,
       };
     }
     if (todClock) {
@@ -1235,19 +1239,13 @@ async function main() {
       todClock.textContent = label;
       todClock.dateTime = `${civil.year}-${String(civil.month).padStart(2, "0")}-${String(civil.day).padStart(2, "0")}T${label}:00`;
     }
-    if (todScrub && liveTime) {
-      const mins = civil.hour * 60 + civil.minute;
-      if (Number(todScrub.value) !== mins) todScrub.value = String(mins);
-      scrubMinutes = mins;
-    }
-    todLiveBtn?.classList.toggle("is-live", liveTime);
-    if (lighting?.phase) {
-      document.body.dataset.tod = lighting.phase;
-    }
+    if (liveTime) scrubMinutes = civil.hour * 60 + civil.minute;
+    if (lighting?.phase) document.body.dataset.tod = lighting.phase;
+    // Occasional lightning during storms.
+    if (weatherState.storm > 0.5 && Math.random() < 0.002) window.__vuFlashStorm?.();
     return lighting;
   }
 
-  setLive(liveTime);
   syncSunLighting();
 
   /** Camera from Blood, raised onto the terrain under its target. */
@@ -1335,6 +1333,18 @@ async function main() {
     // Software rasterisers only redraw on demand or a few times a second.
     if (renderer.quality === "low" && !dirty && dt < 2) return;
     lastSimNow = now;
+    // Frame-time watchdog: mark a soft drop when full cannot sustain ~30 fps.
+    // Mesh/shadow tier is fixed at load; this gates sim density / cine intensity.
+    if (!qualityPinned && window.__vuQuality === "full") {
+      const ms = Math.min(100, Math.max(1, dt * 1000));
+      avgFrameMs = avgFrameMs * 0.9 + ms * 0.1;
+      if (avgFrameMs > 38) {
+        window.__vuQuality = "phone";
+        qualityPinned = true;
+        renderer.setCinematic(false);
+        console.info("quality auto-drop to phone (avg frame ms", avgFrameMs.toFixed(1), ")");
+      }
+    }
     renderFrame(cam, Math.min(0.1, dt));
   }
   requestAnimationFrame(frame);

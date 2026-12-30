@@ -71,8 +71,14 @@
     "name": "Farley Hall",
     "height": 12.0,
     "family": "brick",
+    "pitched": true
+  },
+  "12949035": {
+    "name": "St. Mary's Hall",
+    "height": 16.83,
+    "family": "stone",
     "pitched": true,
-    "aliases_note": "St. Mary's Hall is paired with Farley on campus maps; no separate OSM footprint in this extract."
+    "notes": "OSM relation/12949035 tags height 16.83 m, building:levels 5, building:material stone, roof:shape gabled. Height is OSM-tagged, not independently surveyed. Courtyard inners omitted; outer ring only."
   },
   "691286056": {
     "name": "The Commons (Dobbin, Hovnanian, Friar)",

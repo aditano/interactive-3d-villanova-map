@@ -216,13 +216,18 @@ def main():
         roofs = []
         # Force-pitched buildings (e.g. Dougherty) may need a looser half-width.
         max_hw = 16.0 if b["id"] in force_pitch else 13.0
+        maxr = 7
+        # St. Mary's Hall outer ring is ~60 m across because courtyard holes are omitted.
+        if b["id"] == 12949035:
+            max_hw = 24.0
+            maxr = 12
         if P.area / (4 * r[4] * r[5]) > 0.86:
             if r[5] <= max_hw and r[5] >= 2.5:
                 roofs = r
         else:
             ang = dom_angle(P)
             a = math.radians(ang)
-            for x0, z0, x1, z1 in decompose(P, ang):
+            for x0, z0, x1, z1 in decompose(P, ang, maxr=maxr):
                 mx, mz = (x0 + x1) / 2, (z0 + z1) / 2
                 rr = rect_of(mx * math.cos(a) - mz * math.sin(a), mx * math.sin(a) + mz * math.cos(a), ang, x1 - x0, z1 - z0)
                 if rr[5] <= max_hw:

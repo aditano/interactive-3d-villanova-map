@@ -8,7 +8,7 @@
 
 **Strong:** Vic Maggitti Hall (Falvey Library), Finneran Pavilion, John and Joan Mullen Center for the Performing Arts, The Commons (McGuinn, Trinity, Canon), Bartley Hall, Connelly Center, Corr Hall, Alumni Hall
 
-**Weak (aerial-primary):** Tolentine Hall, Vasey Hall, Dougherty Hall, St. Mary's Hall, Mendel Science Center, Charles Widger School of Law / Scarpa / Garey, The Oreo (Awakening sculpture)
+**Weak (aerial-primary):** Tolentine Hall, Vasey Hall, Dougherty Hall, St. Mary's Hall, Mendel Science Center, Charles Widger School of Law / Scarpa / Garey
 
 ## Per-building modeling notes
 
@@ -26,9 +26,9 @@ Five-story Collegiate Gothic precast with stone veneer; corner towers/spires; ce
 
 ### Old Falvey Library
 
-Older limestone Gothic wing west of main Falvey. Wiki 2006 for proportions; prefer 2024 drone for context.
+Older limestone Gothic wing west of main Falvey. Wikimedia 2006 elevation + 2024 Falvey drone for context.
 
-**Model from:** DVRPC 2025 ortho crop (PASDA); Google satellite tile z=20 (center)
+**Model from:** Wikimedia Old Falvey; DVRPC 2025 ortho crop (PASDA); Google satellite tile z=20 (center)
 
 ### Finneran Pavilion
 
@@ -104,9 +104,9 @@ Three-story limestone dorm; dome visible in distances. Wikimedia + aerial.
 
 ### St. Mary's Hall
 
-West campus limestone dorm. Aerial-primary.
+Former Augustinian seminary (1962) between the West Campus apartments and Garey Hall / the law school. OSM relation/12949035 names it St. Mary Hall; official map building 53. Stone walls and gabled roofs on the 2025 DVRPC aerial. Modeled as its own building from the OSM outer ring; courtyard holes omitted. Height 16.83 m is OSM-tagged and UNVERIFIED against a surveyed elevation. The earlier ledger crop at the church origin and the Higgins/tennis debug pin were the wrong site.
 
-**Model from:** DVRPC 2025 ortho crop (PASDA); Google satellite tile z=20 (center)
+**Model from:** OpenStreetMap relation/12949035; DVRPC 2025 ortho crop (PASDA); Villanova Official Campus Map July 2024; Google satellite tile z=20 (center)
 
 ### Davis Center for Athletics and Fitness
 

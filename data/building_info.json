@@ -434,11 +434,25 @@
     "year_source": "https://blog.library.villanova.edu/2015/08/20/class-of-2019-how-theyve-experienced-our-world/",
     "sources": [
       "https://www.villanova.edu/university/residence-life/residence-halls/farley-hall.html"
+    ]
+  },
+  "12949035": {
+    "name": "St. Mary's Hall",
+    "kind": "Residence hall",
+    "summary": "Former Augustinian seminary (1962) between the West Campus apartments and the law school (campus map building 53). Upper floors house first-year students; the building also has a dining hall, University Shop, Music Activities, and administrative offices.",
+    "year": "1962",
+    "year_label": "Built",
+    "year_source": "https://exhibits.library.villanova.edu/archive/sesquicentennial-celebration-historical-exhibit/1950-1968/st-marys-hall-built-1962",
+    "sources": [
+      "https://www.villanova.edu/university/residence-life/residence-halls/st-marys-hall.html",
+      "https://exhibits.library.villanova.edu/archive/sesquicentennial-celebration-historical-exhibit/1950-1968/st-marys-hall-built-1962",
+      "https://www.villanova.edu/content/dam/villanova/conferenceservices/documents/Campus%20Map%20and%20Directions%202024.pdf",
+      "https://www.openstreetmap.org/relation/12949035"
     ],
     "aliases": [
-      "St. Mary's Hall",
-      "Saint Mary's Hall",
-      "St Marys Hall"
+      "St. Mary Hall",
+      "Saint Mary Hall",
+      "St Mary Hall"
     ]
   },
   "28807365": {
