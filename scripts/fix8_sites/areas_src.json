@@ -1,0 +1,42 @@
+[
+ {
+  "id": "main",
+  "name": "Main Campus",
+  "kind": "Campus area",
+  "aliases": ["Villanova Central"],
+  "summary": "The historic and academic core of Villanova between the SEPTA regional rail line and Lancaster Avenue, home to St. Thomas of Villanova Church, Tolentine Hall, Falvey Library in Vic Maggitti Hall, and most colleges. This area also takes in the athletic complex with Finneran Pavilion and Villanova Stadium.",
+  "label": [80, -60],
+  "sources": [{"label": "Villanova interactive map", "url": "https://virtualvisit.villanova.edu/#ctdl-GMAP_20210823161712767,ULAY_20220928175909008"}, {"label": "Campus map 2024", "url": "https://www.villanova.edu/content/dam/villanova/conferenceservices/documents/Campus%20Map%20and%20Directions%202024.pdf"}, {"label": "Campus map 2026", "url": "https://www.villanova.edu/content/dam/villanova/admission/campusmap.pdf"}, {"label": "Safety report 2026", "url": "https://www.villanova.edu/content/dam/villanova/publicsafety/documents/annual-safety-report-2026.pdf"}, {"label": "OpenStreetMap", "url": "https://www.openstreetmap.org/way/68730290"}],
+  "polygon": [[-585.7, -25.2], [-595.1, -5.5], [-574.6, 0.0], [-572.3, 13.4], [-606.9, 45.8], [-613.9, 116.1], [-595.0, 122.3], [-551.5, 132.3], [-52.6, 214.8], [-41.1, 110.0], [135.7, 153.1], [214.5, 182.2], [326.9, 244.7], [336.8, 252.5], [195.3, 337.8], [340.3, 539.8], [528.4, 428.4], [621.5, 514.4], [782.3, 348.8], [782.3, 189.6], [615.1, 63.5], [633.3, 19.4], [469.1, -258.7], [371.5, -107.3], [291.8, -167.9], [26.8, -320.7], [-503.7, -14.1], [-585.7, -25.2]]
+ },
+ {
+  "id": "south",
+  "name": "South Campus",
+  "kind": "Campus area",
+  "aliases": ["Villanova South"],
+  "summary": "A residential area reached along Ithan Avenue or Wildcat Path, where six traditional residence halls built between 1969 and 1989 surround Donahue Hall and its dining court. First-year students in the Communitas Learning Community live here, and the grounds have outdoor basketball and sand volleyball courts.",
+  "label": [140, 530],
+  "sources": [{"label": "Villanova interactive map", "url": "https://virtualvisit.villanova.edu/#ctdl-GMAP_20210823161712767,ULAY_20220928234227019"}, {"label": "Campus map 2024", "url": "https://www.villanova.edu/content/dam/villanova/conferenceservices/documents/Campus%20Map%20and%20Directions%202024.pdf"}, {"label": "Donahue Court", "url": "https://www.villanova.edu/university/dining/where-to-eat/donahue-court.html"}, {"label": "Resource guide", "url": "https://www.villanova.edu/content/dam/villanova/hr/documents/quick_resource_guide.pdf"}, {"label": "Safety report 2026", "url": "https://www.villanova.edu/content/dam/villanova/publicsafety/documents/annual-safety-report-2026.pdf"}, {"label": "OpenStreetMap", "url": "https://www.openstreetmap.org/way/68730290"}],
+  "polygon": [[47.7, 713.0], [145.2, 655.3], [242.8, 597.5], [340.3, 539.8], [267.8, 438.8], [195.3, 337.8], [105.5, 391.4], [15.8, 445.1], [-74.0, 498.7], [-13.1, 605.9], [47.7, 713.0]]
+ },
+ {
+  "id": "west",
+  "name": "West Campus",
+  "kind": "Campus area",
+  "aliases": ["Villanova West"],
+  "summary": "The part of campus across the SEPTA regional rail line, bisected by Spring Mill Road. It holds eight upperclass apartment halls, St. Mary Hall, Garey Hall, the Charles Widger School of Law in John F. Scarpa Hall, and the Higgins Soccer and Villanova Tennis complexes.",
+  "label": [-20, -600],
+  "sources": [{"label": "Villanova interactive map", "url": "https://virtualvisit.villanova.edu/#ctdl-GMAP_20210823161712767,ULAY_20220929125637973"}, {"label": "Campus map 2024", "url": "https://www.villanova.edu/content/dam/villanova/conferenceservices/documents/Campus%20Map%20and%20Directions%202024.pdf"}, {"label": "Campus map 2026", "url": "https://www.villanova.edu/content/dam/villanova/admission/campusmap.pdf"}, {"label": "Residence Life", "url": "https://www.villanova.edu/university/residence-life/residence-halls.html"}, {"label": "OpenStreetMap", "url": "https://www.openstreetmap.org/way/68730290"}],
+  "polygon": [[-199.4, -896.0], [-439.8, -807.7], [-408.3, -706.1], [-417.0, -639.9], [-423.4, -630.2], [-308.6, -553.0], [291.8, -167.9], [371.5, -107.3], [469.1, -258.7], [251.0, -628.1], [123.3, -558.8], [81.5, -640.7], [35.8, -758.9], [39.8, -795.2], [163.5, -870.1], [38.7, -1058.4], [-29.1, -1060.0], [-205.6, -979.6], [-186.0, -929.9], [-199.4, -896.0]]
+ },
+ {
+  "id": "commons",
+  "name": "The Commons",
+  "kind": "Campus area",
+  "aliases": ["Commons"],
+  "summary": "Six residence halls along Lancaster Avenue that opened in 2019 with 1,135 beds for upperclass students. The complex includes two fitness centers, the TechZone, a coffee shop and The Refectory restaurant, and connects to Main Campus by a pedestrian bridge.",
+  "label": [130, 215],
+  "sources": [{"label": "Residence Life", "url": "https://www.villanova.edu/university/residence-life/residence-halls/commons.html"}, {"label": "Campus transformation", "url": "https://www.villanova.edu/university/campus-transformation/past-projects.html"}, {"label": "Villanova interactive map", "url": "https://virtualvisit.villanova.edu/#ctdl-GMAP_20210823161712767,BLD_2019082804457"}, {"label": "Campus map 2024", "url": "https://www.villanova.edu/content/dam/villanova/conferenceservices/documents/Campus%20Map%20and%20Directions%202024.pdf"}, {"label": "Campus map 2026", "url": "https://www.villanova.edu/content/dam/villanova/admission/campusmap.pdf"}],
+  "polygon": [[13.7, 225.7], [47.3, 235.6], [110.4, 265.5], [166.0, 307.7], [195.3, 337.8], [336.8, 252.5], [214.5, 182.2], [135.7, 153.1], [-41.1, 110.0], [-52.6, 214.8], [13.7, 225.7]]
+ }
+]
