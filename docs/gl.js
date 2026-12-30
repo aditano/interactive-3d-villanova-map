@@ -225,23 +225,14 @@ void main(){
       // Red running track (MAT_TERRACOTTA used as a ground surface).
       vec3 d = det(5.0, wuv, 4.0);
       alb = lin(vec3(0.62, 0.22, 0.14)) * (1.0 + d.z * 0.35 + (macro - 0.5) * 0.15);
-      // Eight lanes on the field-fitted 400 m stadium oval (bake_fix6.py).
-      // Stadium metric: straights + semicaps about the football axis.
-      vec2 tc = vP.xz - vec2(564.05, 334.532);
-      vec2 tu = vec2(-0.7346, -0.6785), tv = vec2(0.6785, -0.7346);
-      float lu = dot(tc, tu), lv = dot(tc, tv);
-      // Radii match bake_fix6 field_fitted_track (clamped inside stands).
-      float hs = 42.195, rIn = 29.36, rOut = 39.12;
-      float au = abs(lu) - hs;
-      float d = au < 0.0 ? abs(lv) : length(vec2(au, lv));
-      float band = smoothstep(rIn - 0.25, rIn + 0.15, d) * (1.0 - smoothstep(rOut - 0.15, rOut + 0.25, d));
-      float laneT = clamp((d - rIn) / (rOut - rIn), 0.0, 1.0);
-      float lane = 0.0;
-      float laneAa = min(aa, 0.006);
-      for (int li = 0; li <= 8; li++) {
-        lane = max(lane, line(laneT - float(li) / 8.0, 0.006, laneAa));
-      }
-      alb = mix(alb, lin(vec3(0.90, 0.84, 0.78)), lane * band * 0.8);
+      // Eight lanes across the Elliott Track oval (TRACK in bake_fix6.py).
+      vec2 tc = vP.xz - vec2(556.73, 327.50);
+      vec2 tu = normalize(vec2(-0.7346, -0.6785)), tv = vec2(-tu.y, tu.x);
+      float td = length(vec2(max(abs(dot(tc, tu)) - 51.85, 0.0), dot(tc, tv)));
+      float lw = (38.66 - 30.36) / 8.0;
+      float lt = clamp(td - 30.36, 0.0, 8.0 * lw);
+      float lane = line(mod(lt + 0.5 * lw, lw) - 0.5 * lw, 0.04, min(aa, 0.12));
+      alb = mix(alb, lin(vec3(0.92, 0.88, 0.84)), lane * 0.75);
       bump = d.xy; bs = 0.4; rough = 0.75; wetK = 0.6;
     } else if (m == 33) {
       // Forest floor under West Campus canopy — darker green, not dirt.
