@@ -232,6 +232,7 @@ class Ctx:
         self.trees = list(self.base_trees)
         self.cars = list(self.base_cars)
         self.new_trees, self.new_cars = [], []
+        self.regrow = {}     # (x, z) -> resized copy of a pre-existing tree
         self.surf = {"under": [], "pave": [], "stall": [], "top": []}
         self.clear = []      # areas where trees must go
         self.nocar = []      # areas where cars must go
@@ -358,7 +359,9 @@ class Ctx:
         keepc = (lambda t: not nocar.contains(Point(t[0], t[1]))) if nocar else (lambda t: True)
         n0 = prep(unary_union(self.nocar0))
         keep0 = lambda t: keepc(t) and not n0.contains(Point(t[0], t[1]))
-        self._arr(self.T, "trees", self.base_trees, keep, [t for t in self.new_trees if keep(t) or len(t) > 5])
+        grown = [g for t in self.base_trees if (g := self.regrow.get((t[0], t[1]))) and keep(t)]
+        self._arr(self.T, "trees", self.base_trees, lambda t: keep(t) and (t[0], t[1]) not in self.regrow,
+                  grown + [t for t in self.new_trees if keep(t) or len(t) > 5])
         self._arr(self.PR, "cars", self.base_cars, keep0, [c for c in self.new_cars if keepc(c)])
         C["meta"]["fix8"] = ",".join(groups)
         self.PR["sources"]["fix8"] = ("scripts/bake_fix8_aerial.py: lots, stalls, courts and paving traced from "
@@ -604,7 +607,78 @@ def parking(cx):
         cx.log.append("  %-34s %6.0f m2" % (k, v))
 
 
-GROUPS = [("parking", parking)]
+# ---- 2. trees ---------------------------------------------------------------
+
+# The fixed box that held every tree before fix6/fix8.
+OLD_TREE_BOX = box(-393, -454, 429, 370)
+AUSTIN_WOODS = box(60, -110, 140, -20)
+
+
+def tree_block(cx):
+    C = cx.C
+    hard = [poly(xy(s["footprint"])).buffer(1.5) for s in C["surfaces"] if s["kind"] not in ("forest", "grass", "brickring")]
+    hard += [LineString(xy(s["footprint"])).buffer(3.0) for s in C["surfaces"] if s["kind"] == "brickring"]
+    hard += [poly(xy(s["footprint"])).buffer(1.0) for s in C["plazas"]]
+    hard += [poly(xy(s["footprint"])).buffer(1.0) for s in C.get("water", []) if s.get("footprint")]
+    hard += [poly(p["ring"]).buffer(1.5) for p in cx.PR["pitches"] if "Pike" not in p.get("name", "") and len(p["ring"]) > 3
+             and poly(p["ring"]).area < 20000]
+    hard += [poly(p["ring"]).buffer(1.0) for p in cx.PR["parking"] if len(p["ring"]) > 3]
+    hard += [LineString(xy(p["pts"])).buffer(p.get("w", 2) / 2 + 0.6) for p in C["paths"]]
+    return prep(unary_union(hard + [cx.bld.buffer(3.0), cx.major.buffer(1.2), cx.service.buffer(1.0),
+                                    cx.rail.buffer(2.0), cx.xing.buffer(3.0)]))
+
+
+def plant(cx, cands, block, gap):
+    """Add candidate trees that keep `gap(x, z)` metres from every other tree."""
+    cell = {}
+    for t in cx.base_trees + cx.new_trees:
+        cell.setdefault((int(t[0] // 40), int(t[1] // 40)), []).append(t)
+    n = 0
+    for t in cands:
+        x, z = t[0], t[1]
+        g = gap(x, z)
+        if g is None or block.contains(Point(x, z)):
+            continue
+        i, j = int(x // 40), int(z // 40)
+        if any((o[0] - x) ** 2 + (o[1] - z) ** 2 < g * g for a in (-1, 0, 1) for b in (-1, 0, 1)
+               for o in cell.get((i + a, j + b), ())):
+            continue
+        cell.setdefault((i, j), []).append(t)
+        cx.new_trees.append(list(t))
+        n += 1
+    return n
+
+
+def trees(cx):
+    cx.clear.append(disc(37.5, 17, 6))                    # plaza island east of the church
+    cx.clear.append(box(280, 185, 316, 212))              # open lawn north of Lancaster
+    cx.clear.append(disc(186, -363, 8))                   # tree hiding crossing #75
+    block = tree_block(cx)
+    old, woods = prep(OLD_TREE_BOX), prep(AUSTIN_WOODS)
+
+    def gap(x, z):
+        p = Point(x, z)
+        if woods.contains(p):
+            return 7.0
+        if old.contains(p):
+            return 30.0                                   # only fill real gaps inside the old box
+        return 12.0 if z < -500 else 8.0
+
+    cx.new_trees.append([208.5, 525.0, 5.0, 12.0, 1.2, 1])  # turnaround island west of St. Monica
+    # Woods north of Austin Hall: near-continuous canopy, so fill between the old trees with wide crowns.
+    r = random.Random(60)
+    fill = [[round(x + r.uniform(-3, 3), 1), round(z + r.uniform(-3, 3), 1), round(r.uniform(7.0, 8.5), 2),
+             round(r.uniform(14, 17), 1), round(r.uniform(0, 3.14), 2)]
+            for x in range(66, 136, 7) for z in range(-106, -30, 7)]
+    n = plant(cx, fill, block, lambda x, z: 6.5 if math.hypot(x - 100, z + 68) < 40 else None)
+    n += plant(cx, cx.src["trees"], block, gap)
+    for t in cx.base_trees:
+        if math.hypot(t[0] - 100, t[1] + 68) < 42:
+            cx.regrow[(t[0], t[1])] = [t[0], t[1], round(min(9.5, t[2] * 1.45), 2), round(t[3] * 1.1, 2), t[4]]
+    cx.log.append("trees: %d canopy trees added" % (n + 1))
+
+
+GROUPS = [("parking", parking), ("trees", trees)]
 
 
 def main():
