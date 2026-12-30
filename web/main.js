@@ -708,8 +708,8 @@ async function main() {
       ${summary ? `<p id="detail-summary">${escapeHtml(summary)}</p>` : ""}
       ${year}
       <div class="detail-actions">
-        <button type="button" id="use-from" class="primary">Route from here</button>
-        <button type="button" id="use-to">Route to here</button>
+        <button type="button" id="use-to" class="primary">Route to here</button>
+        <button type="button" id="use-from">Route from here</button>
       </div>
       ${sources ? `<ul class="sources">${sources}</ul>` : ""}`;
     syncPanelOrder();

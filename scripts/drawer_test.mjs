@@ -236,6 +236,16 @@ async function drawer(label, w, h, touch) {
   await isOpen("building tap");
   check((await page.evaluate(() => window.__vuSelectedId)) === target, `${label}: tapped building is selected`);
   check((await page.locator("#use-from").isVisible()) && (await page.locator("#use-to").isVisible()), `${label}: Route from / Route to shown`);
+  const routeBtns = await page.evaluate(() => {
+    const acts = [...document.querySelectorAll(".detail-actions button")].map((b) => ({
+      id: b.id, text: b.textContent.trim(), primary: b.classList.contains("primary"),
+    }));
+    return acts;
+  });
+  check(
+    routeBtns[0]?.id === "use-to" && routeBtns[0]?.primary && routeBtns[1]?.id === "use-from" && !routeBtns[1]?.primary,
+    `${label}: Route to here is primary left, Route from here is secondary right (${JSON.stringify(routeBtns)})`,
+  );
   await page.keyboard.press("Escape");
   await isClosed("Escape with a selection");
 

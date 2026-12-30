@@ -60,6 +60,14 @@ try {
   check(/Engineering/.test(await page.textContent("#detail-kind")), "sheet shows what the building is");
   check((await page.textContent("#detail-summary")).length > 20, "sheet shows a description");
   check(/1998/.test(await page.textContent("#detail-year")) && (await page.locator("#detail-year a").count()) === 1, "sheet shows a sourced year");
+  const routeBtns = await page.evaluate(() => [...document.querySelectorAll(".detail-actions button")].map((b) => ({
+    id: b.id, primary: b.classList.contains("primary"), left: b.getBoundingClientRect().left,
+  })));
+  check(
+    routeBtns[0]?.id === "use-to" && routeBtns[0]?.primary && routeBtns[1]?.id === "use-from" && !routeBtns[1]?.primary
+      && routeBtns[0].left < routeBtns[1].left,
+    `Route to here is primary left, Route from here is secondary right (${JSON.stringify(routeBtns)})`,
+  );
   await snap(page, "sheet");
 
   await page.locator("#use-to").click();
