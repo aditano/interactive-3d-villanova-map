@@ -281,7 +281,10 @@ try {
   {
     const { ctx, page } = await open({ weather: 63 });
     check(!(await page.locator("#weather-chip").isVisible()), "weather: no debug label without ?weather=");
+    check(!/test\s*·/.test(await page.locator(".top-actions").innerText()), "weather: normal mode never shows test · marker");
     check((await page.locator("#weather-icon").isVisible()) && (await page.getAttribute("#weather-icon", "data-icon")) === "rain", "weather: live icon shown");
+    const label = (await page.getAttribute("#weather-icon", "aria-label")) || "";
+    check(/villanova/i.test(label) && !/^test\s*·/i.test(label), `weather: normal-mode label is live reading (${label})`);
     const i = await box(page, "#weather-icon"), c = await box(page, "#tod-clock");
     check(Math.abs(c.left - i.right) < 12 && Math.abs((i.top + i.bottom) / 2 - (c.top + c.bottom) / 2) < 6, "weather: icon sits next to the time");
     await ctx.close();

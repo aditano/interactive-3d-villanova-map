@@ -2,7 +2,7 @@
  * Campus life: Wildcat Shuttle, road traffic, pedestrians, and static site furniture.
  * Static props stay visible when the sim is off.
  */
-import { signalPlan, walkAllowed } from "./crossings.js?v=3c54f40-20261230215123";
+import { signalPlan, walkAllowed } from "./crossings.js?v=196e1c5-20261230220655";
 
 const LOOP_STOPS = [
   { name: "Fedigan Hall / Tolentine Hall", x: -162.0, z: -113.0 },
@@ -301,16 +301,24 @@ const DAY_WEEKEND = [
 /** Baseline share of a full crowd, shared by walkers and traffic. */
 const dayCurve = (h, weekday) => curve(isWeekend(weekday) ? DAY_WEEKEND : DAY_WEEKDAY, h);
 
-/** Weekday class-change surge in [0, 1]: about ten minutes around :00 and :30, 8:00–18:00. */
+/**
+ * Weekday class-change surge in [0, 1], about 8:00–18:00.
+ * Strongest at class endings (:50 / :20); still high at :00 / :30 starts.
+ * Window is wide enough that 10:50 reads as a peak, not empty.
+ */
 export function classChange(hour, weekday = 3) {
   if (isWeekend(weekday)) return 0;
   const h = wrapHour(hour);
-  const mark = Math.round(h * 2) / 2;
-  if (mark < 8 || mark > 18) return 0;
-  const minutes = Math.abs(h - mark) * 60;
-  const surge = 1 - smooth(3, 6.5, minutes);
-  // The first and last changeovers of the day are smaller.
-  return surge * (0.75 + 0.25 * window4(mark, 7.5, 9, 16, 18.5));
+  if (h < 7.7 || h > 18.3) return 0;
+  const mins = (h - Math.floor(h)) * 60;
+  // Ending-class (:50, :20) slightly outranks the on-hour start.
+  const peaks = [[0, 0.82], [20, 1], [30, 0.82], [50, 1]];
+  let best = 0;
+  for (const [p, amp] of peaks) {
+    const d = Math.min(Math.abs(mins - p), 60 - Math.abs(mins - p));
+    best = Math.max(best, amp * (1 - smooth(7, 14, d)));
+  }
+  return best * (0.85 + 0.15 * window4(h, 7.5, 9, 16, 18.5));
 }
 
 /** Meal-time pull toward dining in [0, 1]. */
@@ -322,18 +330,16 @@ export function mealActivity(hour, weekday = 3) {
   return Math.max(window4(h, 11, 11.9, 13, 14), window4(h, 17, 17.9, 19, 20));
 }
 
-/** Extra walkers heading out for a meal; the lunch rush crests just after noon. */
-function mealSurge(h, weekday) {
-  if (isWeekend(weekday)) return 0.1 * mealActivity(h, weekday);
-  const lunch = window4(h, 11.25, 12.1, 12.4, 13.3);
-  const dinner = window4(h, 17.25, 18, 18.75, 19.75);
-  return Math.max(0.28 * lunch, 0.2 * dinner);
-}
-
 /** Share of the pedestrian budget out walking, in [0, 1]. */
 export function pedActivity(hour, weekday = 3) {
   const h = wrapHour(hour);
-  return clamp01(dayCurve(h, weekday) + 0.42 * classChange(h, weekday) + mealSurge(h, weekday));
+  const day = dayCurve(h, weekday);
+  const cc = classChange(h, weekday);
+  const meal = mealActivity(h, weekday);
+  // Class change dominates; lunch is busy but stays below a pure changeover peak.
+  // Evening keeps a soft presence so dusk > late night > 3am.
+  const evening = window4(h, 17.5, 18.5, 20.5, 22.5) * 0.22;
+  return clamp01(0.18 * day + 0.95 * cc + 0.28 * meal * (1 - 0.75 * cc) + evening);
 }
 
 /** Commute intensity in [0, 1]: weekday morning and evening rush. */
@@ -348,13 +354,14 @@ export function carActivity(hour, weekday = 3, laneName = null) {
   const h = wrapHour(hour);
   const day = dayCurve(h, weekday);
   const rush = commuteActivity(h, weekday);
-  const meal = 0.05 * mealActivity(h, weekday);
-  // Through traffic on US 30 never fully stops and more than doubles at rush hour.
-  const through = 0.05 + 0.8 * day + meal;
-  const arterial = through + (1 - through) * rush;
-  const other = clamp01(0.03 + 1.3 * day + meal + 0.3 * rush);
+  const cc = classChange(h, weekday);
+  const meal = 0.04 * mealActivity(h, weekday);
+  // Class-change surges fill campus roads; Lancaster still carries through traffic.
+  const through = 0.06 + 0.55 * day + 0.4 * cc + meal;
+  const arterial = clamp01(through + (1 - through) * Math.max(rush, 0.85 * cc));
+  const other = clamp01(0.04 + 0.45 * day + 0.7 * cc + meal + 0.25 * rush);
   if (laneName === null || laneName === undefined) return clamp01(0.5 * (arterial + other));
-  return laneName === LANCASTER ? clamp01(arterial) : other;
+  return laneName === LANCASTER ? arterial : other;
 }
 
 /** Relative traffic load on a road: about 0.4 overnight, 1 at midday, highest on Lancaster at rush hour. */
@@ -746,8 +753,10 @@ export function createCampusLife(campus, props, phone, heightAt = () => 0, walkP
     }
   }
 
-  const carCap = phone ? 18 : 56;
-  const pedCap = phone ? 30 : 110;
+  // Caps sized so a weekday class change can fill Tone's busy-campus targets:
+  // full ≈ 300+ peds / 60 cars; phone ≈ 120 peds / 30 cars. Instanced + VS walk cycle.
+  const carCap = phone ? 30 : 64;
+  const pedCap = phone ? 120 : 320;
   const busCount = phone ? 1 : 3;
   const parkCap = phone ? 80 : 320;
   const propCap = phone ? 180 : 900;

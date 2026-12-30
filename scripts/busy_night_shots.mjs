@@ -22,9 +22,12 @@ async function waitMap(page) {
   await page.waitForTimeout(600);
 }
 
-async function open(page, hm, extra = "") {
-  const q = `?date=${DATE}&time=${hm}&${EXP}${extra}`;
-  await page.goto(`${BASE}${q}`, { waitUntil: "domcontentloaded", timeout: 90000 });
+async function open(page, hm, { weather = "", quality = "full" } = {}) {
+  // Pin quality so the software-GL watchdog cannot drop agent caps mid-shot.
+  const parts = [`date=${DATE}`, `time=${hm}`, EXP, `quality=${quality}`];
+  if (weather) parts.push(`weather=${weather}`);
+  const q = `?${parts.join("&")}`;
+  await page.goto(`${BASE}${q}`, { waitUntil: "domcontentloaded", timeout: 120000 });
   await waitMap(page);
   await page.waitForFunction(
     (want) => window.__vuSun && window.__vuSun.ny === want && window.__vuSun.live === false,
@@ -90,13 +93,19 @@ const browser = await chromium.launch({
 const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
 const report = [];
 
-for (const [hm, file, label, rain] of [
-  ["12:00", "busy-noon.png", "noon", false],
-  ["10:50", "busy-class-change.png", "10:50 class change", false],
-  ["19:30", "busy-dusk.png", "dusk", false],
-  ["23:00", "busy-11pm.png", "11pm", true],
+for (const [hm, file, label, opts] of [
+  ["12:00", "busy-noon.png", "noon", {}],
+  ["10:50", "busy-class-change.png", "10:50 class change", {}],
+  ["19:30", "busy-dusk.png", "dusk", {}],
+  // Rain is a wet-look check; the debug "test · …" chip only appears with ?weather=.
+  ["23:00", "busy-11pm.png", "11pm", { weather: "rain" }],
 ]) {
-  await open(page, hm, rain ? "&weather=rain" : "&weather=clear");
+  await open(page, hm, opts);
+  // Warm up FPS over real frames after agents spawn.
+  await page.evaluate(() => {
+    for (let i = 0; i < 90; i++) window.__vuAdvance?.(1 / 30);
+  });
+  await page.waitForTimeout(500);
   const m = await metrics(page);
   const shot = path.join(OUT, file);
   await page.screenshot({ path: shot, type: "png" });
@@ -109,7 +118,9 @@ for (const [hm, file, label, rain] of [
 const phone = devices["iPhone 13"] || devices["iPhone 12"];
 const ctx = await browser.newContext({ ...phone, hasTouch: true });
 const mobile = await ctx.newPage();
-await open(mobile, "23:00", "&weather=clear&quality=phone");
+await open(mobile, "23:00", { quality: "phone" });
+await mobile.evaluate(() => { for (let i = 0; i < 60; i++) window.__vuAdvance?.(1 / 30); });
+await mobile.waitForTimeout(400);
 const pm = await metrics(mobile);
 const pshot = path.join(OUT, "busy-phone-night.png");
 await mobile.screenshot({ path: pshot, type: "png" });
@@ -119,14 +130,29 @@ console.log("wrote", pshot, pm);
 console.log(pj.lines.join("\n"));
 await ctx.close();
 
-// Peak vs night agent counts (desktop full quality).
-await open(page, "10:50", "&weather=clear");
+// Peak vs night agent counts (desktop full quality). No weather override → normal-mode chip.
+await open(page, "10:50", {});
+await page.evaluate(() => { for (let i = 0; i < 60; i++) window.__vuAdvance?.(1 / 30); });
 const peak = await metrics(page);
-await open(page, "03:00", "&weather=clear");
+await open(page, "03:00", {});
+await page.evaluate(() => { for (let i = 0; i < 60; i++) window.__vuAdvance?.(1 / 30); });
 const night = await metrics(page);
 report.push({ peak, night });
 console.log("PEAK", peak);
 console.log("NIGHT", night);
+// Confirm normal-mode weather UI (icon only; no "test · …" label).
+const weatherUi = await page.evaluate(() => {
+  const chip = document.getElementById("weather-chip");
+  const icon = document.getElementById("weather-icon");
+  return {
+    chipVisible: !!(chip && !chip.hidden && (chip.offsetWidth || chip.offsetHeight)),
+    chipText: chip?.textContent || "",
+    iconVisible: !!(icon && !icon.hidden && (icon.offsetWidth || icon.offsetHeight)),
+    iconLabel: icon?.getAttribute("aria-label") || icon?.title || "",
+  };
+});
+console.log("WEATHER_UI", weatherUi);
+report.push({ weatherUi });
 
 fs.writeFileSync(path.join(OUT, "busy-night-report.json"), JSON.stringify(report, null, 2));
 await browser.close();

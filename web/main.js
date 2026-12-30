@@ -264,6 +264,9 @@ async function main() {
   await texReady;
   let dirty = true;
   let camKey = "";
+  // Declared early so __vuCameraPose / __vuCameraLook can cancel in-flight motion.
+  let orbitInertia = { vx: 0, vy: 0, active: false }; // px per 1/60s frame
+  let camAnim = null; // { t0, dur, from, to }
   const invalidate = () => { dirty = true; };
   if (renderer.quality !== "low") {
     const skies = renderer.loadSkies(new URL("hdri/", import.meta.url).href).then(invalidate);
@@ -618,12 +621,17 @@ async function main() {
   /** Test/debug: set orbit camera pose (target xz, yaw, pitch, distance). */
   window.__vuCameraPose = (tx, tz, yaw, pitch, distance) => {
     if (typeof exp.vm_camera_pose !== "function") return false;
+    // Cancel inertia / focus tweens so the pose sticks for the next pick/deselect.
+    camAnim = null;
+    orbitInertia.active = false;
     const ok = !!exp.vm_camera_pose(handle, tx, tz, yaw, pitch, distance);
     publishCamera();
     return ok;
   };
   window.__vuCameraLook = (tx, ty, tz, yaw, pitch, distance) => {
     if (typeof exp.vm_camera_look !== "function") return false;
+    camAnim = null;
+    orbitInertia.active = false;
     const ok = !!exp.vm_camera_look(handle, tx, ty, tz, yaw, pitch, distance);
     publishCamera();
     return ok;
@@ -1135,8 +1143,6 @@ async function main() {
   const ORBIT_MIN_PITCH = 0.12;
   const ORBIT_MAX_PITCH = 1.45;
   let orbitVel = { x: 0, y: 0, t: 0 }; // px/ms EMA while one-finger dragging
-  let orbitInertia = { vx: 0, vy: 0, active: false }; // px per 1/60s frame
-  let camAnim = null; // { t0, dur, from, to }
 
   canvas.addEventListener("contextmenu", (e) => e.preventDefault());
 

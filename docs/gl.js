@@ -2,9 +2,9 @@
  * WebGL2 renderer for the Textured 3D campus map.
  * Scene is drawn in linear HDR into the post chain in cinematic.js.
  */
-import { QUAD_VS, createPost, invert4, loadHdr, makeProgram } from "./cinematic.js?v=3c54f40-20261230215123";
-import { buildTerrainMesh, meshHeight, sampleTerrain } from "./terrain.js?v=3c54f40-20261230215123";
-import { ACTOR_STRIDE } from "./sim.js?v=3c54f40-20261230215123";
+import { QUAD_VS, createPost, invert4, loadHdr, makeProgram } from "./cinematic.js?v=196e1c5-20261230220655";
+import { buildTerrainMesh, meshHeight, sampleTerrain } from "./terrain.js?v=196e1c5-20261230220655";
+import { ACTOR_STRIDE } from "./sim.js?v=196e1c5-20261230220655";
 
 // Warm practicals (linear-ish blackbody tints) shared by every tier.
 const WARM = `
@@ -298,8 +298,8 @@ void main(){
       bump = d.xy; bs = 0.7; rough = 0.95;
     } else if (m == 6) {
       // Red running track (MAT_TERRACOTTA used as a ground surface).
-      vec3 d = det(5.0, wuv, 4.0);
-      alb = lin(vec3(0.62, 0.22, 0.14)) * (1.0 + d.z * 0.35 + (macro - 0.5) * 0.15);
+      vec3 td = det(5.0, wuv, 4.0);
+      alb = lin(vec3(0.62, 0.22, 0.14)) * (1.0 + td.z * 0.35 + (macro - 0.5) * 0.15);
       // Eight lanes on the field-fitted 400 m stadium oval (bake_fix6.py).
       // Stadium metric: straights + semicaps about the football axis.
       vec2 tc = vP.xz - vec2(564.05, 334.532);
@@ -317,7 +317,7 @@ void main(){
         lane = max(lane, line(laneT - float(li) / 8.0, 0.006, laneAa));
       }
       alb = mix(alb, lin(vec3(0.90, 0.84, 0.78)), lane * band * 0.8);
-      bump = d.xy; bs = 0.4; rough = 0.75; wetK = 0.6;
+      bump = td.xy; bs = 0.4; rough = 0.75; wetK = 0.6;
     } else if (m == 33) {
       // Forest floor under West Campus canopy — darker green, not dirt.
       vec3 d = det(3.0, wuv, 4.0);
@@ -836,8 +836,13 @@ out vec3 vP; out vec3 vN; out vec4 vC; out vec2 vVel;
 void main(){
   float c = cos(iA.w), s = sin(iA.w);
   vec3 p = aP * iC.w;
-  // Leg swing for pedestrians (aC.a == 2 or 3).
-  if (aC.a > 1.5) p.z += sin(iC.z) * (aC.a > 2.5 ? 1.0 : -1.0) * max(0.85 - p.y, 0.0) * 0.35;
+  // Cheap vertex walk cycle for pedestrians (aC.a == 2 or 3 = opposing legs).
+  if (aC.a > 1.5) {
+    float swing = sin(iC.z) * (aC.a > 2.5 ? 1.0 : -1.0);
+    float leg = max(0.85 - p.y, 0.0);
+    p.z += swing * leg * 0.42;
+    p.y += abs(swing) * leg * 0.06;
+  }
   vec3 w = iA.xyz + vec3(c * p.x + s * p.z, p.y, -s * p.x + c * p.z);
   vP = w; vN = vec3(c * aN.x + s * aN.z, aN.y, -s * aN.x + c * aN.z);
   bool paint = aC.a > 0.5 && aC.a < 1.5;
@@ -1587,7 +1592,7 @@ export function createRenderer(canvas, options = {}) {
       if (canvas.width !== width || canvas.height !== height) { canvas.width = width; canvas.height = height; }
     },
     async loadTextures(base) {
-      const imgs = await Promise.all([...DET, "ground"].map((n) => loadImage(`${base}${n}.jpg?v=3c54f40-20261230215123`).catch(() => null)));
+      const imgs = await Promise.all([...DET, "ground"].map((n) => loadImage(`${base}${n}.jpg?v=196e1c5-20261230220655`).catch(() => null)));
       gl.bindTexture(gl.TEXTURE_2D_ARRAY, detTex);
       DET.forEach((_, i) => { if (imgs[i]) gl.texSubImage3D(gl.TEXTURE_2D_ARRAY, 0, 0, 0, i, 512, 512, 1, gl.RGBA, gl.UNSIGNED_BYTE, imgs[i]); });
       gl.generateMipmap(gl.TEXTURE_2D_ARRAY);
@@ -1601,7 +1606,7 @@ export function createRenderer(canvas, options = {}) {
     },
     async loadSkies(base) {
       await Promise.all(["dawn", "day", "golden", "dusk", "night"].map(async (n) => {
-        try { skies[n] = prepareSky(gl, await loadHdr(`${base}${n}_1k.hdr?v=3c54f40-20261230215123`), n === "golden" || n === "dawn" || n === "dusk"); } catch (err) { console.warn("HDRI", n, err); }
+        try { skies[n] = prepareSky(gl, await loadHdr(`${base}${n}_1k.hdr?v=196e1c5-20261230220655`), n === "golden" || n === "dawn" || n === "dusk"); } catch (err) { console.warn("HDRI", n, err); }
       }));
     },
     setTerrain(g) {

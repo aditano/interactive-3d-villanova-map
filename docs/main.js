@@ -11,14 +11,14 @@ import {
   readRouteInfo,
   readSunPosition,
   asI32,
-} from "./glue.js?v=3c54f40-20261230215123";
-import { createRenderer } from "./gl.js?v=3c54f40-20261230215123";
-import { createCampusLife } from "./sim.js?v=3c54f40-20261230215123";
-import { prepareMesh, prepareTerrain, sampleTerrain } from "./terrain.js?v=3c54f40-20261230215123";
-import { addSites, createSiteLevels, gradeSites, siteTrees, stationDeckAt } from "./site.js?v=3c54f40-20261230215123";
-import { addCrossings, signalPlan } from "./crossings.js?v=3c54f40-20261230215123";
-import { createTapTracker, formatRoute, geoToWorld, groundHit, isOnCampus, routeRibbon } from "./nav.js?v=3c54f40-20261230215123";
-import { kindFromParam, startWeather, weatherIcon } from "./weather.js?v=3c54f40-20261230215123";
+} from "./glue.js?v=196e1c5-20261230220655";
+import { createRenderer } from "./gl.js?v=196e1c5-20261230220655";
+import { createCampusLife } from "./sim.js?v=196e1c5-20261230220655";
+import { prepareMesh, prepareTerrain, sampleTerrain } from "./terrain.js?v=196e1c5-20261230220655";
+import { addSites, createSiteLevels, gradeSites, siteTrees, stationDeckAt } from "./site.js?v=196e1c5-20261230220655";
+import { addCrossings, signalPlan } from "./crossings.js?v=196e1c5-20261230220655";
+import { createTapTracker, formatRoute, geoToWorld, groundHit, isOnCampus, routeRibbon } from "./nav.js?v=196e1c5-20261230220655";
+import { kindFromParam, startWeather, weatherIcon } from "./weather.js?v=196e1c5-20261230220655";
 
 const NY_TZ = "America/New_York";
 
@@ -205,8 +205,8 @@ function labelBudget(camDist) {
 
 async function main() {
   status("");
-  const exp = await loadBlood(new URL("villanova_map.wasm?v=3c54f40-20261230215123", import.meta.url).href);
-  const campusRes = await fetch(new URL("data/campus.min.json?v=3c54f40-20261230215123", import.meta.url).href);
+  const exp = await loadBlood(new URL("villanova_map.wasm?v=196e1c5-20261230220655", import.meta.url).href);
+  const campusRes = await fetch(new URL("data/campus.min.json?v=196e1c5-20261230220655", import.meta.url).href);
   const campusText = await campusRes.text();
   const handle = callLoad(exp, campusText);
   if (!handle || handle === 0n) {
@@ -238,7 +238,7 @@ async function main() {
   const footprints = campusData.buildings || [];
   const loadJson = async (name) => {
     try {
-      const res = await fetch(new URL(`data/${name}?v=3c54f40-20261230215123`, import.meta.url).href);
+      const res = await fetch(new URL(`data/${name}?v=196e1c5-20261230220655`, import.meta.url).href);
       return res.ok ? await res.json() : null;
     } catch (err) {
       console.warn(`${name} skipped`, err);
@@ -264,6 +264,9 @@ async function main() {
   await texReady;
   let dirty = true;
   let camKey = "";
+  // Declared early so __vuCameraPose / __vuCameraLook can cancel in-flight motion.
+  let orbitInertia = { vx: 0, vy: 0, active: false }; // px per 1/60s frame
+  let camAnim = null; // { t0, dur, from, to }
   const invalidate = () => { dirty = true; };
   if (renderer.quality !== "low") {
     const skies = renderer.loadSkies(new URL("hdri/", import.meta.url).href).then(invalidate);
@@ -618,12 +621,17 @@ async function main() {
   /** Test/debug: set orbit camera pose (target xz, yaw, pitch, distance). */
   window.__vuCameraPose = (tx, tz, yaw, pitch, distance) => {
     if (typeof exp.vm_camera_pose !== "function") return false;
+    // Cancel inertia / focus tweens so the pose sticks for the next pick/deselect.
+    camAnim = null;
+    orbitInertia.active = false;
     const ok = !!exp.vm_camera_pose(handle, tx, tz, yaw, pitch, distance);
     publishCamera();
     return ok;
   };
   window.__vuCameraLook = (tx, ty, tz, yaw, pitch, distance) => {
     if (typeof exp.vm_camera_look !== "function") return false;
+    camAnim = null;
+    orbitInertia.active = false;
     const ok = !!exp.vm_camera_look(handle, tx, ty, tz, yaw, pitch, distance);
     publishCamera();
     return ok;
@@ -1135,8 +1143,6 @@ async function main() {
   const ORBIT_MIN_PITCH = 0.12;
   const ORBIT_MAX_PITCH = 1.45;
   let orbitVel = { x: 0, y: 0, t: 0 }; // px/ms EMA while one-finger dragging
-  let orbitInertia = { vx: 0, vy: 0, active: false }; // px per 1/60s frame
-  let camAnim = null; // { t0, dur, from, to }
 
   canvas.addEventListener("contextmenu", (e) => e.preventDefault());
 

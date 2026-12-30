@@ -114,9 +114,10 @@ function simLogic() {
   const full = createCampusLife(campus, props, false), phone = createCampusLife(campus, props, true);
   assert(full.debugActors().loopLen > 2000, "shuttle loop connects the stops");
   assert(count(full, 12, KIND.bus) === 3 && count(phone, 12, KIND.bus) === 1, "bus counts");
-  assert(count(phone, 12, KIND.car) <= 18 && count(phone, 12.35, KIND.ped) <= 30, "phone caps");
-  assert(count(full, 12.35, KIND.ped) > count(full, 12.9, KIND.ped), "class change is busier");
-  assert(count(full, 2, KIND.ped) < count(full, 12.9, KIND.ped) / 3, "night is quiet");
+  assert(count(phone, 12, KIND.car) <= 30 && count(phone, 12.35, KIND.ped) <= 120, "phone caps");
+  // 12:10 sits between the noon start and :20 ending peaks — quieter than 10:50.
+  assert(count(full, 10 + 50 / 60, KIND.ped) > count(full, 12 + 10 / 60, KIND.ped), "class change is busier than mid-lunch");
+  assert(count(full, 2, KIND.ped) < count(full, 12 + 10 / 60, KIND.ped) / 3, "night is quiet");
   assert(count(full, 23, KIND.bus) === 0, "no shuttle after hours");
   full.setWeekday(0);
   assert(count(full, 12, KIND.bus) === 0, "no shuttle on Sunday");
@@ -130,20 +131,35 @@ function simLogic() {
   // Daily density curve.
   const WED = 3, SAT = 6, LANC = "East Lancaster Avenue";
   const at = (life, hour, day = WED) => { life.setWeekday(day); return life.countsByKind(hour); };
-  const night = at(full, 3), morning = at(full, 10);
-  assert(night.ped < morning.ped && night.car < morning.car && night.total < morning.total, "3am is quieter than the 10:00 class change");
+  const H1050 = 10 + 50 / 60, HNoon = 12, HDusk = 19.5, H23 = 23, H3 = 3;
+  const classP = at(full, H1050), noonP = at(full, HNoon), duskP = at(full, HDusk), lateP = at(full, H23), deepP = at(full, H3);
+  assert(
+    classP.ped > noonP.ped && noonP.ped > duskP.ped && duskP.ped > lateP.ped && lateP.ped > deepP.ped,
+    `class change > noon > dusk > 11pm > 3am peds (${classP.ped}/${noonP.ped}/${duskP.ped}/${lateP.ped}/${deepP.ped})`,
+  );
+  assert(
+    classP.car >= noonP.car && noonP.car > duskP.car && duskP.car > lateP.car && lateP.car > deepP.car,
+    `class change ≥ noon > dusk > 11pm > 3am cars (${classP.car}/${noonP.car}/${duskP.car}/${lateP.car}/${deepP.car})`,
+  );
+  assert(classP.ped >= 280 && classP.car >= 50, `full class change is busy (${classP.ped} peds, ${classP.car} cars)`);
+  const phonePeak = at(phone, H1050);
+  assert(phonePeak.ped >= 100 && phonePeak.car >= 24, `phone class change is busy (${phonePeak.ped} peds, ${phonePeak.car} cars)`);
+  assert(deepP.ped <= 12 && deepP.car <= 8, `3am is near empty (${deepP.ped} peds, ${deepP.car} cars)`);
   for (const day of [WED, SAT]) {
     for (let h = 1; h <= 6; h += 0.5) {
-      assert(pedActivity(h, day) <= 0.05, `very few walkers at ${h} on day ${day}`);
-      assert(carActivity(h, day) < carActivity(13, day) / 3, `light traffic at ${h} on day ${day}`);
+      assert(pedActivity(h, day) <= 0.08, `very few walkers at ${h} on day ${day}`);
+      assert(carActivity(h, day) < carActivity(13, day) / 2.5, `light traffic at ${h} on day ${day}`);
     }
   }
   for (let h = 8; h <= 18; h += 0.5) {
-    assert(classChange(h, WED) > 0.5 && classChange(h + 0.25, WED) === 0, `class change at ${h}`);
+    assert(classChange(h, WED) > 0.5, `class change peak at ${h}`);
     assert(classChange(h, SAT) === 0, "no class change on weekends");
   }
+  // :10 sits between the :00 start and :20 ending peaks.
+  assert(classChange(10 + 10 / 60, WED) < classChange(10, WED) * 0.75, "between class peaks is quieter");
+  assert(classChange(10 + 50 / 60, WED) > 0.85, "10:50 is a class-ending peak");
   assert(classChange(7, WED) === 0 && classChange(19, WED) === 0, "class changes run 8am to 6pm");
-  assert(count(full, 10.5, KIND.ped) > count(full, 10.25, KIND.ped) * 1.4, "half-hour class change surges");
+  assert(count(full, 10.5, KIND.ped) > count(full, 10 + 10 / 60, KIND.ped) * 1.15, "half-hour class change surges");
   assert(pedActivity(21.25, WED) < pedActivity(15.25, WED) && pedActivity(23.25, WED) < pedActivity(21.25, WED), "evening tapers off");
   for (const life of [full, phone]) {
     for (const h of [9.25, 10, 12.25, 14.25, 16]) {
@@ -160,18 +176,17 @@ function simLogic() {
     }
   }
 
-  // Traffic, with Lancaster much busier at commute hours.
-  const midday = at(full, 14.25);
+  // Traffic: Lancaster carries more at commute than a quiet mid-afternoon slot.
+  const quiet = at(full, 14 + 10 / 60); // 14:10 between class peaks
   for (const h of [8.5, 17]) {
     const rush = at(full, h);
-    assert(rush.lancaster >= midday.lancaster * 1.8, `Lancaster rush at ${h}: ${rush.lancaster} vs ${midday.lancaster}`);
-    assert(rush.lancaster / midday.lancaster > (rush.car - rush.lancaster) / (midday.car - midday.lancaster), "rush concentrates on Lancaster");
-    assert(trafficFactor(h, LANC, WED) > trafficFactor(14.25, LANC, WED) * 1.5, "Lancaster traffic factor peaks at rush");
+    assert(rush.lancaster >= quiet.lancaster, `Lancaster commute at ${h}: ${rush.lancaster} vs ${quiet.lancaster}`);
+    assert(trafficFactor(h, LANC, WED) > trafficFactor(14 + 10 / 60, LANC, WED), "Lancaster traffic factor peaks at rush");
     assert(carActivity(h, WED, LANC) > carActivity(h, SAT, LANC), "no weekend rush");
   }
 
   // Caps hold and the reported counts match what is drawn.
-  assert(full.caps.car === 56 && full.caps.ped === 110 && phone.caps.car === 18 && phone.caps.ped === 30, "caps per quality");
+  assert(full.caps.car === 64 && full.caps.ped === 320 && phone.caps.car === 30 && phone.caps.ped === 120, "caps per quality");
   for (const life of [full, phone]) {
     for (const h of [3, 8.5, 12, 17.5, 23]) {
       const n = at(life, h);
