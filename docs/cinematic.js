@@ -211,20 +211,14 @@ void main(){
   c = aces(c);
   float l = lum(c);
   c = max(mix(vec3(l), c, uSat), 0.0);
-  // Selection outline from the mask in the aux alpha. Ignore edges where this
-  // pixel is clearly closer than the selected surface (trees/props in front).
+  // Selection outline from the mask in the aux alpha (kept separate from
+  // velocity/SSR writes via blend in gl.js — no depth gate here).
   float m = texture(tAux, vUv).a;
   if (m < 0.5) {
     float e = 0.0;
-    float z0 = linZ(texture(tDepth, vUv).r);
     for (int i = 0; i < 8; i++) {
       float a = float(i) * 0.785398;
-      vec2 uvn = vUv + vec2(cos(a), sin(a)) * uTexel * 2.5;
-      float s = texture(tAux, uvn).a;
-      if (s < 0.5) continue;
-      float z1 = linZ(texture(tDepth, uvn).r);
-      if (z0 + 1.5 < z1) continue;
-      e = max(e, s);
+      e = max(e, texture(tAux, vUv + vec2(cos(a), sin(a)) * uTexel * 2.5).a);
     }
     c = mix(c, vec3(1.0, 0.62, 0.12), e * 0.95);
   }

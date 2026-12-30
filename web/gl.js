@@ -1309,9 +1309,10 @@ export function createRenderer(canvas, options = {}) {
       P.mesh.f("uPull", 0);
       drawGeo(solid);
 
-      // Skip aux while drawing movers/trees so foliage cannot clear building pick.
-      // Grade also ignores outline edges on nearer occluders (see cinematic.js).
-      gl.drawBuffers([gl.COLOR_ATTACHMENT0, gl.NONE]);
+      // Actors write velocity (aux.rg) and trees clear refl (aux.b) under foliage, but
+      // both must preserve selection (aux.a). RGB replace + keep dest alpha.
+      gl.enable(gl.BLEND);
+      gl.blendFuncSeparate(gl.ONE, gl.ZERO, gl.ZERO, gl.ONE);
       common(P.actor);
       drawActors(fixedSet);
       drawActors(movingSet);
@@ -1320,7 +1321,7 @@ export function createRenderer(canvas, options = {}) {
         gl.bindVertexArray(trees.vao);
         gl.drawArraysInstanced(gl.TRIANGLES, 0, trees.count, trees.n);
       }
-      gl.drawBuffers([gl.COLOR_ATTACHMENT0, gl.COLOR_ATTACHMENT1]);
+      gl.disable(gl.BLEND);
       if (fx && full && cam.dist < 250) {
         const data = updateParticles(dt, cam.target, sunC);
         gl.bindBuffer(gl.ARRAY_BUFFER, parts.vbo);
