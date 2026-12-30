@@ -33,10 +33,12 @@ Blood cannot drive a full PBR campus renderer through `ui.web` today (that packa
 
 - Orbit, pan (shift-drag), and zoom with mouse and touch (including Safari)
 - Main, south, and west campus plus the Commons from OpenStreetMap footprints, paths, roads, rail, greens, water, plazas, and stadium bowl (Cabrini campus in Radnor is out of scope)
+- Dynamic Villanova time-of-day lighting: Blood computes real sun azimuth/elevation from campus coordinates; WebGL shading, cast shadows, sky/ambient, and night windows follow it. Default is live America/New_York time; scrub with the compact clock control or `?time=HH:MM` (optional `?date=YYYY-MM-DD` for testing)
 - Click/tap a named building for name, category, height, and curated sourced facts when available
 - Search + category filter (landmark-aware building list)
 - Walking directions between buildings along OSM footways (simplified steps whose distances sum to the total)
 - Ear-clipped roofs for concave footprints; landmark massing for the church, Finneran Pavilion, and stadium
+- Roof labels for every named building (collision + zoom LOD)
 
 ## Build
 

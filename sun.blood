@@ -1,0 +1,145 @@
+/// NOAA / Meeus solar position for Villanova (or any lat/lon).
+/// Azimuth: degrees clockwise from true north.
+/// Elevation: degrees above the horizon (apparent, with refraction).
+/// World direction uses campus axes: +X east, +Y up, +Z south.
+namespace villanova_map
+
+pub const VILLANOVA_LAT_DEG: f64 = 40.03598
+pub const VILLANOVA_LON_DEG: f64 = -75.34329
+
+pub struct SunPosition {
+    pub azimuth_deg: f64
+    pub elevation_deg: f64
+    pub elevation_geometric: f64
+    pub dir_x: f32
+    pub dir_y: f32
+    pub dir_z: f32
+}
+
+/// `utc_hour` is fractional hours past midnight UTC (e.g. 17.5 = 17:30).
+pub fn sun_position(lat_deg: f64, lon_deg: f64, year: i32, month: i32, day: i32, utc_hour: f64) -> SunPosition {
+    let jd = julian_day(year, month, day, utc_hour)
+    let t = (jd - 2451545.0) / 36525.0
+
+    let l0 = std.f64.rem_euclid(280.46646 + t * (36000.76983 + t * 0.0003032), 360.0)
+    let m = 357.52911 + t * (35999.05029 - 0.0001537 * t)
+    let e = 0.016708634 - t * (0.000042037 + 0.0000001267 * t)
+
+    let mr = deg_to_rad(m)
+    let c = std.f64.sin(mr) * (1.914602 - t * (0.004817 + 0.000014 * t))
+        + std.f64.sin(2.0 * mr) * (0.019993 - 0.000101 * t)
+        + std.f64.sin(3.0 * mr) * 0.000289
+    let sun_true_long = l0 + c
+    let omega = 125.04 - 1934.136 * t
+    let sun_app_long = sun_true_long - 0.00569 - 0.00478 * std.f64.sin(deg_to_rad(omega))
+
+    let obliq = 23.0 + (26.0 + (21.448 - t * (46.815 + t * (0.00059 - t * 0.001813))) / 60.0) / 60.0
+    let obliq_c = obliq + 0.00256 * std.f64.cos(deg_to_rad(omega))
+    let sin_decl = std.f64.sin(deg_to_rad(obliq_c)) * std.f64.sin(deg_to_rad(sun_app_long))
+    let sun_decl = rad_to_deg(std.f64.asin(std.f64.clamp(sin_decl, -1.0, 1.0)))
+
+    let y = std.f64.tan(deg_to_rad(obliq_c / 2.0))
+    let y2 = y * y
+    let eq_time = 4.0 * rad_to_deg(
+        y2 * std.f64.sin(2.0 * deg_to_rad(l0))
+            - 2.0 * e * std.f64.sin(mr)
+            + 4.0 * e * y2 * std.f64.sin(mr) * std.f64.cos(2.0 * deg_to_rad(l0))
+            - 0.5 * y2 * y2 * std.f64.sin(4.0 * deg_to_rad(l0))
+            - 1.25 * e * e * std.f64.sin(2.0 * mr),
+    )
+
+    let minutes = utc_hour * 60.0
+    let true_solar = std.f64.rem_euclid(minutes + eq_time + 4.0 * lon_deg, 1440.0)
+    let ha = true_solar / 4.0 - 180.0
+
+    let lat_r = deg_to_rad(lat_deg)
+    let decl_r = deg_to_rad(sun_decl)
+    let ha_r = deg_to_rad(ha)
+    let cos_zen = std.f64.sin(lat_r) * std.f64.sin(decl_r)
+        + std.f64.cos(lat_r) * std.f64.cos(decl_r) * std.f64.cos(ha_r)
+    let zenith = rad_to_deg(std.f64.acos(std.f64.clamp(cos_zen, -1.0, 1.0)))
+    let elev_geo = 90.0 - zenith
+    let elev = elev_geo + refraction_deg(elev_geo)
+
+    let az = solar_azimuth_deg(lat_r, decl_r, zenith, ha)
+    let (dx, dy, dz) = sun_dir_world(az, elev)
+
+    SunPosition {
+        azimuth_deg: az,
+        elevation_deg: elev,
+        elevation_geometric: elev_geo,
+        dir_x: dx,
+        dir_y: dy,
+        dir_z: dz,
+    }
+}
+
+pub fn sun_position_villanova(year: i32, month: i32, day: i32, utc_hour: f64) -> SunPosition {
+    sun_position(VILLANOVA_LAT_DEG, VILLANOVA_LON_DEG, year, month, day, utc_hour)
+}
+
+/// Direction toward the sun in campus world space (+X east, +Y up, +Z south).
+priv fn sun_dir_world(azimuth_deg: f64, elevation_deg: f64) -> (f32, f32, f32) {
+    let az = deg_to_rad(azimuth_deg)
+    let el = deg_to_rad(elevation_deg)
+    let cel = std.f64.cos(el)
+    let dx = std.f64.sin(az) * cel
+    let dy = std.f64.sin(el)
+    // Azimuth 0° = north = −Z (because +Z is south).
+    let dz = -std.f64.cos(az) * cel
+    (dx.to_f32(), dy.to_f32(), dz.to_f32())
+}
+
+priv fn solar_azimuth_deg(lat_r: f64, decl_r: f64, zenith_deg: f64, ha_deg: f64) -> f64 {
+    let zen_r = deg_to_rad(zenith_deg)
+    let denom = std.f64.cos(lat_r) * std.f64.sin(zen_r)
+    let az: f64 = if std.f64.abs(denom) > 1.0e-12 {
+        let arg = ((std.f64.sin(lat_r) * std.f64.cos(zen_r)) - std.f64.sin(decl_r)) / denom
+        rad_to_deg(std.f64.acos(std.f64.clamp(arg, -1.0, 1.0)))
+    } else if lat_r > 0.0 {
+        0.0
+    } else {
+        180.0
+    }
+    if ha_deg > 0.0 {
+        std.f64.rem_euclid(az + 180.0, 360.0)
+    } else {
+        std.f64.rem_euclid(540.0 - az, 360.0)
+    }
+}
+
+/// Approximate atmospheric refraction in degrees (NOAA solar calculator).
+priv fn refraction_deg(elev_geo: f64) -> f64 {
+    let te = elev_geo
+    let arcsec: f64 = if te > 85.0 {
+        0.0
+    } else if te > 5.0 {
+        let t = std.f64.tan(deg_to_rad(te))
+        58.1 / t - 0.07 / (t * t * t) + 0.000086 / (t * t * t * t * t)
+    } else if te > -0.575 {
+        1735.0 + te * (-518.2 + te * (103.4 + te * (-12.79 + te * 0.711)))
+    } else {
+        -20.774 / std.f64.tan(deg_to_rad(te))
+    }
+    arcsec / 3600.0
+}
+
+/// Julian Day for Gregorian calendar (NOAA day spreadsheet, valid ~1901–2099).
+priv fn julian_day(year: i32, month: i32, day: i32, utc_hour: f64) -> f64 {
+    let y0 = year.to_f64()
+    let m0 = month.to_f64()
+    let d = day.to_f64() + utc_hour / 24.0
+    let y = if m0 <= 2.0 { y0 - 1.0 } else { y0 }
+    let m = if m0 <= 2.0 { m0 + 12.0 } else { m0 }
+    let a = std.f64.trunc(y / 100.0)
+    let b = 2.0 - a + std.f64.trunc(a / 4.0)
+    std.f64.trunc(365.25 * (y + 4716.0)) + std.f64.trunc(30.6001 * (m + 1.0)) + d + b - 1524.5
+}
+
+priv fn deg_to_rad(d: f64) -> f64 {
+    d * (std.f64.PI / 180.0)
+}
+
+priv fn rad_to_deg(r: f64) -> f64 {
+    r * (180.0 / std.f64.PI)
+}

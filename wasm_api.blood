@@ -296,6 +296,35 @@ pub fn vm_meta_json(handle: u64, mut out: [u8]) -> u32 {
     copy_str_bytes(s, mut out)
 }
 
+/// Solar position at Villanova for a UTC civil time.
+/// `out`: [azimuth_deg, elevation_deg, dir_x, dir_y, dir_z] (f32).
+/// Uses campus origin lat/lon from the loaded App.
+@export("vm_sun_position")
+pub fn vm_sun_position(
+    handle: u64,
+    year: i32,
+    month: i32,
+    day: i32,
+    hour: f32,
+    minute: f32,
+    second: f32,
+    mut out: [f32],
+) -> bool {
+    if out.len() < 5 || month < 1 || month > 12 || day < 1 || day > 31 {
+        return false
+    }
+    let .Some(a) = std.hot.try_box_take<App>(handle) else { return false }
+    defer { std.hot.box_put<App>(handle, move a) }
+    let utc_hour = hour.to_f64() + minute.to_f64() / 60.0 + second.to_f64() / 3600.0
+    let s = sun_position(a.campus.meta.origin_lat, a.campus.meta.origin_lon, year, month, day, utc_hour)
+    out[0] = s.azimuth_deg.to_f32()
+    out[1] = s.elevation_deg.to_f32()
+    out[2] = s.dir_x
+    out[3] = s.dir_y
+    out[4] = s.dir_z
+    true
+}
+
 priv fn copy_str_bytes(s: str, mut out: [u8]) -> u32 {
     let n = s.len()
     if out.len() < n {

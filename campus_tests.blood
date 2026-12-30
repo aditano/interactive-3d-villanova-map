@@ -306,6 +306,42 @@ test "campus named buildings have unique names" {
     }
 }
 
+test "Villanova summer solstice sunrise elevation near horizon" {
+    // 2024-06-21 05:35 America/New_York (EDT, UTC−4) = 09:35 UTC.
+    // NOAA-style reference: elev ≈ 0°, azimuth ≈ 58° (NE).
+    let s = sun_position_villanova(2024, 6, 21, 9.0 + 35.0 / 60.0)
+    assert std.f64.abs(s.elevation_deg) < 0.6
+    assert s.azimuth_deg > 50.0
+    assert s.azimuth_deg < 70.0
+}
+
+test "Villanova summer solstice solar noon is south and high" {
+    // 2024-06-21 13:03 America/New_York = 17:03 UTC.
+    // NOAA-style reference: elev ≈ 73.4°, azimuth ≈ 180°.
+    let s = sun_position_villanova(2024, 6, 21, 17.0 + 3.0 / 60.0)
+    assert s.elevation_deg > 70.0
+    assert s.elevation_deg < 76.0
+    assert std.f64.abs(s.azimuth_deg - 180.0) < 5.0
+    assert s.dir_y > 0.9
+}
+
+test "Villanova summer solstice sunset elevation near horizon" {
+    // 2024-06-21 20:33 America/New_York = 2024-06-22 00:33 UTC.
+    let s = sun_position_villanova(2024, 6, 22, 0.0 + 33.0 / 60.0)
+    assert std.f64.abs(s.elevation_deg) < 0.6
+    assert s.azimuth_deg > 290.0
+    assert s.azimuth_deg < 315.0
+}
+
+test "Villanova winter solstice solar noon is lower" {
+    // 2024-12-21 12:00 America/New_York (EST, UTC−5) = 17:00 UTC.
+    // NOAA-style reference: elev ≈ 26.6°, azimuth ≈ 180°.
+    let s = sun_position_villanova(2024, 12, 21, 17.0)
+    assert s.elevation_deg > 24.0
+    assert s.elevation_deg < 29.0
+    assert std.f64.abs(s.azimuth_deg - 180.0) < 5.0
+}
+
 test "label anchors lie inside named footprints" {
     provide { std.sys.Host } {
         let text = std.sys.Fs.read_text("data/campus.min.json")?

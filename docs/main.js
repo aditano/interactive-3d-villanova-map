@@ -8,9 +8,64 @@ import {
   readJson,
   readViewProj,
   readRouteInfo,
+  readSunPosition,
   asI32,
 } from "./glue.js";
 import { createRenderer } from "./gl.js";
+
+const NY_TZ = "America/New_York";
+
+function nyParts(date = new Date()) {
+  const parts = Object.fromEntries(
+    new Intl.DateTimeFormat("en-US", {
+      timeZone: NY_TZ,
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+      hour: "2-digit",
+      minute: "2-digit",
+      second: "2-digit",
+      hourCycle: "h23",
+    })
+      .formatToParts(date)
+      .filter((p) => p.type !== "literal")
+      .map((p) => [p.type, p.value]),
+  );
+  return {
+    year: Number(parts.year),
+    month: Number(parts.month),
+    day: Number(parts.day),
+    hour: Number(parts.hour),
+    minute: Number(parts.minute),
+    second: Number(parts.second),
+  };
+}
+
+/** Convert a civil America/New_York wall time to a UTC Date. */
+function nyWallToUtcDate(year, month, day, hour, minute, second = 0) {
+  const utcGuess = new Date(Date.UTC(year, month - 1, day, hour, minute, second));
+  const shown = nyParts(utcGuess);
+  const asShown = Date.UTC(shown.year, shown.month - 1, shown.day, shown.hour, shown.minute, shown.second);
+  const desired = Date.UTC(year, month - 1, day, hour, minute, second);
+  return new Date(utcGuess.getTime() + (desired - asShown));
+}
+
+function parseTimeParam(raw) {
+  if (!raw) return null;
+  const m = String(raw).trim().match(/^(\d{1,2}):(\d{2})$/);
+  if (!m) return null;
+  const hh = Number(m[1]);
+  const mm = Number(m[2]);
+  if (hh < 0 || hh > 23 || mm < 0 || mm > 59) return null;
+  return hh * 60 + mm;
+}
+
+function formatHm(minutes) {
+  const m = ((minutes % 1440) + 1440) % 1440;
+  const hh = Math.floor(m / 60);
+  const mm = m % 60;
+  return `${String(hh).padStart(2, "0")}:${String(mm).padStart(2, "0")}`;
+}
 
 function $(id) {
   return document.getElementById(id);
@@ -588,8 +643,127 @@ async function main() {
   }
   status("");
 
-  function frame() {
+  // --- Villanova time-of-day (America/New_York), live by default ---
+  const todClock = $("tod-clock");
+  const todScrub = $("tod-scrub");
+  const todLiveBtn = $("tod-live");
+  let liveTime = true;
+  let scrubMinutes = nyParts().hour * 60 + nyParts().minute;
+  /** Optional YYYY-MM-DD override (America/New_York calendar day) for testing. */
+  let dateOverride = null;
+  const urlParams = new URL(location.href).searchParams;
+  const urlTime = parseTimeParam(urlParams.get("time"));
+  const urlDate = String(urlParams.get("date") || "").trim();
+  if (/^\d{4}-\d{2}-\d{2}$/.test(urlDate)) {
+    const [yy, mm, dd] = urlDate.split("-").map(Number);
+    dateOverride = { year: yy, month: mm, day: dd };
+  }
+  if (urlTime != null) {
+    liveTime = false;
+    scrubMinutes = urlTime;
+  }
+  if (todScrub) todScrub.value = String(scrubMinutes);
+
+  function setLive(on) {
+    liveTime = !!on;
+    todLiveBtn?.classList.toggle("is-live", liveTime);
+    if (liveTime) {
+      const p = nyParts();
+      scrubMinutes = p.hour * 60 + p.minute;
+      if (todScrub) todScrub.value = String(scrubMinutes);
+      const url = new URL(location.href);
+      url.searchParams.delete("time");
+      history.replaceState(null, "", url.pathname + url.search + url.hash);
+    }
+  }
+
+  todLiveBtn?.addEventListener("click", () => setLive(true));
+  todScrub?.addEventListener("input", () => {
+    liveTime = false;
+    todLiveBtn?.classList.remove("is-live");
+    scrubMinutes = Number(todScrub.value) | 0;
+    const url = new URL(location.href);
+    url.searchParams.set("time", formatHm(scrubMinutes));
+    history.replaceState(null, "", url.pathname + url.search + url.hash);
+  });
+
+  function currentNyCivil() {
+    if (liveTime) return nyParts();
+    const today = dateOverride || nyParts();
+    const hh = Math.floor(scrubMinutes / 60);
+    const mm = scrubMinutes % 60;
+    return {
+      year: today.year,
+      month: today.month,
+      day: today.day,
+      hour: hh,
+      minute: mm,
+      second: 0,
+    };
+  }
+
+  function syncSunLighting() {
+    const civil = currentNyCivil();
+    const utc = nyWallToUtcDate(
+      civil.year,
+      civil.month,
+      civil.day,
+      civil.hour,
+      civil.minute,
+      civil.second,
+    );
+    const sun = readSunPosition(
+      exp,
+      handle,
+      utc.getUTCFullYear(),
+      utc.getUTCMonth() + 1,
+      utc.getUTCDate(),
+      utc.getUTCHours(),
+      utc.getUTCMinutes(),
+      utc.getUTCSeconds(),
+    );
+    let lighting = null;
+    if (sun) {
+      lighting = renderer.setSun({ dir: sun.dir, elevation: sun.elevation });
+      window.__vuSun = {
+        azimuth: sun.azimuth,
+        elevation: sun.elevation,
+        dir: sun.dir,
+        ny: `${formatHm(civil.hour * 60 + civil.minute)}`,
+        live: liveTime,
+      };
+    }
+    if (todClock) {
+      const label = formatHm(civil.hour * 60 + civil.minute);
+      todClock.textContent = label;
+      todClock.dateTime = `${civil.year}-${String(civil.month).padStart(2, "0")}-${String(civil.day).padStart(2, "0")}T${label}:00`;
+    }
+    if (todScrub && liveTime) {
+      const mins = civil.hour * 60 + civil.minute;
+      if (Number(todScrub.value) !== mins) todScrub.value = String(mins);
+      scrubMinutes = mins;
+    }
+    todLiveBtn?.classList.toggle("is-live", liveTime);
+    if (lighting?.phase) {
+      document.body.dataset.tod = lighting.phase;
+    }
+    return lighting;
+  }
+
+  setLive(liveTime);
+  syncSunLighting();
+
+  let lastSunSync = 0;
+  function frame(now) {
     syncViewport();
+    // Live clock: refresh sun about once per second; scrub updates immediately via input.
+    if (liveTime && now - lastSunSync > 1000) {
+      syncSunLighting();
+      lastSunSync = now;
+    } else if (!liveTime && now - lastSunSync > 50) {
+      syncSunLighting();
+      lastSunSync = now;
+    }
     const vp = readViewProj(exp, handle);
     if (vp) {
       renderer.draw(new Float32Array(vp), selected >= 0 ? selected + 1 : 0);
