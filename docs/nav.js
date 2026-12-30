@@ -1,7 +1,7 @@
 /** Tap recognition and helpers for Go navigation. */
 
-export const TAP_SLOP_PX = 8;
-export const TAP_MAX_MS = 300;
+export const TAP_SLOP_PX = 10;
+export const TAP_MAX_MS = 250;
 export const WALK_SPEED_MPS = 1.4;
 
 /**

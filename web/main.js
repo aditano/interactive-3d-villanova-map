@@ -1098,12 +1098,120 @@ async function main() {
     return { x: e.clientX - rect.left, y: e.clientY - rect.top };
   }
 
-  // Mouse: left-drag pans, right-drag orbits. Touch: one-finger orbits (unchanged).
+  // Mouse: left-drag pans, right-drag orbits.
+  // Touch: one-finger orbits (with inertia); tap focuses; two-finger pinch/twist/pan.
   const taps = createTapTracker();
   const fingers = new Set();
-  let pinchDist = 0;
-  let pinchPanning = false;
+  let twoFinger = null; // active two-finger gesture state
+  const PAN_DEAD_PX = 12;
+  const ORBIT_MIN_PITCH = 0.12;
+  const ORBIT_MAX_PITCH = 1.45;
+  let orbitVel = { x: 0, y: 0, t: 0 }; // px/ms EMA while one-finger dragging
+  let orbitInertia = { vx: 0, vy: 0, active: false }; // px per 1/60s frame
+  let camAnim = null; // { t0, dur, from, to }
+
   canvas.addEventListener("contextmenu", (e) => e.preventDefault());
+
+  function getOrbitPose() {
+    const cam = currentCamera();
+    if (!cam?.eye || !cam?.target) return null;
+    const dx = cam.eye[0] - cam.target[0];
+    const dy = cam.eye[1] - cam.target[1];
+    const dz = cam.eye[2] - cam.target[2];
+    const distance = Math.hypot(dx, dy, dz) || Number(exp.vm_camera_distance(handle)) || 480;
+    const pitch = Math.asin(Math.min(1, Math.max(-1, dy / distance)));
+    const yaw = Math.atan2(dx, dz);
+    return { tx: cam.target[0], tz: cam.target[2], yaw, pitch, distance };
+  }
+
+  function setOrbitPose(p) {
+    if (!p || typeof exp.vm_camera_pose !== "function") return;
+    const pitch = Math.min(ORBIT_MAX_PITCH, Math.max(ORBIT_MIN_PITCH, p.pitch));
+    exp.vm_camera_pose(handle, p.tx, p.tz, p.yaw, pitch, p.distance);
+  }
+
+  function easeOutCubic(t) {
+    const u = 1 - Math.min(1, Math.max(0, t));
+    return 1 - u * u * u;
+  }
+
+  function lerpPose(a, b, t) {
+    let dyaw = b.yaw - a.yaw;
+    while (dyaw > Math.PI) dyaw -= Math.PI * 2;
+    while (dyaw < -Math.PI) dyaw += Math.PI * 2;
+    return {
+      tx: a.tx + (b.tx - a.tx) * t,
+      tz: a.tz + (b.tz - a.tz) * t,
+      yaw: a.yaw + dyaw * t,
+      pitch: a.pitch + (b.pitch - a.pitch) * t,
+      distance: a.distance + (b.distance - a.distance) * t,
+    };
+  }
+
+  function startCamAnim(from, to, dur = 400) {
+    if (!from || !to) return;
+    camAnim = { t0: performance.now(), dur, from, to };
+    orbitInertia.active = false;
+    dirty = true;
+  }
+
+  function applyOrbitPixels(dx, dy) {
+    const p = getOrbitPose();
+    if (!p) return;
+    p.yaw -= dx * 0.005;
+    p.pitch += dy * 0.004;
+    setOrbitPose(p);
+  }
+
+  function tickCameraMotion(now, dt) {
+    let moving = false;
+    if (camAnim) {
+      const u = easeOutCubic((now - camAnim.t0) / camAnim.dur);
+      setOrbitPose(lerpPose(camAnim.from, camAnim.to, u));
+      if (u >= 1) camAnim = null;
+      else moving = true;
+    }
+    if (orbitInertia.active) {
+      const step = Math.min(0.05, Math.max(0.001, dt));
+      const frames = step * 60;
+      applyOrbitPixels(orbitInertia.vx * frames, orbitInertia.vy * frames);
+      const damp = Math.pow(0.90, frames);
+      orbitInertia.vx *= damp;
+      orbitInertia.vy *= damp;
+      if (Math.hypot(orbitInertia.vx, orbitInertia.vy) < 0.15) orbitInertia.active = false;
+      else moving = true;
+    }
+    if (moving) {
+      dirty = true;
+      publishCamera();
+    }
+    return moving;
+  }
+  window.__vuTickCameraMotion = tickCameraMotion;
+  window.__vuOrbitPose = getOrbitPose;
+
+  function focusGroundAnimated(gx, gz) {
+    const from = getOrbitPose();
+    if (!from) return;
+    startCamAnim(from, { ...from, tx: gx, tz: gz }, 400);
+  }
+
+  function selectBuildingAnimated(i) {
+    const from = getOrbitPose();
+    go = null;
+    detailsOverRoute = hasRoute && !isPhone();
+    openSheet();
+    exp.vm_select(handle, i | 0);
+    selected = asI32(exp.vm_selected(handle));
+    const to = getOrbitPose();
+    if (from && to) {
+      setOrbitPose(from);
+      startCamAnim(from, to, 400);
+    }
+    publishCamera();
+    updateDetails();
+    renderList();
+  }
 
   function handleTap(p) {
     const hit = asI32(exp.vm_pick(handle, p.x, p.y));
@@ -1114,24 +1222,30 @@ async function main() {
       if (g) goFromPoint(g.x, g.z, "Chosen spot");
       return;
     }
-    if (hit >= 0) { selectBuilding(hit); return; }
+    if (hit >= 0) { selectBuildingAnimated(hit); return; }
+    const { w, h } = cssSize();
+    const g = groundHit(currentCamera(), p.x, p.y, w, h, heightAt);
     if (selected >= 0) deselect();
     if (!isPhone()) closeDrawer();
+    if (g) focusGroundAnimated(g.x, g.z);
   }
 
   canvas.addEventListener("pointerdown", (e) => {
     const touch = e.pointerType !== "mouse";
     const p = pointerPos(e);
+    orbitInertia.active = false;
+    camAnim = null;
     if (touch) {
-      if (e.isPrimary && !pinchPanning) { fingers.clear(); taps.cancel(); }
+      if (e.isPrimary && !twoFinger) { fingers.clear(); taps.cancel(); }
       fingers.add(e.pointerId);
     } else {
       taps.cancel();
     }
-    if (pinchPanning || fingers.size > 1) { taps.spoil(); return; }
+    if (twoFinger || fingers.size > 1) { taps.spoil(); return; }
     taps.down(e.pointerId, p.x, p.y, e.timeStamp, { touch });
     if ((e.buttons & 2) !== 0 || (e.buttons & 4) !== 0) taps.spoil();
     try { canvas.setPointerCapture(e.pointerId); } catch { /* synthetic event */ }
+    orbitVel = { x: 0, y: 0, t: e.timeStamp || performance.now() };
     // mods: bit0 = pan (pinch), bit1 = force orbit (touch one-finger).
     let mods = 0;
     if (touch) mods = 2;
@@ -1139,10 +1253,23 @@ async function main() {
     exp.vm_pointer(handle, 0, p.x, p.y, e.buttons >>> 0, mods);
   });
   canvas.addEventListener("pointermove", (e) => {
-    if (!taps.owns(e.pointerId) || pinchPanning) return;
+    if (!taps.owns(e.pointerId) || twoFinger) return;
     const p = pointerPos(e);
     taps.move(e.pointerId, p.x, p.y);
     const touch = e.pointerType !== "mouse";
+    const now = e.timeStamp || performance.now();
+    const dt = Math.max(1, now - (orbitVel.t || now));
+    if (touch && orbitVel.t) {
+      // Blood last_x/y track deltas; recover approx dx/dy from velocity EMA seed.
+      const dx = (p.x - (orbitVel._x ?? p.x));
+      const dy = (p.y - (orbitVel._y ?? p.y));
+      const alpha = 0.4;
+      orbitVel.x = alpha * (dx / dt) + (1 - alpha) * orbitVel.x;
+      orbitVel.y = alpha * (dy / dt) + (1 - alpha) * orbitVel.y;
+    }
+    orbitVel.t = now;
+    orbitVel._x = p.x;
+    orbitVel._y = p.y;
     let mods = 0;
     if (touch) mods = 2;
     else if (e.shiftKey) mods = 1;
@@ -1153,65 +1280,123 @@ async function main() {
     fingers.delete(e.pointerId);
     if (!taps.owns(e.pointerId)) return;
     const p = pointerPos(e);
+    const touch = e.pointerType !== "mouse";
     const isTap = taps.up(e.pointerId, p.x, p.y, e.timeStamp);
-    if (!pinchPanning) exp.vm_pointer(handle, 5, p.x, p.y, 0, 0);
-    if (isTap && !pinchPanning && fingers.size === 0) handleTap(p);
+    if (!twoFinger) exp.vm_pointer(handle, 5, p.x, p.y, 0, 0);
+    if (isTap && !twoFinger && fingers.size === 0) {
+      handleTap(p);
+    } else if (touch && !twoFinger && fingers.size === 0) {
+      // One-finger drag release → smooth orbit inertia.
+      const speed = Math.hypot(orbitVel.x, orbitVel.y);
+      if (speed > 0.05) {
+        orbitInertia.vx = orbitVel.x * 16;
+        orbitInertia.vy = orbitVel.y * 16;
+        orbitInertia.active = true;
+        dirty = true;
+      }
+    }
     publishCamera();
   });
   canvas.addEventListener("pointercancel", (e) => {
     fingers.delete(e.pointerId);
     if (!taps.owns(e.pointerId)) return;
     taps.cancel();
-    if (!pinchPanning) exp.vm_pointer(handle, 5, 0, 0, 0, 0);
+    if (!twoFinger) exp.vm_pointer(handle, 5, 0, 0, 0, 0);
+    orbitInertia.active = false;
   });
   canvas.addEventListener("wheel", (e) => {
     e.preventDefault();
     taps.spoil();
+    camAnim = null;
+    orbitInertia.active = false;
     exp.vm_pointer(handle, 3, 0, e.deltaY, 0, 0);
     publishCamera();
   }, { passive: false });
 
-  // Two-finger pinch zoom + pan (touch).
-  function touchMidCanvas(touches) {
+  function touchPair(touches) {
     const rect = canvas.getBoundingClientRect();
     const a = touches[0];
     const b = touches[1];
+    const ax = a.clientX - rect.left, ay = a.clientY - rect.top;
+    const bx = b.clientX - rect.left, by = b.clientY - rect.top;
     return {
-      x: (a.clientX + b.clientX) * 0.5 - rect.left,
-      y: (a.clientY + b.clientY) * 0.5 - rect.top,
-      dist: Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY),
+      x: (ax + bx) * 0.5,
+      y: (ay + by) * 0.5,
+      dist: Math.hypot(ax - bx, ay - by),
+      angle: Math.atan2(by - ay, bx - ax),
     };
   }
+
   canvas.addEventListener("touchstart", (e) => {
     if (e.touches.length > 1) taps.spoil();
     if (e.touches.length === 2) {
-      const m = touchMidCanvas(e.touches);
-      pinchDist = m.dist;
-      // Begin pan mode (mods bit0); cancel any one-finger drag first.
-      exp.vm_pointer(handle, 5, m.x, m.y, 0, 0);
-      exp.vm_pointer(handle, 0, m.x, m.y, 1, 1);
-      pinchPanning = true;
-    }
-  }, { passive: true });
-  canvas.addEventListener("touchmove", (e) => {
-    if (e.touches.length !== 2) return;
-    taps.spoil();
-    const m = touchMidCanvas(e.touches);
-    if (pinchDist > 0) exp.vm_pointer(handle, 3, 0, (pinchDist - m.dist) * 2, 0, 0);
-    if (pinchPanning) exp.vm_pointer(handle, 1, m.x, m.y, 1, 1);
-    publishCamera();
-    pinchDist = m.dist;
-  }, { passive: true });
-  function endPinch(e) {
-    if (pinchPanning && e.touches.length < 2) {
+      camAnim = null;
+      orbitInertia.active = false;
+      // Cancel any one-finger Blood drag before starting the two-finger gesture.
       exp.vm_pointer(handle, 5, 0, 0, 0, 0);
-      publishCamera();
-      pinchPanning = false;
-      pinchDist = 0;
+      const m = touchPair(e.touches);
+      twoFinger = {
+        startMid: { x: m.x, y: m.y },
+        last: m,
+        panArmed: false,
+        panLive: false,
+      };
     }
+  }, { passive: true });
+
+  canvas.addEventListener("touchmove", (e) => {
+    if (e.touches.length !== 2 || !twoFinger) return;
+    taps.spoil();
+    const m = touchPair(e.touches);
+    const last = twoFinger.last;
+    const dDist = m.dist - last.dist;
+    const dAng = m.angle - last.angle;
+    const midMove = Math.hypot(m.x - last.x, m.y - last.y);
+    const scaleChange = Math.abs(dDist) / Math.max(last.dist, 1);
+    const pinching = scaleChange > 0.008;
+    const twisting = Math.abs(dAng) > 0.012;
+
+    if (Math.abs(dDist) > 0.4) {
+      exp.vm_pointer(handle, 3, 0, -dDist * 2.2, 0, 0);
+    }
+    if (Math.abs(dAng) > 0.002) {
+      const p = getOrbitPose();
+      if (p) {
+        p.yaw -= dAng;
+        setOrbitPose(p);
+      }
+    }
+
+    const fromStart = Math.hypot(m.x - twoFinger.startMid.x, m.y - twoFinger.startMid.y);
+    if (!twoFinger.panArmed && fromStart > PAN_DEAD_PX) twoFinger.panArmed = true;
+
+    // Pan from midpoint delta only when not fighting a clear pinch/twist.
+    if (twoFinger.panArmed && midMove > 0 && !(pinching || twisting)) {
+      if (!twoFinger.panLive) {
+        exp.vm_pointer(handle, 0, m.x, m.y, 1, 1);
+        twoFinger.panLive = true;
+      } else {
+        exp.vm_pointer(handle, 1, m.x, m.y, 1, 1);
+      }
+    } else if (twoFinger.panLive && (pinching || twisting)) {
+      // Freeze pan origin so releasing pinch does not jump.
+      exp.vm_pointer(handle, 5, 0, 0, 0, 0);
+      exp.vm_pointer(handle, 0, m.x, m.y, 1, 1);
+    }
+
+    twoFinger.last = m;
+    publishCamera();
+  }, { passive: true });
+
+  function endTwoFinger(e) {
+    if (!twoFinger) return;
+    if (e.touches.length >= 2) return;
+    if (twoFinger.panLive) exp.vm_pointer(handle, 5, 0, 0, 0, 0);
+    twoFinger = null;
+    publishCamera();
   }
-  canvas.addEventListener("touchend", endPinch);
-  canvas.addEventListener("touchcancel", endPinch);
+  canvas.addEventListener("touchend", endTwoFinger);
+  canvas.addEventListener("touchcancel", endTwoFinger);
 
   window.addEventListener("resize", () => {
     syncViewport();
@@ -1386,10 +1571,12 @@ async function main() {
       lastScrubSynced = scrubMinutes;
       lastSunSync = now;
     }
+    const dtMotion = lastSimNow ? (now - lastSimNow) / 1000 : 0.016;
+    const camMoving = tickCameraMotion(now, dtMotion);
     const cam = publishCamera();
     if (!cam || manual) return;
-    const dt = lastSimNow ? (now - lastSimNow) / 1000 : 0.016;
-    const animated = simEnabled || (cineEnabled && renderer.quality === "full");
+    const dt = dtMotion;
+    const animated = simEnabled || (cineEnabled && renderer.quality === "full") || camMoving;
     if (!animated && !dirty) return;
     // Software rasterisers only redraw on demand or a few times a second.
     if (renderer.quality === "low" && !dirty && dt < 2) return;
