@@ -86,3 +86,17 @@ New structures are appended after the existing buildings and carry a `label` wit
 | main_west | (-211, 27) Simpson Hall | Footprint kept. **UNVERIFIED**: the 3 m eastward extension may be roof lean | DVRPC 2025 |
 | main_east | (492, 56) | White stair house at the west corner of the Lower Bartley garage | DVRPC 2025 |
 | commons | (-59, 208) | Shelter on the north platform | OSM way 427870463 |
+
+## Roofs
+
+Custom roofs replace the generic extrusion through `shells`. Buildings that carry a multi-wing model are skipped. Heights of individual roof masses are estimates from shadows and oblique appearance in the imagery.
+
+| Finding | Location | Change | Source |
+|---|---|---|---|
+| Rank 22 | (100, 210) the Commons | White flat decks inside grey mansard slopes, with dormers, rooftop units and the McGuinn cupola. `commons_roof` applies to any building named "Commons" or aliased "The Commons", and adjoining halls share one continuous roof | DVRPC 2025, Google |
+| athletics | (353, 323) Mullen Center | Several roof masses: recessed central court, fly tower, raised pitched wings on the east and south-east, lobby terrace | Google, DVRPC 2025 |
+| south | (285, 356) Ithan Garage | Top deck with stall rows, two sunken ramp lanes, stair towers and illustrative parked cars | DVRPC 2025 |
+| south | (14, 535) Good Counsel Hall | Flat white roof with equipment | DVRPC 2025 |
+| south | (175, 593) Caughlin, (124, 622) McGuire, (239, 505) St. Monica, (238, 560) St. Katharine | Flat roofs with screened equipment wells | DVRPC 2025 |
+| main_west | (-509, 98) Kennedy Hall | Flat white roof. Footprint kept; **UNVERIFIED**: the larger OSM outline may reflect roof lean | DVRPC 2025 |
+| south, commons | Stanford, Donahue and Dougherty Halls | Left to the buildings stream, which rebuilds them as multi-wing models | |
