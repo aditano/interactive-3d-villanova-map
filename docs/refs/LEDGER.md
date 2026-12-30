@@ -1,6 +1,6 @@
 # Villanova campus reference ledger
 
-Generated 2026-12-30 16:09 UTC.
+Generated 2026-12-30 16:36 UTC.
 
 | building | image | date taken | date source | URL | used/rejected | why |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -68,8 +68,8 @@ Generated 2026-12-30 16:09 UTC.
 | Garey Hall | Google satellite tile z=20 (center) | unknown | aerial_year | https://www.google.com/maps | used | Supplemental current aerial; proprietary reference only. |
 | John and Joan Mullen Center for the Performing Arts | Google satellite tile z=20 (center) | unknown | aerial_year | https://www.google.com/maps | used | Supplemental current aerial; proprietary reference only. |
 | The Oreo (Awakening sculpture) | Google satellite tile z=20 (center) | unknown | aerial_year | https://www.google.com/maps | used | Supplemental current aerial; proprietary reference only. |
-| Mendel Field planting beds | DVRPC 2025 ortho crop (PASDA) — Mendel Field / Science Center | 2025 | aerial_year | https://www.pasda.psu.edu/uci/DataSummary.aspx?dataset=3224 | used | Thin mulch strips along the brick walk edge only; lawn oval stays grass. Rejects filled-ring exterior-only bake bug. |
-| Falvey Memorial Library planting beds | DVRPC 2025 ortho crop (PASDA) — Falvey terrace | 2025 | aerial_year | https://www.pasda.psu.edu/uci/DataSummary.aspx?dataset=3224 | used | South foundation mulch strip from 2025 aerial; not a filled terrace slab. |
-| Connelly Center planting beds | DVRPC 2025 ortho crop (PASDA) — Connelly apron | 2025 | aerial_year | https://www.pasda.psu.edu/uci/DataSummary.aspx?dataset=3224 | used | South entrance foundation strip traced from 2025 aerial. |
-| Bartley Hall planting beds | DVRPC 2025 ortho crop (PASDA) — Bartley courtyard edge | 2025 | aerial_year | https://www.pasda.psu.edu/uci/DataSummary.aspx?dataset=3224 | used | West foundation mulch strip from 2025 aerial. |
-| Oreo / Riley Ellipse planting beds | DVRPC 2025 ortho crop (PASDA) — Oreo plaza | 2025 | aerial_year | https://www.pasda.psu.edu/uci/DataSummary.aspx?dataset=3224 | used | Short mulch arcs around the sculpture; not a filled disk (hole-preserving map_poly). |
+| Falvey Memorial Library planting bed | DVRPC 2025 ortho crop (PASDA) — Falvey south foundation | 2025 | aerial_year | https://www.pasda.psu.edu/uci/DataSummary.aspx?dataset=3224 | used | Dark mulch strip along the south facade / entrance apron on the 2025 aerial. |
+| Connelly Center planting bed | DVRPC 2025 ortho crop (PASDA) — Connelly plaza edge | 2025 | aerial_year | https://www.pasda.psu.edu/uci/DataSummary.aspx?dataset=3224 | used | Thin mulch strip between the Connelly facade and the checkerboard plaza. |
+| Bartley Hall planting bed | DVRPC 2025 ortho crop (PASDA) — Bartley west foundation | 2025 | aerial_year | https://www.pasda.psu.edu/uci/DataSummary.aspx?dataset=3224 | used | Dark mulch strip along the west facade between wall and brick walk. |
+| Mendel Field planting beds (removed) | DVRPC 2025 ortho crop (PASDA) — Mendel Science Center / field | 2025 | aerial_year | https://www.pasda.psu.edu/uci/DataSummary.aspx?dataset=3224 | rejected | Prior arcs were guessed buffers around the lawn, not traced beds. Aerial shows brick walk ring and grass — no discrete mulch arcs to model. |
+| Oreo / Riley Ellipse planting beds (removed) | DVRPC 2025 ortho crop (PASDA) — Oreo plaza | 2025 | aerial_year | https://www.pasda.psu.edu/uci/DataSummary.aspx?dataset=3224 | rejected | Prior ring arcs were invented. Aerial shows plaza/tree pits and foundation strips on nearby buildings, not a mulch ring around the sculpture. |
