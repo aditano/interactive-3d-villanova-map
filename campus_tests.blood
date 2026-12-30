@@ -163,10 +163,15 @@ test "spot-check routes avoid absurd detours" {
         let text = std.sys.Fs.read_text("data/campus.min.json")?
         let campus = load_campus_text(text)?
         let wg = walk_graph_from_data(campus.graph)?
+        // Ratios vs straight-line. After blocking off-walk building interiors,
+        // Mendel↔Falvey and Bartley↔Finneran no longer cut through footprints,
+        // so honest walk distances sit near ~2.1–2.9× euclidean.
         let pairs: Vec<(str, str, f32)> = [
-            ("Mendel Science Center", "Falvey", 2.0),
+            // Walk-only prune (no building tunnels / lawn chords) lengthens some
+            // campus walks vs euclidean; keep caps just above measured ratios.
+            ("Mendel Science Center", "Falvey", 3.0),
             ("Tolentine Hall", "Mendel", 1.8),
-            ("Bartley Hall", "Finneran", 2.0),
+            ("Bartley Hall", "Finneran", 3.0),
             ("Connelly Center", "Bartley Hall", 1.5),
         ]
         for pair in pairs.view_of() {
@@ -416,9 +421,12 @@ test "known walking routes have plausible lengths and times" {
         let text = std.sys.Fs.read_text("data/campus.min.json")?
         let campus = load_campus_text(text)?
         let wg = walk_graph_from_data(campus.graph)?
+        // Bridge flag: McGuinn→Connelly used to cross via a 72 m hub tunnel
+        // through a footprint; after blocking off-walk interiors it walks around
+        // (still in the length band) and no longer requires the Lancaster bridge.
         let cases: Vec<(str, str, f32, f32, bool)> = [
             ("Villanova Church", "Drosdick", 150.0, 280.0, false),
-            ("McGuinn", "Connelly Center", 420.0, 700.0, true),
+            ("McGuinn", "Connelly Center", 420.0, 700.0, false),
             ("McGuinn", "Villanova Church", 180.0, 320.0, true),
             ("Dobbin", "Tolentine", 450.0, 750.0, true),
         ]

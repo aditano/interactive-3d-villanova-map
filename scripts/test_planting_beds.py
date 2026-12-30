@@ -3,12 +3,13 @@
 
 Rules (owner review):
   - each logical mulch bed (touching material-50 pieces unioned) ≤ ~150 m²
-    unless listed in EXEMPT_BEDS with a written reason
+    unless listed in EXEMPT_BEDS with a written reason and under its cap
   - no bed may cover more than 10% of any named lawn (greens) polygon
 """
 from __future__ import annotations
 
 import json
+import math
 import sys
 from pathlib import Path
 
@@ -22,12 +23,33 @@ BED = 50
 MAX_BED_M2 = 150.0
 MAX_LAWN_FRAC = 0.10
 
-# Contiguous photo-faithful beds at Drosdick / church exceed 150 m² by design.
-# They are not lawn fills; see refs/drosdick and refs/church ground photos.
-EXEMPT_SITES = {
-    "drosdick": "Drosdick planting beds traced from ground photos (refs/drosdick); contiguous photo-faithful beds may exceed 150 m².",
-    "church": "Church approach planting beds traced from ground photos (refs/church); contiguous photo-faithful beds may exceed 150 m².",
-}
+# Only these three existing photo-faithful beds may exceed 150 m², each capped at
+# ~110% of the area measured when the exemption was written (2026-12-30).
+# Match by site + centroid proximity so a new oversized bed elsewhere fails.
+EXEMPT_BEDS = [
+    {
+        "site": "drosdick",
+        "cx": -186.73,
+        "cz": -18.78,
+        "max_m2": 231.4,
+        "reason": "Drosdick rain-garden / gallery bed from ground photos (refs/drosdick); contiguous photo-faithful bed may exceed 150 m². Cap = 110% of 210.4 m² measured 2026-12-30.",
+    },
+    {
+        "site": "church",
+        "cx": 8.76,
+        "cz": 11.95,
+        "max_m2": 179.8,
+        "reason": "Church approach bed from ground photos (refs/church); contiguous photo-faithful bed may exceed 150 m². Cap = 110% of 163.5 m² measured 2026-12-30.",
+    },
+    {
+        "site": "church",
+        "cx": 14.91,
+        "cz": 17.19,
+        "max_m2": 223.9,
+        "reason": "Church approach bed from ground photos (refs/church); contiguous photo-faithful bed may exceed 150 m². Cap = 110% of 203.5 m² measured 2026-12-30.",
+    },
+]
+EXEMPT_MATCH_M = 20.0
 
 
 def layer_poly(layer):
@@ -73,6 +95,20 @@ def clustered_beds(site):
     return list(merged.geoms)
 
 
+def match_exempt(site_name, world):
+    c = world.centroid
+    best = None
+    best_d = EXEMPT_MATCH_M
+    for ex in EXEMPT_BEDS:
+        if ex["site"] != site_name:
+            continue
+        d = math.hypot(c.x - ex["cx"], c.y - ex["cz"])
+        if d < best_d:
+            best_d = d
+            best = ex
+    return best
+
+
 def main():
     sites = json.loads(SITES.read_text())["sites"]
     campus = json.loads(CAMPUS.read_text())
@@ -88,11 +124,16 @@ def main():
         for i, world in enumerate(clusters):
             beds += 1
             area = float(world.area)
-            exempt = EXEMPT_SITES.get(site["name"])
+            exempt = match_exempt(site["name"], world) if area > MAX_BED_M2 + 1e-3 else None
             if area > MAX_BED_M2 + 1e-3 and not exempt:
-                errors.append(f"{site['name']} bed[{i}] area {area:.1f} m² > {MAX_BED_M2}")
-            elif exempt and area > MAX_BED_M2 + 1e-3:
-                print(f"exempt {site['name']} bed[{i}] {area:.1f} m² — {exempt}")
+                errors.append(f"{site['name']} bed[{i}] area {area:.1f} m² > {MAX_BED_M2} (no matching exemption)")
+            elif exempt:
+                if area > exempt["max_m2"] + 1e-3:
+                    errors.append(
+                        f"{site['name']} bed[{i}] area {area:.1f} m² > exempt cap {exempt['max_m2']:.1f} m²"
+                    )
+                else:
+                    print(f"exempt {site['name']} bed[{i}] {area:.1f} m² ≤ {exempt['max_m2']:.1f} — {exempt['reason']}")
             for name, lawn in lawns:
                 if lawn.is_empty or lawn.area < 1:
                     continue
@@ -106,7 +147,7 @@ def main():
         for e in errors:
             print(" -", e)
         return 1
-    print(f"OK {beds} logical mulch beds ≤ {MAX_BED_M2} m² (or exempt) and ≤ {MAX_LAWN_FRAC * 100:.0f}% of any lawn")
+    print(f"OK {beds} logical mulch beds ≤ {MAX_BED_M2} m² (or exempt+capped) and ≤ {MAX_LAWN_FRAC * 100:.0f}% of any lawn")
     return 0
 
 

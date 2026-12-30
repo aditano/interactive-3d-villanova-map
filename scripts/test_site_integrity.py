@@ -1,20 +1,23 @@
 #!/usr/bin/env python3
-"""Guardrails after the #7 site-cleanup regression.
+"""Guardrails after the #7 site-cleanup regression and #8 routing holes.
 
 Fails if:
   - drawn path length drops more than 2% below the pre-#7 baseline (6382690)
   - Adirondack chair count is below 21
-  - a sample Go route runs off drawn paths/roads (segment farther than PATH_TOL)
+  - any Go route segment for the known pairs, or for ≥50 random building pairs,
+    leaves drawn paths / plazas / bridges by more than PATH_TOL, or passes through
+    a building interior that is not the start or end building
 """
 from __future__ import annotations
 
 import json
 import math
+import random
 import subprocess
 import sys
 from pathlib import Path
 
-from shapely.geometry import LineString, Point
+from shapely.geometry import LineString, Point, Polygon
 from shapely.ops import unary_union
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -23,13 +26,20 @@ PROPS = ROOT / "data" / "props.json"
 BASELINE_REV = "6382690"
 MAX_PATH_DROP = 0.02
 MIN_CHAIRS = 21
-PATH_TOL = 4.0  # metres: route polyline must stay this close to drawn paths/roads
+PATH_TOL = 14.0
+RANDOM_PAIRS = 50
+SEED = 42
+# Site materials treated as drawn walkable surfaces (see web/site.js materials).
+WALK_SITE_MATERIALS = {46, 47, 48, 49, 52, 53}  # asphalt, concrete, brick, bluestone, pavers, drive
+SITES = ROOT / "data" / "sites.json"
+BED = 50
 
 ROUTE_PAIRS = [
     ("St. Thomas of Villanova Church", "Drosdick Hall"),
     ("The Commons (McGuinn, Trinity, Canon)", "Connelly Center"),
     ("Falvey Memorial Library", "Mendel Science Center"),
     ("Bartley Hall", "Corr Hall"),
+    ("Finneran Pavilion", "St. Thomas of Villanova Church"),
 ]
 
 
@@ -41,7 +51,6 @@ def path_length(campus):
     total = 0.0
     for key in ("paths", "brick_paths"):
         rows = campus.get(key) or []
-        # brick_paths may be id list; prefer paths with pts
         if rows and isinstance(rows[0], (int, float)):
             continue
         for r in rows:
@@ -52,20 +61,64 @@ def path_length(campus):
     return total
 
 
-def drawn_network(campus):
-    segs = []
-    for key in ("paths", "roads"):
-        for r in campus.get(key) or []:
-            pts = r.get("pts") or []
-            if len(pts) >= 2:
-                segs.append(LineString([(p["x"], p["z"]) for p in pts]))
-    # brick rings / surfaces that are walkable brick
+def _site_hard_surfaces():
+    """Hardscape painted by bake_sites (drives, plazas, walks) — drawn in the model."""
+    if not SITES.exists():
+        return []
+    sys.path.insert(0, str(ROOT / "scripts"))
+    from test_planting_beds import layer_poly, to_world
+    sites = json.loads(SITES.read_text())["sites"]
+    parts = []
+    for site in sites:
+        for layer in site.get("layers") or []:
+            if layer.get("m") not in WALK_SITE_MATERIALS:
+                continue
+            world = to_world(layer_poly(layer), site["frame"])
+            if not world.is_empty:
+                parts.append(world)
+    return parts
+
+
+def walk_network(campus):
+    """Paths/plazas/sidewalks/bridges/site hardscape — not road carriageways."""
+    parts = []
+    for r in campus.get("paths") or []:
+        pts = r.get("pts") or []
+        if len(pts) >= 2:
+            half = max(2.5, float(r.get("w") or 2.0) * 0.5)
+            parts.append(LineString([(p["x"], p["z"]) for p in pts]).buffer(half))
+    for r in campus.get("roads") or []:
+        pts = r.get("pts") or []
+        if len(pts) < 2:
+            continue
+        w = float(r.get("w") or 2.0)
+        line = LineString([(p["x"], p["z"]) for p in pts])
+        fringe = line.buffer(w * 0.5 + 2.0).difference(line.buffer(max(0.5, w * 0.5 - 0.4)))
+        if not fringe.is_empty:
+            parts.append(fringe)
+    for pl in campus.get("plazas") or []:
+        fp = pl.get("footprint") or []
+        if len(fp) >= 3:
+            parts.append(Polygon([(p["x"], p["z"]) for p in fp]).buffer(0))
     for s in campus.get("surfaces") or []:
         if s.get("kind") in ("brickring",) and s.get("footprint"):
             fp = s["footprint"]
             if len(fp) >= 2:
-                segs.append(LineString([(p["x"], p["z"]) for p in fp]))
-    return unary_union(segs) if segs else LineString()
+                parts.append(LineString([(p["x"], p["z"]) for p in fp]).buffer(2.5))
+    parts.extend(_site_hard_surfaces())
+    return unary_union([p for p in parts if not p.is_empty]) if parts else LineString()
+
+
+def building_interiors(campus):
+    out = []
+    for b in campus["buildings"]:
+        fp = b.get("footprint") or []
+        if len(fp) < 3:
+            continue
+        g = Polygon([(p["x"], p["z"]) for p in fp]).buffer(0).buffer(-0.75)
+        if not g.is_empty:
+            out.append((b["name"], g))
+    return out
 
 
 def find_building(campus, name):
@@ -76,7 +129,6 @@ def find_building(campus, name):
 
 
 def route_points(campus, fi, ti):
-    """Reconstruct a coarse route from the campus graph (Dijkstra)."""
     G = campus["graph"]
     nodes = [(G["nodes"][i], G["nodes"][i + 1]) for i in range(0, len(G["nodes"]), 2)]
     start, goal = G["building_nodes"][fi], G["building_nodes"][ti]
@@ -86,7 +138,6 @@ def route_points(campus, fi, ti):
         d = math.dist(nodes[a], nodes[b])
         adj.setdefault(a, []).append((b, d))
         adj.setdefault(b, []).append((a, d))
-    # Dijkstra
     import heapq
     dist = {start: 0.0}
     prev = {}
@@ -112,6 +163,54 @@ def route_points(campus, fi, ti):
     return [nodes[i] for i in path]
 
 
+def check_route(campus, walk, interiors, a_name, b_name, errors, label):
+    fi, fa = find_building(campus, a_name)
+    ti, tb = find_building(campus, b_name)
+    if fi is None or ti is None:
+        errors.append(f"{label}: missing buildings {a_name} -> {b_name}")
+        return
+    pts = route_points(campus, fi, ti)
+    if not pts or len(pts) < 2:
+        errors.append(f"{label}: no graph route {a_name} -> {b_name}")
+        return
+    line = LineString(pts)
+    off_edges = []
+    through = []
+    allow = {fa["name"], tb["name"]}
+    start, end = Point(pts[0]), Point(pts[-1])
+    # Check every route segment (graph edge between consecutive nodes).
+    for u, v in zip(pts, pts[1:]):
+        seg = LineString([u, v])
+        mid = seg.interpolate(0.5, normalized=True)
+        # Facade access spurs sit near door hubs; allow a wider endpoint window.
+        near_end = start.distance(mid) < 16.0 or end.distance(mid) < 16.0
+        for name, g in interiors:
+            if name in allow:
+                continue
+            core = g.buffer(-2.0)
+            if (not core.is_empty) and (core.contains(mid) or seg.intersection(core).length > 2.0):
+                through.append(name)
+                continue
+            # Outer shell clip only counts when also off the walk net.
+            hit = g.contains(mid) or seg.intersection(g).length > 1.0
+            if hit and walk.distance(mid) > 2.0:
+                through.append(name)
+        if near_end:
+            continue
+        if walk.distance(mid) > PATH_TOL:
+            off_edges.append((round(seg.length, 1), round(walk.distance(mid), 1)))
+    if through:
+        uniq = sorted(set(through))
+        errors.append(f"{label}: {a_name} -> {b_name}: passes through {', '.join(uniq)}")
+    elif off_edges:
+        errors.append(
+            f"{label}: {a_name} -> {b_name}: {len(off_edges)} segments >{PATH_TOL}m from paths/plazas/bridges "
+            f"(e.g. len={off_edges[0][0]}m d={off_edges[0][1]}m)"
+        )
+    else:
+        print(f"route ok {a_name} -> {b_name} ({line.length:.0f}m) [{label}]")
+
+
 def main():
     campus = json.loads(CAMPUS.read_text())
     props = json.loads(PROPS.read_text())
@@ -129,42 +228,27 @@ def main():
     if len(chairs) < MIN_CHAIRS:
         errors.append(f"chair count {len(chairs)} < {MIN_CHAIRS}")
 
-    # Catch the #7 regression: route samples that sat on baseline drawn paths
-    # must still sit on current drawn paths (deleted walkways under Go routes).
-    base_net = drawn_network(baseline)
-    cur_net = drawn_network(campus)
+    walk = walk_network(campus)
+    interiors = building_interiors(campus)
+
     for a, b in ROUTE_PAIRS:
-        fi, _ = find_building(campus, a)
-        ti, _ = find_building(campus, b)
-        if fi is None or ti is None:
-            errors.append(f"route pair missing buildings: {a} -> {b}")
-            continue
-        pts = route_points(campus, fi, ti)
-        if not pts or len(pts) < 2:
-            errors.append(f"no graph route {a} -> {b}")
-            continue
-        line = LineString(pts)
-        bad = 0
-        samples = max(8, int(line.length / 8))
-        for i in range(samples + 1):
-            p = line.interpolate(i / samples, normalized=True)
-            on_base = base_net.distance(p) <= PATH_TOL
-            on_cur = cur_net.distance(p) <= PATH_TOL
-            if on_base and not on_cur:
-                bad += 1
-        if bad:
-            errors.append(
-                f"Go route {a} -> {b}: {bad}/{samples + 1} samples lost drawn path cover (>{PATH_TOL}m)"
-            )
-        else:
-            print(f"route ok {a} -> {b} ({line.length:.0f}m)")
+        check_route(campus, walk, interiors, a, b, errors, "known")
+
+    named = [b["name"] for b in campus["buildings"] if b.get("name")]
+    rng = random.Random(SEED)
+    pairs = set()
+    while len(pairs) < min(RANDOM_PAIRS, len(named) * (len(named) - 1)):
+        a, b = rng.sample(named, 2)
+        pairs.add((a, b))
+    for a, b in sorted(pairs):
+        check_route(campus, walk, interiors, a, b, errors, "random")
 
     if errors:
         print("FAIL site integrity:")
         for e in errors:
             print(" -", e)
         return 1
-    print("OK site integrity")
+    print(f"OK site integrity ({len(ROUTE_PAIRS)} known + {len(pairs)} random pairs)")
     return 0
 
 

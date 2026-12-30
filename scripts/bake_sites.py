@@ -57,6 +57,8 @@ class Frame:
 DROS = Frame(-204.56, -75.29, 58.34)
 CHURCH = Frame(0.0, 0.0, 13.56)
 AXIS = -1.6  # church axis in the model
+LANC_BEAR = 51.28  # East Lancaster Avenue at the Ithan entrance (OSM)
+LANC_ITHAN = Frame(339.32, 253.04, LANC_BEAR)
 
 
 def curve(P, step=1.5):
@@ -492,6 +494,74 @@ def church():
     return S
 
 
+# ---- Lancaster Avenue & Ithan Avenue main entrance -----------------------
+
+
+def _roads_near(C, names, hub, radius=72.0):
+    hub_p = Point(hub)
+    want = set(names)
+    for r in C.get("roads") or []:
+        if r.get("name") not in want:
+            continue
+        pts = xy(r["pts"])
+        if len(pts) < 2:
+            continue
+        line = LineString(pts)
+        if line.distance(hub_p) > radius:
+            continue
+        yield line, float(r.get("width") or (14 if "Lancaster" in r["name"] else 8))
+
+
+def lancaster_ithan(C):
+    """Ithan Ave. entrance signalized intersection (sim.js hub at 339.32, 253.04)."""
+    hub = (LANC_ITHAN.ox, LANC_ITHAN.oz)
+    zone = Polygon([LANC_ITHAN.l(x, z) for x, z in [
+        (302, 278), (316, 232), (360, 222), (378, 268), (360, 286), (318, 290),
+    ]])
+    S = Site("lancaster_ithan", LANC_ITHAN, zone)
+    S.paint(LAWN, zone)
+
+    lanc_loc, ith_loc = [], []
+    for line, width in _roads_near(C, {"East Lancaster Avenue"}, hub):
+        ll = LineString([LANC_ITHAN.l(*p) for p in line.coords])
+        lanc_loc.append((ll, width))
+    for line, width in _roads_near(C, {"North Ithan Avenue", "South Ithan Avenue"}, hub):
+        ll = LineString([LANC_ITHAN.l(*p) for p in line.coords])
+        ith_loc.append((ll, width))
+
+    lanc_asph = unary_union([between(ll, -width / 2, width / 2) for ll, width in lanc_loc])
+    ith_asph = unary_union([between(ll, -width / 2, width / 2) for ll, width in ith_loc])
+    # OSM uses w=14 trunk and w=8 tertiary; lane counts per direction are UNVERIFIED.
+    main_lanc = max((ll for ll, _w in lanc_loc), key=lambda g: g.length, default=LineString([(0, 0), (1, 0)]))
+    median = soft(between(main_lanc, -1.15, 1.15), 0.6)
+    pave = soft(unary_union([lanc_asph, ith_asph]).difference(median), 1.0).intersection(zone)
+    S.road = pave
+    S.paint(ASPHALT, pave)
+
+    corners = [
+        Polygon([(13, 9), (24, 6), (20, 14)]),
+        Polygon([(-13, 9), (-24, 6), (-20, 14)]),
+        Polygon([(13, -9), (24, -6), (20, -14)]),
+        Polygon([(-13, -9), (-24, -6), (-20, -14)]),
+    ]
+    islands = soft(unary_union(corners), 0.8)
+    S.paint(LAWN, islands)
+    S.paint(LAWN, median.intersection(zone))
+
+    walk_pad = soft(pave.buffer(3.8, join_style=2), 0.8).difference(pave.buffer(1.6, join_style=2))
+    walk_pad = walk_pad.intersection(zone)
+    S.paint(CONCRETE, walk_pad)
+
+    gaps = unary_union([
+        S.crosswalk((-7.2, 12.2), (7.2, 12.2), depth=2.5),
+        S.crosswalk((-7.2, -12.2), (7.2, -12.2), depth=2.5),
+        S.crosswalk((-12.2, -6.8), (-12.2, 6.8), depth=2.5),
+        S.crosswalk((12.2, -6.8), (12.2, 6.8), depth=2.5),
+    ])
+    S.curb(pave, gaps)
+    return S
+
+
 # ---- Campus data ---------------------------------------------------------
 
 def xy(fp):
@@ -568,7 +638,48 @@ def patch_buildings(C):
             b["height"] = HEIGHTS[b["name"]]
 
 
-def patch_graph(C):
+def walk_network(C, sites=None):
+    """Drawn pedestrian surface: paths, plazas, sidewalks, bridges, site hardscape.
+
+    Road carriageways are not walkable — only a curb/sidewalk fringe — so graph
+    edges that chord across lawn next to a road still count as off-walk.
+    """
+    segs = []
+    for r in C.get("paths") or []:
+        pts = r.get("pts") or []
+        if len(pts) >= 2:
+            half = max(2.5, float(r.get("w") or 2.0) * 0.5)
+            segs.append(LineString([(p["x"], p["z"]) for p in pts]).buffer(half))
+    for r in C.get("roads") or []:
+        pts = r.get("pts") or []
+        if len(pts) < 2:
+            continue
+        w = float(r.get("w") or 2.0)
+        line = LineString([(p["x"], p["z"]) for p in pts])
+        fringe = line.buffer(w * 0.5 + 2.0).difference(line.buffer(max(0.5, w * 0.5 - 0.4)))
+        if not fringe.is_empty:
+            segs.append(fringe)
+    for pl in C.get("plazas") or []:
+        fp = pl.get("footprint") or []
+        if len(fp) >= 3:
+            segs.append(Polygon([(p["x"], p["z"]) for p in fp]).buffer(0))
+    for s in C.get("surfaces") or []:
+        if s.get("kind") in ("brickring",) and s.get("footprint"):
+            fp = s["footprint"]
+            if len(fp) >= 2:
+                segs.append(LineString([(p["x"], p["z"]) for p in fp]).buffer(2.5))
+    # Site hardscape — exclude lawn/mulch; include asphalt drives & sidewalks painted here.
+    hard = {ASPHALT, CONCRETE, BRICK, BLUESTONE, PAVERS, DRIVE}
+    for s in sites or []:
+        for mat, geom in s.layers:
+            if mat in hard and not geom.is_empty:
+                segs.append(s.F.geom_w(geom))
+    # Lancaster pedestrian bridge deck.
+    segs.append(LineString([CHURCH.w(-2, -198), CHURCH.w(-2, -108)]).buffer(4.0))
+    return unary_union(segs) if segs else LineString()
+
+
+def patch_graph(C, sites=None):
     G = C["graph"]
     N = [(G["nodes"][i], G["nodes"][i + 1]) for i in range(0, len(G["nodes"]), 2)]
     U = [CHURCH.l(*p) for p in N]
@@ -576,6 +687,16 @@ def patch_graph(C):
     on_axis = lambda i: abs(U[i][0] - 1) < 2.2 and -203 < U[i][1] < -100
     lanc = unary_union([LineString(xy(r["pts"])) for r in C["roads"] if r["name"] == "East Lancaster Avenue"])
     crosswalk = LineString([CHURCH.w(-37.8, -106), CHURCH.w(-37.1, -136)]).buffer(2.0)
+    interiors = []
+    for b in C["buildings"]:
+        if not b.get("footprint"):
+            continue
+        g = Polygon(xy(b["footprint"])).buffer(0).buffer(-0.75)
+        if not g.is_empty:
+            interiors.append((b["name"], g))
+    hub_owner = {G["building_nodes"][i]: C["buildings"][i]["name"]
+                 for i in range(len(C["buildings"])) if i < len(G["building_nodes"])}
+    walk = walk_network(C, sites)
     keep = []
     for e in G["edges"]:
         a, b = e["a"], e["b"]
@@ -593,6 +714,33 @@ def patch_graph(C):
         if -250 < U[a][0] < 300 and seg.distance(lanc) < 1.5 and not (on_axis(a) and on_axis(b)):
             if not crosswalk.contains(seg):
                 continue  # no other crossing exists along this stretch
+        # Block edges that cut through a building. Short OSM path clips of an
+        # oversize footprint may sit in the outer shell (≤2 m inset) when they
+        # stay on the drawn walk net; anything deeper is a tunnel and is dropped.
+        mid = seg.interpolate(0.5, normalized=True)
+        tunnel = False
+        shell_hit = False
+        for _name, interior in interiors:
+            core = interior.buffer(-2.0)
+            if (not core.is_empty) and (core.contains(mid) or seg.intersection(core).length > 2.0):
+                tunnel = True
+                break
+            if interior.contains(mid) or seg.intersection(interior).length > 1.0:
+                shell_hit = True
+        if tunnel:
+            continue
+        if shell_hit and walk.distance(mid) > 2.0:
+            continue
+        # Drop extreme lawn chords (e.g. 27 m Oreo grass cut). Facade-hub stubs
+        # may sit a bit off the path centerline, but only short ones — a 44 m
+        # hub spur across lawn is still a shortcut.
+        hub_stub = (a in hub_owner or b in hub_owner) and seg.length <= 20.0
+        if not hub_stub:
+            if seg.length > 25.0 and walk.distance(mid) > 10.0:
+                continue
+            # Any mid-edge more than PATH-class distance from walk is a grass cut.
+            if seg.length > 12.0 and walk.distance(mid) > 6.0:
+                continue
         keep.append(e)
     G["edges"] = keep
     adj = defaultdict(list)
@@ -617,64 +765,109 @@ def patch_graph(C):
 
 
 # ---- Extra planting beds (Falvey, Connelly, Bartley) -------------------------
-# Only beds visible as dark mulch strips on DVRPC 2025 aerial crops are kept.
-# Guessed Mendel Field arcs and Oreo rings were removed (not legible as beds).
+# Polygons in data/traced_beds.json were digitized from georeferenced DVRPC 2025
+# crops (dark mulch pixels along foundations). Mendel Field / Oreo / Bartley-west
+# had no legible discrete mulch beds on those crops and are omitted.
+
+TRACED_BEDS = Path(__file__).resolve().parents[1] / "data" / "traced_beds.json"
+
+# id -> (site_name, dens, kinds, ledger note)
+TRACED_SPEC = {
+    "falvey_s": ("falvey_front", 0.12, (0, 1, 2, 3), {
+        "id": "falvey_south_foundation",
+        "building": "Falvey Memorial Library planting bed (south)",
+        "image": "DVRPC 2025 ortho crop (PASDA) — Falvey Memorial Library / Old Falvey",
+        "why": "Dark mulch strip along the south entrance apron; digitized from georeferenced 2025 crop.",
+    }),
+    "falvey_e": ("falvey_front", 0.10, (0, 1, 2), {
+        "id": "falvey_east_foundation",
+        "building": "Falvey Memorial Library planting bed (east)",
+        "image": "DVRPC 2025 ortho crop (PASDA) — Falvey Memorial Library / Old Falvey",
+        "why": "Dark mulch strip along the east facade between wall and walk; digitized from georeferenced 2025 crop.",
+    }),
+    "connelly_s": ("connelly_front", 0.12, (0, 1, 3), {
+        "id": "connelly_south_foundation",
+        "building": "Connelly Center planting bed (south)",
+        "image": "DVRPC 2025 ortho crop (PASDA) — Connelly Center",
+        "why": "Thin mulch strip on the south facade edge; digitized from georeferenced 2025 crop.",
+    }),
+    "connelly_w": ("connelly_front", 0.10, (0, 1), {
+        "id": "connelly_west_foundation",
+        "building": "Connelly Center planting bed (west)",
+        "image": "DVRPC 2025 ortho crop (PASDA) — Connelly Center",
+        "why": "Small mulch patch on the west plaza edge; digitized from georeferenced 2025 crop.",
+    }),
+    "bartley_n": ("bartley_court", 0.10, (0, 1, 2), {
+        "id": "bartley_north_foundation",
+        "building": "Bartley Hall planting bed (north)",
+        "image": "DVRPC 2025 ortho crop (PASDA) — Bartley Hall",
+        "why": "Dark mulch along the north facade corner; digitized from georeferenced 2025 crop.",
+    }),
+    "bartley_s": ("bartley_court", 0.10, (0, 1), {
+        "id": "bartley_south_foundation",
+        "building": "Bartley Hall planting bed (south)",
+        "image": "DVRPC 2025 ortho crop (PASDA) — Bartley Hall",
+        "why": "Small mulch strip at the south entrance edge; digitized from georeferenced 2025 crop.",
+    }),
+}
+
 
 def bed_sites(C):
     """World-frame planting beds beyond Drosdick and the church."""
     out = []
-    bed_meta = []  # ledger rows written by main()
+    bed_meta = []
+    traced = json.loads(TRACED_BEDS.read_text()) if TRACED_BEDS.exists() else {}
+    by_site: dict[str, list] = defaultdict(list)
+    for key, (site_name, dens, kinds, note) in TRACED_SPEC.items():
+        row = traced.get(key)
+        if not row:
+            continue
+        g = Polygon([(p[0], p[1]) for p in row["pts"]]).buffer(0)
+        if g.is_empty or g.area <= 1 or g.area > MAX_BED_M2:
+            continue
+        by_site[site_name].append((g, dens, kinds, note))
 
-    def world_site(name, ring, beds, meta):
-        xs = [p[0] for p in ring]
-        zs = [p[1] for p in ring]
+    for site_name, rows in by_site.items():
+        union = unary_union([g for g, *_ in rows])
+        xs = [p[0] for p in site_ring_for(union, 14)]
+        zs = [p[1] for p in site_ring_for(union, 14)]
         ox, oz = (min(xs) + max(xs)) / 2, (min(zs) + max(zs)) / 2
         to_l = lambda x, z: (x - ox, oz - z)
-        S = Site(name, Frame(ox, oz, 0.0), Polygon([to_l(*p) for p in ring]))
-        for (g, dens, kinds), note in zip(beds, meta):
-            for part in polys(g):
-                local = map_poly(part, to_l)
-                if local.is_empty or local.area <= 1 or local.area > MAX_BED_M2:
-                    continue
-                S.bed(local, dens, kinds)
-                bed_meta.append(note)
+        S = Site(site_name, Frame(ox, oz, 0.0), Polygon([to_l(*p) for p in site_ring_for(union, 14)]))
+        for g, dens, kinds, note in rows:
+            local = map_poly(g, to_l)
+            if local.is_empty or local.area <= 1:
+                continue
+            S.bed(local, dens, kinds)
+            bed_meta.append(note)
         if any(L[0] == BED for L in S.layers):
             out.append(S)
 
-    # Falvey south foundation — dark strip on DVRPC 2025 Falvey crop.
-    fal = next((b for b in C["buildings"] if b["name"] == "Falvey Memorial Library"), None)
-    if fal:
-        strip = foundation_strip(fal, "s", inset=0.25, out=1.4, max_len=42)
-        if not strip.is_empty and strip.area <= MAX_BED_M2:
-            world_site("falvey_front", site_ring_for(strip, 14),
-                       [(strip, 0.12, (0, 1, 2, 3))],
-                       [{"id": "falvey_south_foundation", "building": "Falvey Memorial Library planting bed",
-                         "image": "DVRPC 2025 ortho crop (PASDA) — Falvey south foundation",
-                         "why": "Dark mulch strip along the south facade / entrance apron on the 2025 aerial."}])
-
-    # Connelly south/plaza foundation — thin strip on DVRPC 2025 Connelly crop.
-    con = next((b for b in C["buildings"] if b["name"] == "Connelly Center"), None)
-    if con:
-        strip = foundation_strip(con, "s", inset=0.25, out=1.35, max_len=40)
-        if not strip.is_empty and strip.area <= MAX_BED_M2:
-            world_site("connelly_front", site_ring_for(strip, 14),
-                       [(strip, 0.12, (0, 1, 3))],
-                       [{"id": "connelly_plaza_foundation", "building": "Connelly Center planting bed",
-                         "image": "DVRPC 2025 ortho crop (PASDA) — Connelly plaza edge",
-                         "why": "Thin mulch strip between the Connelly facade and the checkerboard plaza."}])
-
-    # Bartley west foundation — mulch along west edge on DVRPC 2025 Bartley crop.
-    bar = next((b for b in C["buildings"] if b["name"] == "Bartley Hall"), None)
-    if bar:
-        strip = foundation_strip(bar, "w", inset=0.25, out=1.35, max_len=40)
-        if not strip.is_empty and strip.area <= MAX_BED_M2:
-            world_site("bartley_court", site_ring_for(strip, 14),
-                       [(strip, 0.1, (0, 1, 2))],
-                       [{"id": "bartley_west_foundation", "building": "Bartley Hall planting bed",
-                         "image": "DVRPC 2025 ortho crop (PASDA) — Bartley west foundation",
-                         "why": "Dark mulch strip along the west facade between wall and brick walk."}])
-
     return out, bed_meta
+
+
+def station_bridge():
+    """Road-over-rail deck and pedestrian underpass at Villanova Station.
+
+    Geometry is OSM campus-frame coordinates. web/site.js raises the draped
+    Spring Mill ribbons onto this deck so the tracks stay in the rail cut.
+    """
+    return {
+        "name": "villanova_station",
+        "kind": "road_over_rail",
+        "osm_road": "way/27925309",
+        "osm_sidewalk": "way/40532651",
+        "osm_tunnel": ["way/705834881", "way/26944744", "way/705834880"],
+        "road": [-4.68, -285.20, 18.89, -300.31, 42.47, -315.42, 66.04, -330.53, 88.70, -345.05],
+        "sidewalk": [-1.91, -279.94, 41.98, -306.45, 81.04, -329.95, 96.58, -339.44],
+        "tunnel": [77.08, -288.05, 83.67, -283.65, 93.24, -299.22, 95.37, -302.68, 88.06, -306.34],
+        "south_portal": [80.38, -285.85],
+        "north_portal": [91.72, -304.51],
+        "half": 5.0,
+        "sidewalk_w": 1.8,
+        "clearance": 5.2,
+    }
+
 
 
 def main():
@@ -682,19 +875,21 @@ def main():
     PR = json.loads(PROPS.read_text())
     D, road, aisle = drosdick()
     K = church()
+    LI = lancaster_ithan(C)
     extra, bed_meta = bed_sites(C)
-    sites = [D, K, *extra]
+    sites = [D, K, LI, *extra]
     # Path/prop cleanup zones: Drosdick and church only. Extra planting sites
     # must not erase campus walkways or Adirondack chairs.
     clean_zones = unary_union([D.F.geom_w(D.zone), K.F.geom_w(K.zone)])
     patch_ways(C, road, aisle, clean_zones)
     patch_buildings(C)
-    patch_graph(C)
+    # Pass sites so Drosdick/church hardscape counts as walkable when pruning edges.
+    patch_graph(C, sites)
 
     outside = lambda rows: [r for r in rows if not clean_zones.contains(Point(r[0], r[1]))]
     PR["cars"] = outside(PR["cars"])
     PR["site_cars"] = D.cars
-    PR["lamps"] = D.lamps + K.lamps
+    PR["lamps"] = D.lamps + K.lamps + LI.lamps
     PR["planters"] = D.planters
     PR.pop("bollards", None)
     old = {(200.0, 20.0), (270.0, 22.0), (-10.0, 32.0)}
@@ -717,12 +912,22 @@ def main():
     src["chairs"] = "Movable Adirondack chairs on Mendel Field and the Riley Ellipse; positions are illustrative."
     src["planters"] = "Round planter beside the Drosdick gable door (refs/drosdick/photo_6)."
     src["site_racks"] = "Inverted-U bike racks by the Drosdick side stair (refs/drosdick/photo_5)."
+    src["station_bridge"] = (
+        "North Spring Mill Road (PA 320) crosses over the Keystone Corridor at "
+        "Villanova Station (OSM way/27925309 bridge=yes layer=1). Platforms connect "
+        "by a pedestrian tunnel under the tracks (OSM ways 705834881, 26944744, "
+        "705834880)."
+    )
+    src["lancaster_ithan"] = (
+        "Ithan Ave. Entrance signalized junction (339.32, 253.04). Lane/median/crosswalk sketch from "
+        "OSM road widths + DVRPC 2025 Mullen crop; per-direction lane counts UNVERIFIED."
+    )
 
     trees = D.trees + K.trees
     for s in extra:
         trees += s.trees
     SITES.write_text(json.dumps({"sites": [s.out() for s in sites], "trees": trees,
-                                 "bed_ledger": bed_meta}, separators=(",", ":")))
+                                 "bed_ledger": bed_meta, "station": station_bridge()}, separators=(",", ":")))
     CAMPUS.write_text(json.dumps(C, separators=(",", ":")))
     PROPS.write_text(json.dumps(PR, separators=(",", ":")))
     print("sites", SITES.stat().st_size, "extra", len(extra), "beds", len(bed_meta),

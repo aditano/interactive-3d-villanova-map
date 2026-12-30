@@ -260,6 +260,20 @@
     ]
   },
   {
+    "match_osm": "relation/12949035",
+    "match_name": "St. Mary's Hall",
+    "name": "St. Mary's Hall",
+    "category": "Residence",
+    "desc": "A former Augustinian seminary built in 1962 and designed by Henry D. Dagit and sons. It stands between the West Campus apartments and the law school, and now houses first-year students on the upper floors, with administrative offices, Music Activities, a residential dining hall, a convenience store, and a gymnasium. The official campus map lists it as St. Mary Hall (University Shop).",
+    "inside": "First-year residence rooms, dining hall, University Shop, Music Activities, and administrative offices",
+    "sources": [
+      "OpenStreetMap relation/12949035",
+      "https://www.villanova.edu/university/residence-life/residence-halls/st-marys-hall.html",
+      "https://exhibits.library.villanova.edu/archive/sesquicentennial-celebration-historical-exhibit/1950-1968/st-marys-hall-built-1962",
+      "https://www.villanova.edu/content/dam/villanova/conferenceservices/documents/Campus%20Map%20and%20Directions%202024.pdf"
+    ]
+  },
+  {
     "match_osm": "way/23557508",
     "match_name": "Fedigan Hall",
     "name": "Fedigan Hall",

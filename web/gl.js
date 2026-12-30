@@ -15,7 +15,7 @@ uniform sampler2D tShadow, tSkyA, tSkyB;
 uniform mat4 uSM;
 uniform vec4 uShadowP; // texel, world size, depth range, mode (0 hard, 1 soft, 2 pcss)
 uniform vec4 uSkyP;    // rotA, rotB, mix, gain
-uniform float uCine, uNight, uWet, uTime, uFog, uFogStart, uHasSky, uDetail;
+uniform float uCine, uNight, uWet, uSnow, uTime, uFog, uFogStart, uHasSky, uDetail;
 uniform vec3 uSkyTint; uniform float uWarm;
 layout(location = 0) out vec4 oCol;
 layout(location = 1) out vec4 oAux;
@@ -423,6 +423,24 @@ void main(){
       ao = mix(0.65, 1.0, smoothstep(0.0, 4.0, uv.y));
     }
     if (uWet > 0.0 && wetK > 0.0) { alb *= 0.7; rough = 0.3; refl = 0.2; }
+  }
+
+  // Winter snow buildup on grass and roofs (roofs = upward-facing slate/tile mats).
+  if (uSnow > 0.05) {
+    float cover = 0.0;
+    if (ground && (m == 14 || m == 0 || m == 27 || m == 45)) {
+      cover = uSnow * (0.55 + 0.45 * smoothstep(0.35, 0.7, fbm(vP.xz * 0.08)));
+    } else if (!ground && gn.y > 0.55 && (m == 5 || m == 6 || m == 17 || m == 20)) {
+      cover = uSnow * (0.65 + 0.35 * smoothstep(0.4, 0.75, fbm(vP.xz * 0.15 + vP.y)));
+      cover *= smoothstep(0.45, 0.85, gn.y);
+    }
+    if (cover > 0.0) {
+      vec3 snowAlb = lin(vec3(0.92, 0.94, 0.97));
+      alb = mix(alb, snowAlb, cover);
+      rough = mix(rough, 0.55, cover);
+      refl = mix(refl, 0.12, cover);
+      wetK = mix(wetK, 0.0, cover);
+    }
   }
 
   // Fine roughness variation on desktop; phones keep the base value.
@@ -1088,7 +1106,7 @@ export function createRenderer(canvas, options = {}) {
 
   let grid = null, terrain = null, ground = null, solid = null, route = null, trees = null;
   let movers = new Float32Array(0);
-  let cine = true, wet = 0, elev = 45, sunTrue = norm3([0.4, 0.8, 0.4]), lightDir = sunTrue;
+  let cine = true, wet = 0, snow = 0, storm = 0, elev = 45, sunTrue = norm3([0.4, 0.8, 0.4]), lightDir = sunTrue;
   let L = lightingFromElevation(45);
   const skies = {};
   let shadowKey = "", shadowM = new Float32Array(16), shadowR = 300;
@@ -1154,15 +1172,31 @@ export function createRenderer(canvas, options = {}) {
       else out.push(p.x, p.y, p.z, 0.5 + p.age * 1.2, amb[0] * 0.6, amb[1] * 0.6, amb[2] * 0.6, 0.07 * f);
     }
     // Drifting motes and the odd leaf in a box around the view focus.
+    // In rain/snow, replace with streaks / flakes so weather reads in-frame.
     const S = 70;
-    motes.forEach(([a, b, c, d], i) => {
-      const wrap = (v, o) => o + ((((v - o) % S) + S) % S) - S / 2;
-      const x = wrap(a * S + clock * (0.6 + d), focus[0]), z = wrap(c * S + Math.sin(clock * 0.3 + i) * 2, focus[2]);
-      const leafy = i % 6 === 0;
-      const y = sampleTerrain(grid, x, z) + (leafy ? 8 - ((clock * 0.8 + b * 8) % 8) : 0.5 + b * 12 + Math.sin(clock + i) * 0.4);
-      if (leafy) out.push(x, y, z, 0.16, 0.55 * amb[0], 0.36 * amb[1], 0.12 * amb[2], 0.85);
-      else out.push(x, y, z, 0.07, light[0] * 0.8, light[1] * 0.8, light[2] * 0.8, 0.35 * (1 - L.night));
-    });
+    const precip = Math.max(wet, snow);
+    if (precip > 0.15) {
+      const n = Math.floor(80 + precip * 140);
+      for (let i = 0; i < n; i++) {
+        const a = ((i * 0.618) % 1), b = ((i * 0.414) % 1), c = ((i * 0.732) % 1);
+        const wrap = (v, o) => o + ((((v - o) % S) + S) % S) - S / 2;
+        const fall = snow > 0.2 ? 4 + b * 6 : 14 + b * 18;
+        const x = wrap(a * S + clock * (snow > 0.2 ? 0.4 : 1.2), focus[0]);
+        const z = wrap(c * S + Math.sin(clock * 0.2 + i) * (snow > 0.2 ? 1.5 : 0.4), focus[2]);
+        const y = sampleTerrain(grid, x, z) + ((clock * fall + b * 20) % 18);
+        if (snow > 0.2) out.push(x, y, z, 0.12 + b * 0.08, 0.92, 0.95, 1.0, 0.75);
+        else out.push(x, y, z, 0.04, 0.7, 0.8, 0.95, 0.45);
+      }
+    } else {
+      motes.forEach(([a, b, c, d], i) => {
+        const wrap = (v, o) => o + ((((v - o) % S) + S) % S) - S / 2;
+        const x = wrap(a * S + clock * (0.6 + d), focus[0]), z = wrap(c * S + Math.sin(clock * 0.3 + i) * 2, focus[2]);
+        const leafy = i % 6 === 0;
+        const y = sampleTerrain(grid, x, z) + (leafy ? 8 - ((clock * 0.8 + b * 8) % 8) : 0.5 + b * 12 + Math.sin(clock + i) * 0.4);
+        if (leafy) out.push(x, y, z, 0.16, 0.55 * amb[0], 0.36 * amb[1], 0.12 * amb[2], 0.85);
+        else out.push(x, y, z, 0.07, light[0] * 0.8, light[1] * 0.8, light[2] * 0.8, 0.35 * (1 - L.night));
+      });
+    }
     return new Float32Array(out);
   }
 
@@ -1238,6 +1272,8 @@ export function createRenderer(canvas, options = {}) {
     },
     setCinematic(on) { cine = !!on; },
     setWet(v) { wet = v; },
+    setSnow(v) { snow = Math.max(0, Math.min(1, Number(v) || 0)); },
+    setStorm(v) { storm = Math.max(0, Math.min(1, Number(v) || 0)); },
 
     /** Build the GL view-projection for an eye/target pair. */
     camera(eye, target, fov, aspect) {
@@ -1277,13 +1313,21 @@ export function createRenderer(canvas, options = {}) {
           haze = mix3(L.haze, hor.map((v, i) => v * gain * tint[i]), 0.5);
         }
       }
-      const sunC = wet ? mul3(L.sun, 0.6) : L.sun;
+      let sunC = wet ? mul3(L.sun, 0.6) : L.sun;
+      if (storm > 0.2) {
+        sunC = mul3(sunC, 0.35);
+        sky = mul3(sky, 0.45);
+        haze = mul3(haze, 0.55);
+      } else if (snow > 0.2) {
+        sunC = mul3(sunC, 0.85);
+        sky = mix3(sky, [0.82, 0.88, 0.95], 0.35);
+      }
       const bounce = mul3([0.30, 0.28, 0.22], Math.hypot(sky[0], sky[1], sky[2]) * 0.8 + lum3(sunC) * 0.1);
       const invVP = invert4(cam.vp);
       const common = (p) => p.use().m4("uVP", cam.vp).m4("uSM", shadowM).v3("uSun", lightDir).v3("uSunSky", sunTrue)
         .v3("uSunC", sunC).v3("uSky", sky).v3("uBounce", bounce).v3("uHaze", haze).v3("uCam", cam.eye)
         .v4("uShadowP", [1 / SM, shadowR * 2, 2590, !fx ? 0 : full ? 2 : 1]).v4("uSkyP", skyP)
-        .f("uCine", fx ? 1 : 0).f("uNight", L.night).f("uWet", wet).f("uTime", clock).f("uFog", opts.noFog ? 0 : fx ? 1.15 : 1).f("uFogStart", 420 + Math.max(0, cam.dist - 500) * 1.1).v3("uSkyTint", tint).f("uWarm", L.golden)
+        .f("uCine", fx ? 1 : 0).f("uNight", L.night).f("uWet", wet).f("uSnow", snow).f("uTime", clock).f("uFog", opts.noFog ? 0 : fx ? 1.15 : 1).f("uFogStart", 420 + Math.max(0, cam.dist - 500) * 1.1).v3("uSkyTint", tint).f("uWarm", L.golden)
         .f("uHasSky", pair ? 1 : 0).tex("tShadow", 0, shadowTex)
         .tex("tSkyA", 1, pair ? pair.A.tex : dummy).tex("tSkyB", 2, pair ? pair.B.tex : dummy);
 

@@ -627,6 +627,31 @@ def main() -> int:
         buildings_out.append(prune_building_optional(stadium_rec))
         building_rings.append(outer)
 
+    # St. Mary's Hall is OSM relation/12949035 (outer way/26944740). The campus extract
+    # only imported simple building ways, so the hall was missing and Farley Hall carried
+    # its search aliases. Footprint is the OSM outer ring in campus metres. Courtyard
+    # holes are omitted because Building.footprint is a single ring. The Higgins Field
+    # debug pin is not this building.
+    st_mary_osm = "relation/12949035"
+    if not any(b.get("osm") == st_mary_osm for b in buildings_out):
+        st_mary_fp = json.loads((WORKSPACE / "data" / "st_marys_footprint.json").read_text())
+        st_mary_ring = [(float(p["x"]), float(p["z"])) for p in st_mary_fp["footprint"]]
+        lx, lz = interior_point(st_mary_ring)
+        st_mary_rec = {
+            "id": 12949035,
+            "osm": st_mary_osm,
+            "name": st_mary_fp.get("name") or "St. Mary's Hall",
+            "category": "Residence",
+            "height": float(st_mary_fp.get("height") or 16.83),
+            "family": st_mary_fp.get("family") or "stone",
+            "cx": round(float(st_mary_fp.get("cx") or lx), 2),
+            "cz": round(float(st_mary_fp.get("cz") or lz), 2),
+            "footprint": ring_from_raw(st_mary_ring),
+        }
+        apply_curated(st_mary_rec, curated)
+        buildings_out.append(prune_building_optional(st_mary_rec))
+        building_rings.append(st_mary_ring)
+
     greens_out = [
         {
             "id": int(g["id"]),

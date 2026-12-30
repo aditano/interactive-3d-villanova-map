@@ -704,6 +704,120 @@
     "notes": "Tile x=304838 y=396833 z=20"
   },
   {
+    "building": "Falvey Memorial Library planting bed (south)",
+    "image": "DVRPC 2025 ortho crop (PASDA) \u2014 Falvey Memorial Library / Old Falvey",
+    "date_taken": "2025",
+    "date_source": "aerial_year",
+    "url": "https://www.pasda.psu.edu/uci/DataSummary.aspx?dataset=3224",
+    "status": "used",
+    "why": "Dark mulch strip along the south entrance apron; digitized from georeferenced 2025 crop."
+  },
+  {
+    "building": "Falvey Memorial Library planting bed (east)",
+    "image": "DVRPC 2025 ortho crop (PASDA) \u2014 Falvey Memorial Library / Old Falvey",
+    "date_taken": "2025",
+    "date_source": "aerial_year",
+    "url": "https://www.pasda.psu.edu/uci/DataSummary.aspx?dataset=3224",
+    "status": "used",
+    "why": "Dark mulch strip along the east facade between wall and walk; digitized from georeferenced 2025 crop."
+  },
+  {
+    "building": "Connelly Center planting bed (south)",
+    "image": "DVRPC 2025 ortho crop (PASDA) \u2014 Connelly Center",
+    "date_taken": "2025",
+    "date_source": "aerial_year",
+    "url": "https://www.pasda.psu.edu/uci/DataSummary.aspx?dataset=3224",
+    "status": "used",
+    "why": "Thin mulch strip on the south facade edge; digitized from georeferenced 2025 crop."
+  },
+  {
+    "building": "Connelly Center planting bed (west)",
+    "image": "DVRPC 2025 ortho crop (PASDA) \u2014 Connelly Center",
+    "date_taken": "2025",
+    "date_source": "aerial_year",
+    "url": "https://www.pasda.psu.edu/uci/DataSummary.aspx?dataset=3224",
+    "status": "used",
+    "why": "Small mulch patch on the west plaza edge; digitized from georeferenced 2025 crop."
+  },
+  {
+    "building": "Bartley Hall planting bed (north)",
+    "image": "DVRPC 2025 ortho crop (PASDA) \u2014 Bartley Hall",
+    "date_taken": "2025",
+    "date_source": "aerial_year",
+    "url": "https://www.pasda.psu.edu/uci/DataSummary.aspx?dataset=3224",
+    "status": "used",
+    "why": "Dark mulch along the north facade corner; digitized from georeferenced 2025 crop."
+  },
+  {
+    "building": "Bartley Hall planting bed (south)",
+    "image": "DVRPC 2025 ortho crop (PASDA) \u2014 Bartley Hall",
+    "date_taken": "2025",
+    "date_source": "aerial_year",
+    "url": "https://www.pasda.psu.edu/uci/DataSummary.aspx?dataset=3224",
+    "status": "used",
+    "why": "Small mulch strip at the south entrance edge; digitized from georeferenced 2025 crop."
+  },
+  {
+    "building": "Bartley Hall planting bed (west, removed)",
+    "image": "DVRPC 2025 ortho crop (PASDA) \u2014 Bartley Hall",
+    "date_taken": "2025",
+    "date_source": "aerial_year",
+    "url": "https://www.pasda.psu.edu/uci/DataSummary.aspx?dataset=3224",
+    "status": "rejected",
+    "why": "Prior west-foundation strip was invented by rule. Georeferenced 2025 crop shows no discrete dark mulch along the west facade."
+  },
+  {
+    "building": "Mendel Field planting beds (removed)",
+    "image": "DVRPC 2025 ortho crop (PASDA) \u2014 Mendel Field (recropped on field centroid)",
+    "date_taken": "2025",
+    "date_source": "aerial_year",
+    "url": "https://www.pasda.psu.edu/uci/DataSummary.aspx?dataset=3224",
+    "status": "rejected",
+    "why": "Recrop centered on Mendel Field lawn. Brick walk ring and grass; dark samples are tree shadows, not discrete mulch beds."
+  },
+  {
+    "building": "Oreo / Riley Ellipse planting beds (removed)",
+    "image": "DVRPC 2025 ortho crop (PASDA) \u2014 Oreo plaza",
+    "date_taken": "2025",
+    "date_source": "aerial_year",
+    "url": "https://www.pasda.psu.edu/uci/DataSummary.aspx?dataset=3224",
+    "status": "rejected",
+    "why": "Prior ring arcs invented. Plaza/tree pits only; no mulch ring around the sculpture."
+  },
+  {
+    "building": "Lancaster Ave & Ithan Ave main entrance (Ithan Ave. Entrance)",
+    "image": "DVRPC 2025 ortho crop (PASDA) \u2014 Mullen PAC intersection recrop",
+    "date_taken": "2025-12-30",
+    "date_source": "traced",
+    "url": "https://www.pasda.psu.edu/uci/DataSummary.aspx?dataset=3224",
+    "local_path": "/tmp/ledger/aerial/dvrpc2025-john-and-joan-mullen-center-for-the-performing-arts.jpg",
+    "status": "used",
+    "why": "Main campus entrance intersection hardscape for scripts/bake_sites.py site lancaster_ithan.",
+    "notes": "Junction cx=339.32 cz=253.04; supplementary /tmp/ledger/aerial/google-z20-john-and-joan-mullen-center-for-the-performing-arts.jpg; OSM widths only \u2014 lane counts UNVERIFIED; artifacts /opt/cursor/artifacts/fix4_intersection*.jpg"
+  },
+  {
+    "building": "St. Mary's Hall",
+    "image": "DVRPC 2025 ortho crop (PASDA)",
+    "date_taken": "2025",
+    "date_source": "aerial_year",
+    "url": "https://www.pasda.psu.edu/uci/DataSummary.aspx?dataset=3224",
+    "local_path": "/tmp/ledger/aerial/dvrpc2025-st-mary-s-hall.jpg",
+    "status": "used",
+    "why": "Leaf-off ~1 ft Nearmap via DVRPC; current rooflines, courtyards, and site edges. Crop recentered on OSM relation/12949035.",
+    "notes": "Export bbox WebMercator covering OSM outer way/26944740; building center model cx=186.52 cz=-475.15. Earlier placeholder crop at cx=0 cz=0 was the church and is rejected."
+  },
+  {
+    "building": "St. Mary's Hall",
+    "image": "Google satellite tile z=20 (center)",
+    "date_taken": "unknown",
+    "date_source": "aerial_year",
+    "url": "https://www.google.com/maps",
+    "local_path": "/tmp/ledger/aerial/google-z20-st-mary-s-hall.jpg",
+    "status": "used",
+    "why": "Supplemental current aerial; proprietary reference only. Recentered on St. Mary's Hall.",
+    "notes": "Tile x=304841 y=396815 z=20; model cx=186.52 cz=-475.15"
+  },
+  {
     "building": "Falvey Memorial Library planting bed",
     "image": "DVRPC 2025 ortho crop (PASDA) \u2014 Falvey south foundation",
     "date_taken": "2025",
@@ -757,5 +871,49 @@
     "status": "rejected",
     "why": "Prior ring arcs were invented. Aerial shows plaza/tree pits and foundation strips on nearby buildings, not a mulch ring around the sculpture.",
     "notes": "Removed in fix3."
+  },
+  {
+    "building": "St. Mary's Hall",
+    "image": "OpenStreetMap relation/12949035 St. Mary Hall",
+    "date_taken": "2026-12-30",
+    "date_source": "osm_api_fetch",
+    "url": "https://www.openstreetmap.org/relation/12949035",
+    "local_path": "",
+    "status": "used",
+    "why": "Named dormitory multipolygon missing from the simple-way campus extract. Outer way/26944740 supplies the footprint; tags give height 16.83 m, 5 levels, stone walls, gabled roof.",
+    "notes": "Fetched 2026-12-30 from the OSM API. Inner courtyard ways 963910076 and 963910077 are mapped but omitted from the single-ring maquette footprint. Height is OSM-tagged and UNVERIFIED against a surveyed elevation."
+  },
+  {
+    "building": "St. Mary's Hall",
+    "image": "Villanova Official Campus Map July 2024",
+    "date_taken": "2024-07",
+    "date_source": "map_edition",
+    "url": "https://www.villanova.edu/content/dam/villanova/conferenceservices/documents/Campus%20Map%20and%20Directions%202024.pdf",
+    "local_path": "",
+    "status": "used",
+    "why": "Building 53 St. Mary Hall (University Shop) is drawn as its own West Campus footprint between Farley Hall (55) and Garey Hall (52).",
+    "notes": "Confirms St. Mary's is a separate building from Farley Hall. Parking key lists W-1 Saint Mary Hall Lots."
+  },
+  {
+    "building": "St. Mary's Hall",
+    "image": "Villanova Residence Life St. Mary's Hall page",
+    "date_taken": "2026-12-30",
+    "date_source": "page_fetch",
+    "url": "https://www.villanova.edu/university/residence-life/residence-halls/st-marys-hall.html",
+    "local_path": "",
+    "status": "used",
+    "why": "Official current description: former Augustinian seminary adjacent to the West Campus apartments; first-year housing, dining hall, convenience store, gymnasium, offices, and Music Activities.",
+    "notes": "Page fetched 2026-12-30. Built 1962 per Falvey Library exhibit https://exhibits.library.villanova.edu/archive/sesquicentennial-celebration-historical-exhibit/1950-1968/st-marys-hall-built-1962"
+  },
+  {
+    "building": "Villanova Station (Spring Mill road-over-rail + pedestrian underpass)",
+    "image": "OpenStreetMap ways 27925309 (bridge), 705834881/26944744/705834880 (tunnel) + DVRPC 2025 aerial",
+    "date_taken": "2025",
+    "date_source": "aerial_year",
+    "url": "https://www.openstreetmap.org/way/27925309",
+    "local_path": "",
+    "status": "used",
+    "why": "PA 320 / North Spring Mill Road crosses over the Keystone Corridor; platforms connect via pedestrian tunnel under the tracks. Modeled as road_over_rail deck + tunnel in bake_sites/site.js.",
+    "notes": "Identification from OSM bridge=yes layer=1 and aerial. Exact deck clearance UNVERIFIED against surveyed elevation."
   }
 ]

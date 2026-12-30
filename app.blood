@@ -99,7 +99,7 @@ priv fn app_track_travel(mut a: App, x: f32, y: f32) {
 }
 
 /// kind: 0 down, 1 move, 2 up, 3 wheel, 4 click, 5 cancel.
-/// buttons: bit1=right; mods bit0=pan.
+/// Mouse: left pans, right orbits. mods bit0 = force pan (pinch); bit1 = force orbit (touch).
 pub fn app_pointer(mut a: App, kind: u32, x: f32, y: f32, buttons: u32, mods: u32) {
     match kind {
         0 => {
@@ -109,10 +109,14 @@ pub fn app_pointer(mut a: App, kind: u32, x: f32, y: f32, buttons: u32, mods: u3
             a.down_x = x
             a.down_y = y
             a.drag_travel = 0.0
-            if (buttons & 2) != 0 || (mods & 1) != 0 {
-                a.drag_mode = 2 // pan
+            if (mods & 2) != 0 {
+                a.drag_mode = 1 // forced orbit (one-finger touch)
+            } else if (buttons & 2) != 0 {
+                a.drag_mode = 1 // right-drag orbits
+            } else if (buttons & 1) != 0 || (mods & 1) != 0 {
+                a.drag_mode = 2 // left-drag or pinch pans
             } else {
-                a.drag_mode = 1 // orbit
+                a.drag_mode = 1
             }
         }
         1 => {

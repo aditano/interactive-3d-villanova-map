@@ -21,38 +21,24 @@
         </div>
       </div>
       <div class="top-actions">
-        <button type="button" id="settings-toggle" class="settings-toggle" aria-expanded="false" aria-controls="settings-menu" title="Map settings">Menu</button>
         <p id="status" class="status">Starting…</p>
+        <p id="weather-chip" class="weather-chip" title="Live weather at Villanova">…</p>
+        <time id="tod-clock" class="tod-clock" datetime="">--:--</time>
+        <span class="tod-tz" title="America/New_York">ET</span>
       </div>
     </header>
 
     <main class="stage">
       <canvas id="view" tabindex="0" aria-label="3D campus map"></canvas>
       <div id="labels" class="labels" aria-hidden="true"></div>
+      <div id="weather-flash" class="weather-flash" hidden aria-hidden="true"></div>
 
-      <div class="tod-control" id="tod-control" aria-label="Villanova time of day">
-        <button type="button" id="tod-chip" class="tod-chip" aria-expanded="false" aria-controls="tod-panel" title="Adjust campus time">
-          <time id="tod-clock" datetime="">--:--</time>
-          <span class="tod-tz" title="America/New_York">ET</span>
-        </button>
-        <div id="tod-panel" class="tod-panel">
-          <div class="tod-row">
-            <button type="button" id="tod-live" class="tod-live is-live" title="Use live Villanova time">Live</button>
-          </div>
-          <input id="tod-scrub" type="range" min="0" max="1439" step="1" value="720" aria-label="Scrub time of day" />
-        </div>
-      </div>
+      <button type="button" id="drawer-tab" class="drawer-tab" aria-expanded="false" aria-controls="panel" title="Open campus search and directions">
+        <span class="drawer-caret" aria-hidden="true">‹</span>
+        <span class="drawer-tab-label">Campus</span>
+      </button>
 
-      <div class="sim-control" id="sim-control">
-        <div id="settings-menu" class="settings-menu" hidden>
-          <button type="button" id="sim-toggle" aria-pressed="true">Simulation on</button>
-          <button type="button" id="cine-toggle" aria-pressed="true">Cinematic on</button>
-          <button type="button" id="rain-toggle" aria-pressed="false">Dry</button>
-          <p id="sim-label">Wildcat Shuttle · Villanova Campus Loop</p>
-        </div>
-      </div>
-
-      <aside class="panel collapsed" id="panel" aria-label="Campus controls">
+      <aside class="panel collapsed" id="panel" aria-label="Campus search and directions">
         <button type="button" class="sheet-handle" id="sheet-toggle" aria-expanded="false" aria-controls="panel-body" title="Expand panel">
           <span class="sheet-bar" aria-hidden="true"></span>
           <span class="sheet-label">Search campus</span>
@@ -62,39 +48,41 @@
             <span>Search</span>
             <input id="search" type="search" placeholder="Building name" autocomplete="off" />
           </label>
-          <label class="field field-category">
-            <span>Category</span>
-            <select id="category"></select>
-          </label>
           <div class="panel-scroll">
             <div id="building-list" class="list" role="listbox" aria-label="Buildings"></div>
 
-            <section class="route-controls idle" id="route-section">
+            <section class="route-controls idle" id="route-section" hidden>
               <h3>Walking directions</h3>
-              <label class="field">
-                <span>From</span>
-                <select id="route-from"></select>
-              </label>
-              <label class="field">
-                <span>To</span>
-                <select id="route-to"></select>
-              </label>
+              <p id="route-ends" class="route-ends muted"></p>
               <button type="button" id="clear-route" class="ghost">Clear route</button>
               <div id="route"></div>
             </section>
 
             <section id="details" class="details">
-              <p class="muted">Click a building for details.</p>
+              <p class="muted">Tap a building for details.</p>
             </section>
           </div>
         </div>
       </aside>
-    </main>
 
-    <footer class="foot">
-      <p id="attrib"></p>
-      <p class="engine-note">Engine: Blood 0.0.26 (WebAssembly). WebGL2 draws Blood-generated meshes.</p>
-    </footer>
+      <button type="button" id="about-toggle" class="about-toggle" aria-expanded="false" aria-controls="about-panel" title="About and attribution">ⓘ About</button>
+      <div id="about-panel" class="about-panel" hidden>
+        <div class="about-head">
+          <h2>About this map</h2>
+          <button type="button" id="about-close" class="icon-btn" aria-label="Close about" title="Close">×</button>
+        </div>
+        <div class="about-body">
+          <p id="attrib"></p>
+          <p class="engine-note">Engine: Blood 0.0.26 (WebAssembly). WebGL2 draws Blood-generated meshes.</p>
+          <ul class="about-links">
+            <li><a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap · ODbL</a></li>
+            <li><a href="https://polyhaven.com/hdris" target="_blank" rel="noopener">Poly Haven HDRIs · CC0</a></li>
+            <li><a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo weather</a></li>
+            <li><a href="https://www.pasda.psu.edu/uci/DataSummary.aspx?dataset=3224" target="_blank" rel="noopener">DVRPC 2025 ortho (PASDA)</a></li>
+          </ul>
+        </div>
+      </div>
+    </main>
   </div>
   <script type="module" src="./main.js"></script>
 </body>
