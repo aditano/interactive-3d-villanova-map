@@ -14,7 +14,7 @@ import {
 } from "./glue.js";
 import { createRenderer } from "./gl.js";
 import { createCampusLife } from "./sim.js";
-import { liftMeshToTerrain, subdivideGroundMesh } from "./terrain.js";
+import { drapeRoute, prepareMesh, prepareTerrain, sampleTerrain } from "./terrain.js";
 
 const NY_TZ = "America/New_York";
 
@@ -167,7 +167,7 @@ function projectWorld(vp, x, y, z, cssW, cssH) {
   const clipX = vp[0] * x + vp[4] * y + vp[8] * z + vp[12];
   const clipY = vp[1] * x + vp[5] * y + vp[9] * z + vp[13];
   const clipW = vp[3] * x + vp[7] * y + vp[11] * z + vp[15];
-  if (Math.abs(clipW) < 1e-5) return null;
+  if (clipW < 1e-3) return null;
   const ndcX = clipX / clipW;
   const ndcY = clipY / clipW;
   if (ndcX < -1.2 || ndcX > 1.2 || ndcY < -1.2 || ndcY > 1.2) return null;
@@ -207,26 +207,43 @@ async function main() {
     typeof window !== "undefined" &&
     window.matchMedia &&
     window.matchMedia("(max-width: 700px), (pointer: coarse)").matches;
-  const renderer = createRenderer(canvas, {
-    phone,
-    texBase: new URL("tex/", import.meta.url).href,
-  });
-  const copied = copyMesh(exp, handle);
-  const mesh = subdivideGroundMesh(copied.vertices, copied.indices, 12);
-  let terrain = null;
-  try {
-    const terrainRes = await fetch(new URL("data/terrain.json", import.meta.url).href);
-    if (terrainRes.ok) terrain = await terrainRes.json();
-  } catch (err) {
-    console.warn("terrain skipped", err);
-  }
-  if (terrain) {
-    liftMeshToTerrain(mesh.vertices, terrain);
-    renderer.setTerrain(terrain);
-  }
-  renderer.setMesh(mesh.vertices, mesh.indices);
-  await renderer.loadSkies(new URL("hdri/", import.meta.url).href);
   const params = new URLSearchParams(location.search);
+  const renderer = createRenderer(canvas, { phone, quality: params.get("quality") });
+  window.__vuQuality = renderer.quality;
+  const texReady = renderer.loadTextures(new URL("tex/", import.meta.url).href);
+  let campusData = null;
+  try {
+    campusData = JSON.parse(campusText);
+  } catch {
+    campusData = { roads: [], paths: [] };
+  }
+  const footprints = campusData.buildings || [];
+  const loadJson = async (name) => {
+    try {
+      const res = await fetch(new URL(`data/${name}`, import.meta.url).href);
+      return res.ok ? await res.json() : null;
+    } catch (err) {
+      console.warn(`${name} skipped`, err);
+      return null;
+    }
+  };
+  const [rawTerrain, rawProps, treeData] = await Promise.all(
+    ["terrain.json", "props.json", "trees.min.json"].map(loadJson),
+  );
+  const terrain = prepareTerrain(rawTerrain, footprints);
+  const heightAt = (x, z) => sampleTerrain(terrain, x, z);
+  const baseOf = (b) => footprints[b.i]?.ground?.[0] ?? heightAt(b.cx_cm / 100, b.cz_cm / 100);
+  const copied = copyMesh(exp, handle);
+  renderer.setTerrain(terrain);
+  renderer.setMesh(prepareMesh(copied.vertices, copied.indices, terrain, footprints, renderer.quality === "full" ? 14 : 28));
+  await texReady;
+  let dirty = true;
+  let camKey = "";
+  const invalidate = () => { dirty = true; };
+  if (renderer.quality !== "low") {
+    const skies = renderer.loadSkies(new URL("hdri/", import.meta.url).href).then(invalidate);
+    if (params.get("quality")) await skies;
+  }
   let cineEnabled = params.get("cine") !== "0";
   let rainOn = params.get("rain") === "1";
   renderer.setCinematic(cineEnabled);
@@ -246,6 +263,7 @@ async function main() {
     }
     window.__vuCinematic = cineEnabled;
     window.__vuRain = rainOn;
+    invalidate();
   }
   cineToggle?.addEventListener("click", () => {
     cineEnabled = !cineEnabled;
@@ -257,20 +275,9 @@ async function main() {
   });
   syncFxUi();
 
-  let campusData = null;
-  try {
-    campusData = JSON.parse(campusText);
-  } catch {
-    campusData = { roads: [], paths: [] };
-  }
-  let propsData = { benches: [], parking: [], pitches: [], lights: [] };
-  try {
-    const propsRes = await fetch(new URL("data/props.json", import.meta.url).href);
-    if (propsRes.ok) propsData = await propsRes.json();
-  } catch {
-    propsData = { benches: [], parking: [], pitches: [], lights: [] };
-  }
-  const life = createCampusLife(campusData, propsData, phone);
+  const life = createCampusLife(campusData, rawProps || {}, phone, heightAt);
+  renderer.setProps(life.fixed);
+  let hourNow = 12;
   let simEnabled = true;
   const simToggle = $("sim-toggle");
   const simLabel = $("sim-label");
@@ -282,10 +289,12 @@ async function main() {
     }
     if (simLabel) {
       simLabel.textContent = simEnabled
-        ? "Wildcat Shuttle · Villanova Campus Loop"
+        ? `Wildcat Shuttle · Villanova Campus Loop${life.shuttleRunning(hourNow) ? "" : " · runs Mon–Fri 7:30–22:30"}`
         : "Simulation paused";
     }
     window.__vuSimEnabled = simEnabled;
+    window.__vuSimMoving = life.movingCount(hourNow);
+    invalidate();
   }
   simToggle?.addEventListener("click", () => {
     simEnabled = !simEnabled;
@@ -294,16 +303,8 @@ async function main() {
   syncSimUi();
   let lastSimNow = 0;
 
-  // Instanced trees (non-pickable; drawn under routes).
-  try {
-    const treeRes = await fetch(new URL("data/trees.min.json", import.meta.url).href);
-    if (treeRes.ok) {
-      const treeData = await treeRes.json();
-      renderer.setTrees(treeData.trees || []);
-    }
-  } catch (err) {
-    console.warn("trees skipped", err);
-  }
+  // Instanced trees (non-pickable; routes draw over them).
+  if (treeData?.trees) renderer.setTrees(treeData.trees);
 
   let buildings = readJson(exp, handle, exp.vm_buildings_json) || [];
   let selected = -1;
@@ -341,6 +342,7 @@ async function main() {
       exp.vm_set_panel_mode(handle, mode >>> 0);
     }
     panel?.classList.toggle("collapsed", isPhone() && sheetCollapsed);
+    camKey = "";
     if (sheetToggle) {
       sheetToggle.setAttribute("aria-expanded", String(!(isPhone() && sheetCollapsed)));
       sheetToggle.querySelector(".sheet-label").textContent =
@@ -398,13 +400,13 @@ async function main() {
       return;
     }
     const b = buildings.find((x) => Number(x.i) === Number(selected));
-    const matrix = vp || readViewProj(exp, handle);
+    const matrix = vp || currentCamera()?.vp;
     const { w, h } = cssSize();
     if (!b || !matrix || b.cx_cm == null || b.cz_cm == null) {
       window.__vuSelectedScreen = null;
       return;
     }
-    const y = Math.max(8, (b.h_cm || 1000) / 100) * 0.45;
+    const y = baseOf(b) + Math.max(8, (b.h_cm || 1000) / 100) * 0.45;
     window.__vuSelectedScreen = projectWorld(
       matrix,
       b.cx_cm / 100,
@@ -418,6 +420,7 @@ async function main() {
   function selectBuilding(i) {
     exp.vm_select(handle, i | 0);
     selected = asI32(exp.vm_selected(handle));
+    publishCamera();
     updateDetails();
     renderList();
     if (isPhone() && sheetCollapsed) {
@@ -433,6 +436,7 @@ async function main() {
       // Clear selection (hero screenshots need materials without amber wash).
       if (typeof exp.vm_select === "function") exp.vm_select(handle, -1);
       selected = -1;
+      publishCamera();
       renderList();
       syncPanelOrder();
       return true;
@@ -446,11 +450,15 @@ async function main() {
   /** Test/debug: set orbit camera pose (target xz, yaw, pitch, distance). */
   window.__vuCameraPose = (tx, tz, yaw, pitch, distance) => {
     if (typeof exp.vm_camera_pose !== "function") return false;
-    return !!exp.vm_camera_pose(handle, tx, tz, yaw, pitch, distance);
+    const ok = !!exp.vm_camera_pose(handle, tx, tz, yaw, pitch, distance);
+    publishCamera();
+    return ok;
   };
   window.__vuCameraLook = (tx, ty, tz, yaw, pitch, distance) => {
     if (typeof exp.vm_camera_look !== "function") return false;
-    return !!exp.vm_camera_look(handle, tx, ty, tz, yaw, pitch, distance);
+    const ok = !!exp.vm_camera_look(handle, tx, ty, tz, yaw, pitch, distance);
+    publishCamera();
+    return ok;
   };
 
   function syncPanelOrder() {
@@ -547,7 +555,8 @@ async function main() {
     routeTo = Number(toSel.value);
     if (routeFrom < 0 || routeTo < 0 || routeFrom === routeTo) {
       exp.vm_clear_route(handle);
-      renderer.setRoute(new Float32Array(), new Uint32Array());
+      renderer.setRoute(new Float32Array());
+      invalidate();
       routeBox.innerHTML = "";
       hasRoute = false;
       syncRouteIdle();
@@ -556,7 +565,8 @@ async function main() {
     }
     const rc = asI32(exp.vm_route(handle, routeFrom, routeTo));
     const routeMesh = copyRouteMesh(exp, handle);
-    renderer.setRoute(routeMesh.vertices, routeMesh.indices);
+    renderer.setRoute(drapeRoute(routeMesh.vertices, routeMesh.indices, terrain));
+    invalidate();
     const info = readRouteInfo(exp, handle);
     const steps = readJson(exp, handle, exp.vm_route_steps_json) || [];
     if (rc > 0 && info?.active) {
@@ -576,6 +586,7 @@ async function main() {
         syncPanelMode();
       }
       requestAnimationFrame(() => scrollRouteIntoView());
+      publishCamera();
     } else {
       hasRoute = false;
       syncRouteIdle();
@@ -595,7 +606,7 @@ async function main() {
       if (!b?.name || b.cx_cm == null || b.cz_cm == null) continue;
       const x = b.cx_cm / 100;
       const z = b.cz_cm / 100;
-      const y = Math.max(8, (b.h_cm || 1000) / 100) + 3.5;
+      const y = baseOf(b) + Math.max(8, (b.h_cm || 1000) / 100) + 3.5;
       const p = projectWorld(vp, x, y, z, w, h);
       if (!p) continue;
       // Cull labels that sit under the phone sheet.
@@ -656,8 +667,13 @@ async function main() {
     return { w: rect.width, h: rect.height, dpr: Math.min(window.devicePixelRatio || 1, 2) };
   }
 
+  let lastSize = {};
   function syncViewport() {
     const { w, h, dpr } = cssSize();
+    if (w !== lastSize.w || h !== lastSize.h || dpr !== lastSize.dpr) {
+      lastSize = { w, h, dpr };
+      invalidate();
+    }
     renderer.resize(w, h, dpr);
     exp.vm_set_viewport(handle, w, h);
   }
@@ -687,6 +703,7 @@ async function main() {
     if (!pointers.has(e.pointerId) || pinchPanning) return;
     const p = pointerPos(e);
     exp.vm_pointer(handle, 1, p.x, p.y, e.buttons >>> 0, e.shiftKey ? 1 : 0);
+    publishCamera();
   });
   canvas.addEventListener("pointerup", (e) => {
     if (!pointers.has(e.pointerId)) {
@@ -697,6 +714,7 @@ async function main() {
     exp.vm_pointer(handle, 2, p.x, p.y, 0, 0);
     pointers.delete(e.pointerId);
     selected = asI32(exp.vm_selected(handle));
+    publishCamera();
     updateDetails();
     renderList();
   });
@@ -707,6 +725,7 @@ async function main() {
   canvas.addEventListener("wheel", (e) => {
     e.preventDefault();
     exp.vm_pointer(handle, 3, 0, e.deltaY, 0, 0);
+    publishCamera();
   }, { passive: false });
 
   // Two-finger pinch zoom + pan (touch). One-finger orbit uses pointer events.
@@ -726,6 +745,7 @@ async function main() {
       pinchDist = m.dist;
       // Begin pan mode (mods bit0); release any one-finger drag first.
       exp.vm_pointer(handle, 2, m.x, m.y, 0, 0);
+      publishCamera();
       exp.vm_pointer(handle, 0, m.x, m.y, 1, 1);
       pinchPanning = true;
     }
@@ -735,9 +755,11 @@ async function main() {
     const m = touchMidCanvas(e.touches);
     if (pinchDist > 0) {
       exp.vm_pointer(handle, 3, 0, (pinchDist - m.dist) * 2, 0, 0);
+      publishCamera();
     }
     if (pinchPanning) {
       exp.vm_pointer(handle, 1, m.x, m.y, 1, 1);
+      publishCamera();
     }
     pinchDist = m.dist;
   }, { passive: true });
@@ -745,6 +767,7 @@ async function main() {
     if (pinchPanning && e.touches.length < 2) {
       const rect = canvas.getBoundingClientRect();
       exp.vm_pointer(handle, 2, 0, 0, 0, 0);
+      publishCamera();
       pinchPanning = false;
       pinchDist = 0;
       void rect;
@@ -832,6 +855,7 @@ async function main() {
     };
   }
 
+  let lastMinuteKey = "";
   function syncSunLighting() {
     const civil = currentNyCivil();
     const utc = nyWallToUtcDate(
@@ -852,6 +876,13 @@ async function main() {
       utc.getUTCMinutes(),
       utc.getUTCSeconds(),
     );
+    hourNow = civil.hour + civil.minute / 60;
+    life.setWeekday(new Date(Date.UTC(civil.year, civil.month - 1, civil.day)).getUTCDay());
+    const minuteKey = `${civil.day}|${scrubMinutes}|${civil.hour}|${civil.minute}`;
+    if (minuteKey !== lastMinuteKey) {
+      lastMinuteKey = minuteKey;
+      syncSimUi();
+    }
     let lighting = null;
     if (sun) {
       lighting = renderer.setSun({ dir: sun.dir, elevation: sun.elevation });
@@ -883,8 +914,64 @@ async function main() {
   setLive(liveTime);
   syncSunLighting();
 
+  /** Camera from Blood, raised onto the terrain under its target. */
+  function currentCamera() {
+    const vp = readViewProj(exp, handle);
+    const eye = readCameraEye(exp, handle);
+    if (!vp || !eye) return null;
+    const dist = Number(exp.vm_camera_distance(handle)) || 480;
+    const target = [eye[0] + vp[3] * dist, eye[1] + vp[7] * dist, eye[2] + vp[11] * dist];
+    const lift = heightAt(target[0], target[2]);
+    exp.vm_set_camera_lift(handle, lift);
+    const { w, h } = cssSize();
+    return renderer.camera([eye[0], eye[1] + lift, eye[2]], [target[0], target[1] + lift, target[2]], 0.78, w / Math.max(1, h));
+  }
+
+  /** Publish camera state immediately so it never lags a slow frame. */
+  function publishCamera() {
+    const cam = currentCamera();
+    if (!cam) return null;
+    const key = `${Array.from(cam.vp).join()}|${selected}`;
+    if (key !== camKey) {
+      camKey = key;
+      dirty = true;
+      window.__vuCamEye = cam.eye;
+      window.__vuCamDist = cam.dist;
+      // Test/debug hooks: camera matrix + selection for Playwright assertions.
+      window.__vuViewProj = Array.from(cam.vp);
+      window.__vuSelectedId = selected;
+      updateLabels(cam.vp);
+      publishSelectedScreen(cam.vp);
+    }
+    return cam;
+  }
+
+  function renderFrame(cam, dt, opts) {
+    if (!window.__vuSimFrozen) life.tick(dt, hourNow);
+    renderer.setActors(life.instances(hourNow));
+    window.__vuSimMoving = life.movingCount(hourNow);
+    window.__vuSimDebug = life.debugActors(hourNow);
+    const dof = cam.dist < 40 && !opts?.noDof ? cam.dist : 0;
+    renderer.draw(cam, selected >= 0 ? selected + 1 : 0, { dt, dof, ...opts });
+    dirty = false;
+  }
+
+  // Capture hook: take over the frame loop and step it deterministically.
+  let manual = params.get("manual") === "1";
+  window.__vuStep = (dt = 1 / 30, opts = {}) => {
+    manual = true;
+    renderFrame(publishCamera(), dt, opts);
+    renderer.gl.finish();
+  };
+  window.__vuHeightAt = heightAt;
+
   let lastSunSync = 0;
   function frame(now) {
+    requestAnimationFrame(frame);
+    if (document.hidden) {
+      lastSimNow = 0;
+      return;
+    }
     syncViewport();
     // Live clock: refresh sun/clock about once a second.
     // Scrub: only when the slider value changes (avoid per-frame WASM/DOM work).
@@ -896,36 +983,15 @@ async function main() {
       lastScrubSynced = scrubMinutes;
       lastSunSync = now;
     }
-    const hourNow = (Number(todScrub?.value) || 0) / 60;
+    const cam = publishCamera();
+    if (!cam || manual) return;
     const dt = lastSimNow ? (now - lastSimNow) / 1000 : 0.016;
+    const animated = simEnabled || (cineEnabled && renderer.quality === "full");
+    if (!animated && !dirty) return;
+    // Software rasterisers only redraw on demand or a few times a second.
+    if (renderer.quality === "low" && !dirty && dt < 0.5) return;
     lastSimNow = now;
-    // Capture hook: hold actors still without turning the simulation off.
-    if (!window.__vuSimFrozen) life.tick(dt, hourNow);
-    const actorBuf = life.instances(hourNow);
-    renderer.setActors(actorBuf);
-    renderer.setMovers(life.movers(hourNow));
-    window.__vuSimMoving = life.movingCount(hourNow);
-    window.__vuSimDebug = life.debugActors();
-    const vp = readViewProj(exp, handle);
-    if (vp) {
-      const eye = readCameraEye(exp, handle);
-      if (eye) {
-        renderer.setCameraPos(eye);
-        window.__vuCamEye = eye;
-      }
-      const camDist = typeof exp.vm_camera_distance === "function" ? Number(exp.vm_camera_distance(handle)) || 480 : 480;
-      const dof = camDist < 42 ? Math.min(0.45, (42 - camDist) / 42) : 0;
-      renderer.draw(new Float32Array(vp), selected >= 0 ? selected + 1 : 0, { dof });
-      updateLabels(vp);
-      publishSelectedScreen(vp);
-      // Test/debug hooks: camera matrix + selection for Playwright assertions.
-      window.__vuViewProj = Array.from(vp);
-      window.__vuSelectedId = selected;
-      if (typeof exp.vm_camera_distance === "function") {
-        window.__vuCamDist = Number(exp.vm_camera_distance(handle)) || 480;
-      }
-    }
-    requestAnimationFrame(frame);
+    renderFrame(cam, Math.min(0.1, dt));
   }
   requestAnimationFrame(frame);
 }

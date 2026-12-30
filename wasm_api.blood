@@ -45,6 +45,14 @@ pub fn vm_select(handle: u64, index: i32) -> bool {
     true
 }
 
+@export("vm_set_camera_lift")
+pub fn vm_set_camera_lift(handle: u64, lift: f32) -> bool {
+    let .Some(a) = std.hot.try_box_take<App>(handle) else { return false }
+    defer { std.hot.box_put<App>(handle, move a) }
+    app_set_camera_lift(mut a, lift)
+    true
+}
+
 @export("vm_set_panel_mode")
 pub fn vm_set_panel_mode(handle: u64, mode: u32) -> bool {
     let .Some(a) = std.hot.try_box_take<App>(handle) else { return false }

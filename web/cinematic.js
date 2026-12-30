@@ -269,7 +269,7 @@ export function invert4(m) {
   for (let i = 0; i < 4; i++) {
     let piv = i;
     for (let r = i + 1; r < 4; r++) if (Math.abs(a[r][i]) > Math.abs(a[piv][i])) piv = r;
-    if (Math.abs(a[piv][i]) < 1e-8) return null;
+    if (Math.abs(a[piv][i]) < 1e-14) return null;
     const tmp = a[i];
     a[i] = a[piv];
     a[piv] = tmp;

@@ -74,6 +74,8 @@ export function prepareTerrain(grid, buildings = []) {
 
 const GROUND = new Set([0, 7, 8, 9, 10, 14, 21, 22, 23, 24, 25, 26, 27, 28, 29]);
 export const MESH_STRIDE = 12;
+// Oreo, flagpole and fountain centres from geom.blood.
+const LANDMARKS = [[200.09, 17.0], [-47.6, -203.7], [61.8, -90.6]];
 
 function normalAt(grid, x, z) {
   const e = 8;
@@ -120,10 +122,9 @@ export function buildTerrainMesh(grid) {
   return { vertices: v, indices: idx };
 }
 
-function splitTri(src, a, b, c, maxEdge, emit, depth = 0) {
-  const d = (i, j) => Math.hypot(src[i] - src[j], src[i + 2] - src[j + 2]);
-  const get = (i) => (typeof i === "number" ? Array.from(src.subarray(i * 10, i * 10 + 10)) : i);
-  const A = get(a), B = get(b), C = get(c);
+function splitTri(src, a, b, c, maxEdge, emit) {
+  const d = (P, Q) => Math.hypot(P[0] - Q[0], P[2] - Q[2]);
+  const get = (i) => Array.from(src.subarray(i * 10, i * 10 + 10));
   const rec = (A, B, C, depth) => {
     const ab = d(A, B), bc = d(B, C), ca = d(C, A);
     const m = Math.max(ab, bc, ca);
@@ -133,7 +134,7 @@ function splitTri(src, a, b, c, maxEdge, emit, depth = 0) {
     else if (m === bc) { const M = mid(B, C); rec(A, B, M, depth + 1); rec(A, M, C, depth + 1); }
     else { const M = mid(C, A); rec(A, B, M, depth + 1); rec(M, B, C, depth + 1); }
   };
-  rec(A, B, C, depth);
+  rec(get(a), get(b), get(c), 0);
 }
 
 /**
@@ -183,7 +184,9 @@ export function prepareMesh(vertices, indices, grid, buildings = [], maxEdge = 1
         const s = i * 10;
         const pick = Math.round(src[s + 9]);
         const b = pick > 0 ? buildings[pick - 1] : null;
-        const base = b?.ground ? b.ground[0] : sampleTerrain(grid, src[s], src[s + 2]);
+        // Small unpicked landmarks sit level on the ground at their centre.
+        const mark = b ? null : LANDMARKS.find(([x, z]) => Math.hypot(src[s] - x, src[s + 2] - z) < 6);
+        const base = b?.ground ? b.ground[0] : mark ? sampleTerrain(grid, mark[0], mark[1]) : sampleTerrain(grid, src[s], src[s + 2]);
         solid.need(12);
         solid.a.set(src.subarray(s, s + 10), solid.n);
         solid.a[solid.n + 1] += base;
