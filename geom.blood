@@ -727,8 +727,11 @@ pub fn build_campus_mesh(c: Campus) -> Mesh {
         if bv.id == 656586815 || bv.id == 656586816 {
             continue
         }
+        let shelled = emit_shells(mut m, c.shells.view_of(), bv.id, pick, bv.wings.len() > 0)
         if bv.wings.len() > 0 && bv.wing_frame.len() >= 3 {
             emit_wings(mut m, bv, pick)
+        } else if shelled {
+            continue
         } else if name_contains_ci(bv.name, "St. Thomas of Villanova Church") {
             emit_church(mut m, pick)
         } else if name_contains_ci(bv.name, "Drosdick") {
@@ -741,6 +744,7 @@ pub fn build_campus_mesh(c: Campus) -> Mesh {
             extrude_building(mut m, bv, i)
         }
     }
+    let _ = emit_shells(mut m, c.shells.view_of(), 0, 0.0, false)
     move m
 }
 

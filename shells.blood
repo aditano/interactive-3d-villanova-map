@@ -1,0 +1,94 @@
+/// Free-form building shells: mansards, multi-level roofs, curved stands and
+/// small site structures. Each face is 13 floats: four corners (x, y, z) in
+/// world x/z and height above the building base, then a material. The normal
+/// follows the corner order (right-handed). A repeated last corner makes a
+/// triangle. Windowed walls (material >= WIN) run bottom-left, bottom-right,
+/// top-right, top-left.
+namespace villanova_map
+
+priv fn shell_v(mut m: Mesh, x: f32, y: f32, z: f32, nx: f32, ny: f32, nz: f32, u: f32, v: f32, mat: f32, pick: f32) -> u32 {
+    push_vertex(mut m, Vertex { x: x, y: y, z: z, nx: nx, ny: ny, nz: nz, r: u, g: v, b: mat, pick: pick })
+}
+
+/// Emits the shells of building `id`. True when one replaces the generic
+/// extrusion. A detailed multi-wing model always wins over a shell.
+pub fn emit_shells(mut m: Mesh, shells: [Shell], id: u32, pick: f32, winged: bool) -> bool {
+    if winged {
+        return false
+    }
+    let replaced = false
+    for s in shells {
+        if s.id != id {
+            continue
+        }
+        if s.replace {
+            replaced = true
+        }
+        let f = s.faces.view_of()
+        let i: u64 = 0
+        while i + 12 < f.len() {
+            let ax = f[i]
+            let ay = f[i + 1]
+            let az = f[i + 2]
+            let bx = f[i + 3]
+            let by = f[i + 4]
+            let bz = f[i + 5]
+            let cx = f[i + 6]
+            let cy = f[i + 7]
+            let cz = f[i + 8]
+            let dx = f[i + 9]
+            let dy = f[i + 10]
+            let dz = f[i + 11]
+            let mat = f[i + 12]
+            i += 13
+            let e1x = cx - ax
+            let e1y = cy - ay
+            let e1z = cz - az
+            let e2x = dx - bx
+            let e2y = dy - by
+            let e2z = dz - bz
+            let nx = e1y * e2z - e1z * e2y
+            let ny = e1z * e2x - e1x * e2z
+            let nz = e1x * e2y - e1y * e2x
+            let l = std.f32.sqrt(nx * nx + ny * ny + nz * nz)
+            if l < 1.0e-6 {
+                continue
+            }
+            nx /= l
+            ny /= l
+            nz /= l
+            let hl = std.f32.sqrt(nx * nx + nz * nz)
+            let tx = if hl > 1.0e-4 { -nz / hl } else { 1.0 }
+            let tz = if hl > 1.0e-4 { nx / hl } else { 0.0 }
+            let k = if ny > 0.2 { 1.3 } else { 1.0 }
+            let w = if ny > 0.2 && hl > 1.0e-4 { 0.6 / hl } else { 0.0 }
+            let base = m.vertices.len().to_u32()
+            if mat >= WIN {
+                let len = std.f32.sqrt((bx - ax) * (bx - ax) + (bz - az) * (bz - az))
+                let _ = shell_v(mut m, ax, ay, az, nx, ny, nz, 0.0, 0.0, mat, pick)
+                let _ = shell_v(mut m, bx, by, bz, nx, ny, nz, len, 0.0, mat, pick)
+                let _ = shell_v(mut m, cx, cy, cz, nx, ny, nz, len, cy - by, mat, pick)
+                let _ = shell_v(mut m, dx, dy, dz, nx, ny, nz, 0.0, dy - ay, mat, pick)
+            } else if ny > 0.97 {
+                let _ = shell_v(mut m, ax, ay, az, nx, ny, nz, ax, az, mat, pick)
+                let _ = shell_v(mut m, bx, by, bz, nx, ny, nz, bx, bz, mat, pick)
+                let _ = shell_v(mut m, cx, cy, cz, nx, ny, nz, cx, cz, mat, pick)
+                let _ = shell_v(mut m, dx, dy, dz, nx, ny, nz, dx, dz, mat, pick)
+            } else {
+                let _ = shell_v(mut m, ax, ay, az, nx, ny, nz, ax * tx + az * tz, ay * k + (ax * nx + az * nz) * w, mat, pick)
+                let _ = shell_v(mut m, bx, by, bz, nx, ny, nz, bx * tx + bz * tz, by * k + (bx * nx + bz * nz) * w, mat, pick)
+                let _ = shell_v(mut m, cx, cy, cz, nx, ny, nz, cx * tx + cz * tz, cy * k + (cx * nx + cz * nz) * w, mat, pick)
+                let _ = shell_v(mut m, dx, dy, dz, nx, ny, nz, dx * tx + dz * tz, dy * k + (dx * nx + dz * nz) * w, mat, pick)
+            }
+            m.indices.push(base)
+            m.indices.push(base + 1)
+            m.indices.push(base + 2)
+            if cx != dx || cy != dy || cz != dz {
+                m.indices.push(base)
+                m.indices.push(base + 2)
+                m.indices.push(base + 3)
+            }
+        }
+    }
+    replaced
+}
