@@ -80,6 +80,11 @@ priv fn wing_stack(mut m: Mesh, f: Fr, w: Face, s: f32, wid: f32, y0: f32, floor
 /// 20 rake  [u, v, side, s0, y0, s1, y1, thick, o0, o1, mat]
 /// 21 quad  [u, v, y, u, v, y, u, v, y, mat, tri] followed by
 /// 22 quad2 [u, v, y, inside_u, inside_v, inside_y]
+/// 23 grid  [u, v, side, s0, pitch, cols, y0, floor_h, rows, wid, h] bare openings
+/// 24 repeat [n, slot_a, slot_b, step] before the part it repeats
+/// 25 tri   [u, v, y, u, v, y, u, v, y, mat] wound outward
+/// 26 para  [u, v, y, u, v, y, u, v, y, mat] parallelogram, wound outward
+/// 27 flat  [u, v, u, v, u, v, u, v, y, mat, facing]
 /// A wing with a negative roof id only reserves its rectangle; its roof
 /// comes from the parts.
 pub fn emit_wings(mut m: Mesh, b: Building, pick: f32) {
@@ -96,7 +101,9 @@ pub fn emit_wings(mut m: Mesh, b: Building, pick: f32) {
     while i + 11 < p.len() {
         let kind = p[i]
         let w = wing_face(p[i + 1], p[i + 2], p[i + 3])
-        if kind > 9.5 {
+        if kind > 22.5 {
+            i += dcompact(mut m, f, st, p, i)
+        } else if kind > 9.5 {
             if kind < 10.5 {
                 f = dframe(base, p[i + 1], p[i + 2], p[i + 3])
             } else if kind < 11.5 {

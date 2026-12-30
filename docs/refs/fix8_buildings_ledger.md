@@ -4,6 +4,15 @@ References gathered 2026-12-30 for the rebuilds baked by `scripts/bake_fix8_buil
 Heights come from USGS 3DEP lidar flown 2015-04-15 and footprints were checked against the DVRPC 2025 orthophoto, unless a section says otherwise.
 `page_publish` dates are publication or upload dates, so the photo may be older.
 
+## Budget
+
+The wasm mesh has one level of detail for every tier, so all rebuilds together stay under about 150k triangles. `scripts/fix8_compact.py` merges repeated parts to limit growth of `campus.min.json`.
+
+| building | triangles (est.) | part data |
+| --- | --- | --- |
+| Saint Augustine Center for the Liberal Arts | 15,386 | 35 kB |
+| **Total** | **15,386** | **35 kB** |
+
 ## Saint Augustine Center for the Liberal Arts (SAC)
 
 **History.** Groundbreaking December 11, 1990; dedicated September 22, 1992. Designed by Ueland, Junker & McCauley as the 55th building on campus (about 96,000 sq ft). Later work found was internal: an HVAC and controls upgrade from summer 2012 to 2014 and interior renovations by Gbuild in summer 2023. No exterior renovation or addition was found, and 1992 through 2025 images show the same exterior, so the cutoff is the 1992 dedication. The two-story overbuild often linked to SAC was on the separate SAC parking garage. A September 2025 Villanovan opinion piece still describes the exterior as unchanged.
@@ -19,6 +28,7 @@ History sources: https://exhibits.library.villanova.edu/archive/sesquicentennial
 - Hipped slate roof around both courtyards, six cross gables on the front with paired recessed windows under shared lintels, and one central gable on the rear.
 - Silhouette: projecting central gable with a recessed diamond window, and an octagonal cupola with a gilded cross behind it.
 - Arched entrance under a canopy with steps and rails; two recessed secondary entrances under the outer gables.
+- Walls use the coursed `church` stone (material 11), with the slightly darker `stone` (1) on the entrance bay.
 - Trim uses the neutral grey `trim` material. The real precast trim has a faint salmon tint that no existing material matches.
 - The southeast end of the front sits partly in the terrain pad raised for Vic Maggitti Hall. End walls and courtyard walls are inferred from the same window grid.
 

@@ -54,21 +54,30 @@ priv fn dbox(mut m: Mesh, f: Fr, w: Face, s0: f32, s1: f32, y0: f32, y1: f32, o0
     frect(mut m, f, w, s0, s1, y0, y1, o1, mat)
     fquad(mut m, f, fp(w, s0, y1, o0), fp(w, s1, y1, o0), fp(w, s1, y1, o1), fp(w, s0, y1, o1), mid, mat)
     fquad(mut m, f, fp(w, s0, y0, o0), fp(w, s1, y0, o0), fp(w, s1, y0, o1), fp(w, s0, y0, o1), mid, mat)
+    if o1 - std.num.max(o0, 0.0) < 0.12 && y1 - y0 < 0.6 {
+        return
+    }
     fquad(mut m, f, fp(w, s0, y0, o0), fp(w, s0, y1, o0), fp(w, s0, y1, o1), fp(w, s0, y0, o1), mid, mat)
     fquad(mut m, f, fp(w, s1, y0, o0), fp(w, s1, y1, o0), fp(w, s1, y1, o1), fp(w, s1, y0, o1), mid, mat)
 }
 
-/// Mullion or transom bar: front and the two long sides.
+/// Mullion or transom bar: front and one long side, enough to read in depth.
 priv fn dbar(mut m: Mesh, f: Fr, w: Face, s0: f32, s1: f32, y0: f32, y1: f32, o0: f32, o1: f32, mat: f32) {
     let mid = fp(w, (s0 + s1) * 0.5, (y0 + y1) * 0.5, (o0 + o1) * 0.5)
     frect(mut m, f, w, s0, s1, y0, y1, o1, mat)
     if y1 - y0 > s1 - s0 {
         fquad(mut m, f, fp(w, s0, y0, o0), fp(w, s0, y1, o0), fp(w, s0, y1, o1), fp(w, s0, y0, o1), mid, mat)
-        fquad(mut m, f, fp(w, s1, y0, o0), fp(w, s1, y1, o0), fp(w, s1, y1, o1), fp(w, s1, y0, o1), mid, mat)
     } else {
-        fquad(mut m, f, fp(w, s0, y1, o0), fp(w, s1, y1, o0), fp(w, s1, y1, o1), fp(w, s0, y1, o1), mid, mat)
         fquad(mut m, f, fp(w, s0, y0, o0), fp(w, s1, y0, o0), fp(w, s1, y0, o1), fp(w, s0, y0, o1), mid, mat)
     }
+}
+
+/// Shallow trim strip: front and the edge that catches light or shadow.
+priv fn dtrim(mut m: Mesh, f: Fr, w: Face, s0: f32, s1: f32, y0: f32, y1: f32, o1: f32, under: bool, mat: f32) {
+    let mid = fp(w, (s0 + s1) * 0.5, (y0 + y1) * 0.5, o1 * 0.5)
+    frect(mut m, f, w, s0, s1, y0, y1, o1, mat)
+    let y = if under { y0 } else { y1 }
+    fquad(mut m, f, fp(w, s0, y, 0.0), fp(w, s1, y, 0.0), fp(w, s1, y, o1), fp(w, s0, y, o1), mid, mat)
 }
 
 priv fn arch_t(t: f32, pointed: bool) -> f32 {
@@ -91,7 +100,7 @@ priv fn dwindow(mut m: Mesh, f: Fr, w: Face, st: WStyle, a: f32, b: f32, c: f32,
     frect(mut m, f, w, a, b, c, sh, g, st.glass)
     let back = fp(w, sc, c, g - 5.0)
     if head > 0.01 {
-        let segs: f32 = 6.0
+        let segs: f32 = 4.0
         let pw = k
         let py = sh
         let i: f32 = 1.0
@@ -118,10 +127,6 @@ priv fn dwindow(mut m: Mesh, f: Fr, w: Face, st: WStyle, a: f32, b: f32, c: f32,
                 fquad(mut m, f, fp(w, sc + pw, py, o), fp(w, sc + e0, y0, o), fp(w, sc + e1, y1, o), fp(w, sc + nw, ny, o), back, st.trim)
                 dquad(mut m, f, fp(w, sc - pw, py, 0.0), fp(w, sc - nw, ny, 0.0), fp(w, sc - nw, ny, o), fp(w, sc - pw, py, o), hub, st.trim)
                 dquad(mut m, f, fp(w, sc + pw, py, 0.0), fp(w, sc + nw, ny, 0.0), fp(w, sc + nw, ny, o), fp(w, sc + pw, py, o), hub, st.trim)
-                let out0 = fp(w, sc - e1 * 3.0, y1 + head * 2.0, o * 0.5)
-                let out1 = fp(w, sc + e1 * 3.0, y1 + head * 2.0, o * 0.5)
-                dquad(mut m, f, fp(w, sc - e0, y0, 0.0), fp(w, sc - e1, y1, 0.0), fp(w, sc - e1, y1, o), fp(w, sc - e0, y0, o), out0, st.trim)
-                dquad(mut m, f, fp(w, sc + e0, y0, 0.0), fp(w, sc + e1, y1, 0.0), fp(w, sc + e1, y1, o), fp(w, sc + e0, y0, o), out1, st.trim)
             }
             pw = nw
             py = ny
@@ -134,10 +139,9 @@ priv fn dwindow(mut m: Mesh, f: Fr, w: Face, st: WStyle, a: f32, b: f32, c: f32,
     let fo = g + std.num.min(0.07, st.depth * 0.5)
     let hb = st.bar * 0.5
     if st.sash > 0.0 {
-        dbar(mut m, f, w, a, a + st.sash, c, sh, g, fo, st.frame)
-        dbar(mut m, f, w, b - st.sash, b, c, sh, g, fo, st.frame)
-        dbar(mut m, f, w, a + st.sash, b - st.sash, c, c + st.sash, g, fo, st.frame)
-        dbar(mut m, f, w, a + st.sash, b - st.sash, sh - st.sash, sh, g, fo, st.frame)
+        frect(mut m, f, w, a, a + st.sash, c, sh, fo, st.frame)
+        frect(mut m, f, w, b - st.sash, b, c, sh, fo, st.frame)
+        frect(mut m, f, w, a + st.sash, b - st.sash, sh - st.sash, sh, fo, st.frame)
     }
     let j: f32 = 1.0
     while j < st.mull + 0.5 {
@@ -159,17 +163,20 @@ priv fn dwindow(mut m: Mesh, f: Fr, w: Face, st: WStyle, a: f32, b: f32, c: f32,
     // Trim.
     let e = st.surround
     if e > 0.0 {
-        dbox(mut m, f, w, a - e, a, c, sh, 0.0, st.proud, st.trim)
-        dbox(mut m, f, w, b, b + e, c, sh, 0.0, st.proud, st.trim)
+        frect(mut m, f, w, a - e, a, c, sh, st.proud, st.trim)
+        frect(mut m, f, w, b, b + e, c, sh, st.proud, st.trim)
+        let hub = fp(w, sc, (c + sh) * 0.5, st.proud * 0.5)
+        dquad(mut m, f, fp(w, a, c, 0.0), fp(w, a, sh, 0.0), fp(w, a, sh, st.proud), fp(w, a, c, st.proud), hub, st.trim)
+        dquad(mut m, f, fp(w, b, c, 0.0), fp(w, b, sh, 0.0), fp(w, b, sh, st.proud), fp(w, b, c, st.proud), hub, st.trim)
         if head <= 0.01 && st.lintel <= 0.0 {
-            dbox(mut m, f, w, a - e, b + e, d, d + e, 0.0, st.proud, st.trim)
+            dtrim(mut m, f, w, a - e, b + e, d, d + e, st.proud, true, st.trim)
         }
     }
     if st.lintel > 0.0 && head <= 0.01 {
-        dbox(mut m, f, w, a - e - 0.08, b + e + 0.08, d, d + st.lintel, 0.0, std.num.max(st.proud, 0.05), st.trim)
+        dtrim(mut m, f, w, a - e - 0.08, b + e + 0.08, d, d + st.lintel, std.num.max(st.proud, 0.05), true, st.trim)
     }
     if st.sill > 0.0 {
-        dbox(mut m, f, w, a - e - 0.08, b + e + 0.08, c - 0.14, c, 0.0, st.sill, st.trim)
+        dtrim(mut m, f, w, a - e - 0.08, b + e + 0.08, c - 0.14, c, st.sill, false, st.trim)
     }
 }
 
@@ -281,7 +288,9 @@ priv fn drake(mut m: Mesh, f: Fr, w: Face, s0: f32, y0: f32, s1: f32, y1: f32, t
     fquad(mut m, f, fp(w, s0 - ps, y0 - py, o0), fp(w, s1 - ps, y1 - py, o0), fp(w, s1 - ps, y1 - py, o1), fp(w, s0 - ps, y0 - py, o1), mid, mat)
     fquad(mut m, f, fp(w, s0 + ps, y0 + py, o0), fp(w, s0 - ps, y0 - py, o0), fp(w, s0 - ps, y0 - py, o1), fp(w, s0 + ps, y0 + py, o1), mid, mat)
     fquad(mut m, f, fp(w, s1 + ps, y1 + py, o0), fp(w, s1 - ps, y1 - py, o0), fp(w, s1 - ps, y1 - py, o1), fp(w, s1 + ps, y1 + py, o1), mid, mat)
-    fquad(mut m, f, fp(w, s0 + ps, y0 + py, o0), fp(w, s1 + ps, y1 + py, o0), fp(w, s1 - ps, y1 - py, o0), fp(w, s0 - ps, y0 - py, o0), mid, mat)
+    if o0 > 0.05 {
+        fquad(mut m, f, fp(w, s0 + ps, y0 + py, o0), fp(w, s1 + ps, y1 + py, o0), fp(w, s1 - ps, y1 - py, o0), fp(w, s0 - ps, y0 - py, o0), mid, mat)
+    }
 }
 
 /// Sub-frame placed at (u, v) in `f` and turned by `deg`.
@@ -290,4 +299,95 @@ priv fn dframe(f: Fr, u: f32, v: f32, deg: f32) -> Fr {
     let c = std.f32.cos(a)
     let s = std.f32.sin(a)
     Fr { ox: wx(f, u, v), oz: wz(f, u, v), c: f.c * c - f.s * s, s: f.s * c + f.c * s, pick: f.pick }
+}
+
+/// Grid of bare openings; the wall around them comes from other parts.
+priv fn dgrid(mut m: Mesh, f: Fr, w: Face, st: WStyle, s0: f32, pitch: f32, cols: f32, y0: f32, fh: f32, rows: f32, wid: f32, h: f32) {
+    let r: f32 = 0.0
+    while r < rows - 0.5 {
+        let q: f32 = 0.0
+        while q < cols - 0.5 {
+            let a = s0 + q * pitch
+            let c = y0 + r * fh
+            dwindow(mut m, f, w, st, a, a + wid, c, c + h)
+            q += 1.0
+        }
+        r += 1.0
+    }
+}
+
+/// Point behind triangle a-b-c, whose winding (b-a) x (c-a) faces outward.
+priv fn dbehind(a: P3, b: P3, c: P3) -> P3 {
+    let e1 = p3(b.u - a.u, b.v - a.v, b.y - a.y)
+    let e2 = p3(c.u - a.u, c.v - a.v, c.y - a.y)
+    let nu = e1.v * e2.y - e1.y * e2.v
+    let nv = e1.y * e2.u - e1.u * e2.y
+    let ny = e1.u * e2.v - e1.v * e2.u
+    let l = std.num.max(std.f32.sqrt(nu * nu + nv * nv + ny * ny), 1.0e-6)
+    p3(a.u - nu / l, a.v - nv / l, a.y - ny / l)
+}
+
+priv fn dslot(p: [f32], i: u64, k: f32, ka: f32, kb: f32, off: f32) -> f32 {
+    let v = p[i + k.to_u64()]
+    if k == ka || k == kb { v + off } else { v }
+}
+
+/// One copy of a repeatable part, with slots ka and kb shifted by off.
+priv fn dcopy(mut m: Mesh, f: Fr, st: WStyle, p: [f32], i: u64, ka: f32, kb: f32, off: f32) {
+    let kind = p[i]
+    let w = wing_face(p[i + 1], p[i + 2], p[i + 3])
+    let a1 = dslot(p, i, 1.0, ka, kb, off)
+    let a2 = dslot(p, i, 2.0, ka, kb, off)
+    let a3 = dslot(p, i, 3.0, ka, kb, off)
+    let a4 = dslot(p, i, 4.0, ka, kb, off)
+    let a5 = dslot(p, i, 5.0, ka, kb, off)
+    let a6 = dslot(p, i, 6.0, ka, kb, off)
+    let a7 = dslot(p, i, 7.0, ka, kb, off)
+    if kind < 2.5 {
+        frect(mut m, f, w, a4, a5, a6, a7, p[i + 8], p[i + 9])
+    } else if kind < 14.5 {
+        dsolid(mut m, f, a1, a2, a3, a4, a5, a6, p[i + 7], p[i + 8])
+    } else if kind < 15.5 {
+        dbox(mut m, f, w, a4, a5, a6, a7, p[i + 8], p[i + 9], p[i + 10])
+    } else if kind < 18.5 {
+        dprism(mut m, f, a1, a2, p[i + 3], p[i + 4], a5, a6, p[i + 7], p[i + 8], p[i + 9], p[i + 10])
+    } else if kind < 20.5 {
+        drake(mut m, f, w, a4, a5, a6, a7, p[i + 8], p[i + 9], p[i + 10], p[i + 11])
+    } else {
+        dgrid(mut m, f, w, st, a4, p[i + 5], p[i + 6], a7, p[i + 8], p[i + 9], p[i + 10], p[i + 11])
+    }
+}
+
+/// Compact part kinds 23-27 written by scripts/fix8_compact.py.
+/// Returns the number of extra floats consumed.
+priv fn dcompact(mut m: Mesh, f: Fr, st: WStyle, p: [f32], i: u64) -> u64 {
+    let kind = p[i]
+    if kind < 23.5 {
+        dcopy(mut m, f, st, p, i, 0.0, 0.0, 0.0)
+    } else if kind < 24.5 {
+        if i + 23 >= p.len() {
+            return 0
+        }
+        let n: f32 = 0.0
+        while n < p[i + 1] - 0.5 {
+            dcopy(mut m, f, st, p, i + 12, p[i + 2], p[i + 3], n * p[i + 4])
+            n += 1.0
+        }
+        return 12
+    } else if kind < 26.5 {
+        let a = p3(p[i + 1], p[i + 2], p[i + 3])
+        let b = p3(p[i + 4], p[i + 5], p[i + 6])
+        let c = p3(p[i + 7], p[i + 8], p[i + 9])
+        let inside = dbehind(a, b, c)
+        if kind < 25.5 {
+            ftri(mut m, f, a, b, c, inside, p[i + 10])
+        } else {
+            fquad(mut m, f, a, b, c, p3(a.u + c.u - b.u, a.v + c.v - b.v, a.y + c.y - b.y), inside, p[i + 10])
+        }
+    } else {
+        let y = p[i + 9]
+        let a = p3(p[i + 1], p[i + 2], y)
+        fquad(mut m, f, a, p3(p[i + 3], p[i + 4], y), p3(p[i + 5], p[i + 6], y), p3(p[i + 7], p[i + 8], y), p3(a.u, a.v, y - p[i + 11]), p[i + 10])
+    }
+    0
 }

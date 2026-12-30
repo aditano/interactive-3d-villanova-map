@@ -1,8 +1,8 @@
 """St. Augustine Center: gabled front, diamond window, octagonal dome."""
 import math
 
-W = "precast"
-E = "zinc"  # darker block on the entrance bay
+W = "church"
+E = "stone"  # slightly darker coursed stone on the entrance bay
 TRIM = "trim"
 FH = 3.35
 F0 = 0.2  # first floor
@@ -46,9 +46,9 @@ def build(M):
 
     def base(f, holes, top):
         """Coursed stone base below `top`, with the same openings."""
-        lo = [(a, b, c, d, dict(st, wall="concrete")) for a, b, c, d, st in holes if b < top]
+        lo = [(a, b, c, d, dict(st, wall=W)) for a, b, c, d, st in holes if b < top]
         hi = [q for q in holes if q[1] >= top]
-        f.wall_with(0, f.len, f.y0, top, "concrete", lo)
+        f.wall_with(0, f.len, f.y0, top, W, lo)
         return hi + [(a, b, c, d, None) for a, b, c, d, _ in lo if b + d > top]
 
     def front(M, f):
@@ -110,7 +110,7 @@ def build(M):
         f.box(c - 3.0, c + 3.0, F0 + 8.1, F0 + 8.4, -0.05, 0.1, TRIM)
         f.wall_with(0, f.len, f.y0, cut, E, [(a, b, w_, h_, dict(st, wall=E)) for a, b, w_, h_, st in holes])
         for yy in (F0 + 5.6, F0 + 9.2):
-            f.box(0, f.len, yy, yy + 0.12, -0.05, 0.04, "lime")
+            f.box(0, f.len, yy, yy + 0.12, -0.05, 0.04, TRIM)
         # Wall around the diamond, up into the gable.
         top_y = f.y1
         rk = 5.0
@@ -130,9 +130,9 @@ def build(M):
         f.poly(D, "glass", -0.4)
         inside = (*f.at(c, -0.2), dy)
         for a, b in zip(D, D[1:] + D[:1]):
-            M.quad([(*f.at(a[0], 0), a[1]), (*f.at(b[0], 0), b[1]), (*f.at(b[0], -0.4), b[1]), (*f.at(a[0], -0.4), a[1])], "lime",
+            M.quad([(*f.at(a[0], 0), a[1]), (*f.at(b[0], 0), b[1]), (*f.at(b[0], -0.4), b[1]), (*f.at(a[0], -0.4), a[1])], TRIM,
                    (2 * f.at((a[0] + b[0]) / 2, -0.2)[0] - inside[0], 2 * f.at((a[0] + b[0]) / 2, -0.2)[1] - inside[1], a[1] + b[1] - dy))
-            f.rake(a[0], a[1], b[0], b[1], 0.35, -0.05, 0.12, "lime")
+            f.rake(a[0], a[1], b[0], b[1], 0.35, -0.05, 0.12, TRIM)
             f.rake(a[0], a[1], b[0], b[1], 0.22, -0.4, -0.25, "navy")
         for d in (-1.65, 0, 1.65):
             e = R - abs(d)
@@ -194,7 +194,7 @@ def build(M):
         top = F0 + 0.4
         hi = base(f, holes, top)
         f.wall_with(0, f.len, top, eave, W, hi)
-        f.box(0, f.len, top - 0.1, top + 0.1, -0.05, 0.1, "precast")
+        f.box(0, f.len, top - 0.1, top + 0.1, -0.05, 0.1, TRIM)
         eave_line(f, gaps)
         for s in (0.4, f.len - 0.4):
             if f.len > 8:
@@ -222,7 +222,7 @@ def build(M):
         M.prism(u, v, r - 0.15, r - 0.15, y0 - 1.3, y0 - 0.2, 8, "glass")
         for i in range(8):
             a = math.radians(22.5 + 45 * i)
-            M.prism(u + (r - 0.1) * math.cos(a), v + (r - 0.1) * math.sin(a), 0.3, 0.3, y0 - 1.3, y0 - 0.2, 6, "lime")
+            M.prism(u + (r - 0.1) * math.cos(a), v + (r - 0.1) * math.sin(a), 0.3, 0.3, y0 - 1.3, y0 - 0.2, 6, TRIM)
             a2 = math.radians(45 * i)
             M.prism(u + (r - 0.5) * math.cos(a2), v + (r - 0.5) * math.sin(a2), 0.08, 0.08, y0 - 1.3, y0 - 0.2, 4, "zinc")
         M.prism(u, v, r + 0.3, r + 0.3, y0 - 0.25, y0 + 0.05, 8, "zinc")
