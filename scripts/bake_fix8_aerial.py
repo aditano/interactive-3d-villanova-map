@@ -23,8 +23,9 @@ import random
 import zlib
 from pathlib import Path
 
-from shapely import affinity
+from shapely import affinity, constrained_delaunay_triangles
 from shapely.geometry import LineString, Point, Polygon, box
+from shapely.geometry.polygon import orient
 from shapely.ops import nearest_points, substring, unary_union
 from shapely.prepared import prep
 from shapely.strtree import STRtree
@@ -251,6 +252,8 @@ class Ctx:
         for k in ("surfaces", "paths", "roads", "plazas", "rail"):
             C[k] = undo_list(C[k])
         C["meta"].pop("fix8", None)
+        C["shells"] = [s for s in C.get("shells", []) if s.get("_fix") != TAG]
+        self.shells = []
         undo_graph(G)
         for i, b in C.pop("fix8_unbrick", []):
             if b not in C["brick_paths"]:
@@ -407,6 +410,11 @@ class Ctx:
         self.nocar.append(g.buffer(1.5))
         return b
 
+    def shell(self, b, S, replace=True):
+        """Attach free-form geometry to building b, or drape it on the terrain when b is None."""
+        if S.f:
+            self.shells.append({"id": b["id"] if b else 0, "replace": bool(b) and replace, "faces": S.f, "_fix": TAG})
+
     def graph_hits(self, g):
         return sum(self.edges[k].intersection(g).length for k in self.etree.query(g))
 
@@ -427,6 +435,9 @@ class Ctx:
         self._arr(self.T, "trees", self.base_trees, lambda t: keep(t) and (t[0], t[1]) not in self.regrow,
                   grown + [t for t in self.new_trees if keep(t) or len(t) > 5])
         self._arr(self.PR, "cars", self.base_cars, keep0, [c for c in self.new_cars if keepc(c)])
+        C["shells"] = C.pop("shells") + self.shells
+        if not C["shells"]:
+            del C["shells"]
         C["meta"]["fix8"] = ",".join(groups)
         self.PR["sources"]["fix8"] = ("scripts/bake_fix8_aerial.py: lots, stalls, courts and paving traced from "
                                       "DVRPC 2025 / Google imagery and OSM. Parked cars are illustrative.")
@@ -930,7 +941,236 @@ def paths(cx):
     cx.log.append("paths: %d walks added, %d crosswalks lengthened" % (len(C["paths"]) - n0, done))
 
 
-GROUPS = [("parking", parking), ("trees", trees), ("paths", paths)]
+# ---- free-form shells (shells.blood) -----------------------------------------
+
+STONE, BRICK, STUCCO, CONCRETE, SLATE, GLASS, METAL, TRIM = 1, 2, 3, 4, 5, 12, 13, 15
+ZINC, WOOD, FLAT, WHITE, BLACK, PANEL, HVAC, LOUVER = 17, 19, 20, 30, 31, 32, 34, 36
+SEATS, PALE, LIME, GRANITE, RECESS, LIGHTFLAT, BLUE, PAINT, IRON = 37, 39, 40, 41, 43, 54, 86, 87, 88
+WIN, WIN_GARAGE = 100, 200
+WALL_OF = {"brick": BRICK, "concrete": CONCRETE, "arena": CONCRETE, "station": CONCRETE, "glass": GLASS}
+
+
+class Shell:
+    """Collects faces in world x/z with y above the building base."""
+
+    def __init__(self):
+        self.f = []
+
+    def face(self, P, mat, out=(0, 1, 0)):
+        P = [tuple(p) for p in P]
+        if len(P) == 3:
+            P.append(P[2])
+        a, b, c, d = P
+        e1 = [c[k] - a[k] for k in range(3)]
+        e2 = [d[k] - b[k] for k in range(3)]
+        n = (e1[1] * e2[2] - e1[2] * e2[1], e1[2] * e2[0] - e1[0] * e2[2], e1[0] * e2[1] - e1[1] * e2[0])
+        if sum(v * v for v in n) < 1e-8:
+            return
+        if sum(n[k] * out[k] for k in range(3)) < 0:
+            P = [b, a, d, c] if mat >= WIN else [a, d, c, b] if P[2] != P[3] else [a, c, b, b]
+        self.f += [round(v, 2) for p in P for v in p] + [mat]
+
+    def wall(self, a, b, y0, y1, mat, out):
+        self.face([(a[0], y0, a[1]), (b[0], y0, b[1]), (b[0], y1, b[1]), (a[0], y1, a[1])], mat, (out[0], 0, out[1]))
+
+    def walls(self, g, y0, y1, mat):
+        for p in parts(g):
+            p = orient(p, 1.0)
+            for r in [p.exterior, *p.interiors]:
+                q = list(r.coords)
+                for a, b in zip(q, q[1:]):
+                    ux, uz = unit(b[0] - a[0], b[1] - a[1])
+                    self.wall(a, b, y0, y1, mat, (uz, -ux))
+
+    def cap(self, g, y, mat):
+        for p in parts(g):
+            if p.area < 0.05:
+                continue
+            for t in constrained_delaunay_triangles(p).geoms:
+                self.face([(x, y, z) for x, z in list(t.exterior.coords)[:3]], mat)
+
+    def prism(self, g, y0, y1, wall, top=None):
+        self.walls(g, y0, y1, wall)
+        self.cap(g, y1, wall if top is None else top)
+
+    def body(self, g, eave, wall, drop=1.5, win=WIN):
+        self.walls(g, -drop, 0, wall)
+        self.walls(g, 0, eave - 0.45, wall + win)
+        self.walls(g, eave - 0.45, eave, TRIM)
+
+    def parapet(self, g, y, h=0.6, t=0.35, mat=TRIM):
+        inner = g.buffer(-t, join_style=2)
+        self.walls(g, y, y + h, mat)
+        if not inner.is_empty:
+            self.walls(g.difference(inner), y, y + h, mat)
+            self.cap(g.difference(inner), y + h, mat)
+
+    def beam(self, a, b, w, y0, y1, mat, top=None):
+        self.prism(strip([a, b], w), y0, y1, mat, top)
+
+    def cone(self, x, z, r0, r1, y0, y1, mat, n=10, top=None):
+        R = [(math.cos(2 * math.pi * k / n), math.sin(2 * math.pi * k / n)) for k in range(n + 1)]
+        for (c0, s0), (c1, s1) in zip(R, R[1:]):
+            self.face([(x + c0 * r0, y0, z + s0 * r0), (x + c1 * r0, y0, z + s1 * r0),
+                       (x + c1 * r1, y1, z + s1 * r1), (x + c0 * r1, y1, z + s0 * r1)], mat, (c0 + c1, 0.1, s0 + s1))
+        if r1 > 0.01:
+            self.cap(Polygon([(x + c * r1, z + s * r1) for c, s in R[:-1]]), y1, mat if top is None else top)
+
+    def mansard(self, g, y0, y1, inset, mat, deck, skip=None):
+        """Sloped band from the outline of g up to an inset flat deck."""
+        for p in parts(g):
+            p = orient(p, 1.0)
+            q = list(p.exterior.coords)[:-1]
+            n = len(q)
+            N = []
+            for k in range(n):
+                a, b = q[k], q[(k + 1) % n]
+                ux, uz = unit(b[0] - a[0], b[1] - a[1])
+                N.append((uz, -ux))
+            flat = [skip is not None and skip(q[k], q[(k + 1) % n]) for k in range(n)]
+            inner = []
+            for k in range(n):
+                n0, n1 = N[k - 1], N[k]
+                d0, d1 = (0 if flat[k - 1] else inset), (0 if flat[k] else inset)
+                det = n0[0] * n1[1] - n0[1] * n1[0]
+                if abs(det) < 0.2:
+                    d = max(d0, d1)
+                    ox, oz = -n1[0] * d, -n1[1] * d
+                else:
+                    ox = -(d0 * n1[1] - d1 * n0[1]) / det
+                    oz = -(n0[0] * d1 - n1[0] * d0) / det
+                    L = math.hypot(ox, oz)
+                    if L > 2.2 * inset:
+                        ox, oz = ox / L * 2.2 * inset, oz / L * 2.2 * inset
+                inner.append((q[k][0] + ox, q[k][1] + oz))
+            top = Polygon(inner)
+            if not top.is_valid or top.area < 0.3 * p.area:
+                top = p.buffer(-inset, join_style=2)
+                self.cap(p, y0 + 0.02, mat)
+                if not top.is_empty:
+                    self.prism(top, y0, y1, mat, deck)
+                continue
+            for k in range(n):
+                a, b, c, d = q[k], q[(k + 1) % n], inner[(k + 1) % n], inner[k]
+                self.face([(a[0], y0, a[1]), (b[0], y0, b[1]), (c[0], y1, c[1]), (d[0], y1, d[1])], mat,
+                          (N[k][0], 0.5, N[k][1]))
+            self.cap(top, y1, deck)
+
+
+# ---- 4. buildings ------------------------------------------------------------
+
+# (label, cx, cz, deg, length, width, height, family)
+HOUSES = [
+    ("West woods house 1", 91, -844.5, 62, 14, 11, 7.5, "stone"),
+    ("West woods house 2", 93.5, -796.5, 25, 22, 11, 7.5, "stone"),
+    ("West woods house 3", 108, -713, 2, 22, 11, 7.5, "brick"),
+    ("West woods house 4", 129, -619, 35, 26, 11, 7.5, "stone"),
+    ("West woods house 5", 184, -654, 98, 20, 12, 7.5, "stone"),
+    ("West woods house 6", 212.5, -569, 80, 20, 12, 7.5, "stone"),
+]
+
+
+def buildings(cx):
+    n0 = len(cx.shells)
+    made = []
+
+    def add(g, label, h, **kw):
+        # Another stream may already model this structure.
+        if cx.bld.intersection(g).area > 0.3 * g.area:
+            return None
+        made.append(label)
+        return cx.add_building(g, label, h, **kw)
+
+    def shelled(g, label, h, build, **kw):
+        b = add(g, label, h, **kw)
+        if b:
+            S = Shell()
+            build(S, b)
+            cx.shell(b, S)
+        return b
+
+    def pen(g, label, h, mat, kit=()):
+        """Walled enclosure: perimeter walls around a paved floor."""
+        def build(S, b):
+            ring = g.difference(g.buffer(-0.5, join_style=2))
+            S.prism(g, -3, 0.2, mat, CONCRETE)
+            S.prism(ring, 0.2, h, mat, TRIM)
+            for k, kh in kit:
+                S.prism(k, 0, kh, HVAC, METAL)
+        return shelled(g, label, h, build, family="concrete")
+
+    for label, x, z, d, L, W, h, fam in HOUSES:
+        add(rrect(x, z, d, L, W), label, h, family=fam, pitched=True,
+            note="House inside the campus boundary; ownership UNVERIFIED.")
+
+    # Dundale barn and its yard.
+    def barn(S, b):
+        g = rrect(-177.5, -880, 0, 22, 17)
+        S.prism(g, -4, 4.5, STUCCO)
+        F = Frame(-177.5, -880, 1, 0)
+        P = lambda u, v, y: (F.w(u, v)[0], y, F.w(u, v)[1])
+        S.face([P(-11.3, -8.8, 4.4), P(11.3, -8.8, 4.4), P(11.3, 0, 7.5), P(-11.3, 0, 7.5)], WHITE)
+        S.face([P(-11.3, 8.8, 4.4), P(11.3, 8.8, 4.4), P(11.3, 0, 7.5), P(-11.3, 0, 7.5)], WHITE)
+        for s in (-1, 1):
+            S.face([P(11 * s, -8.5, 4.5), P(11 * s, 8.5, 4.5), P(11 * s, 0, 7.5)], STUCCO, (s, 0, 0))
+    shelled(rrect(-177.5, -880, 0, 22, 17), "Dundale barn", 7.0, barn, family="concrete")
+    cx.surface("dirt", box(-190, -871.5, -160, -864), "Dundale barn yard")
+
+    # Flat-roofed buildings beside the rail line south of Technology Services.
+    for label, g, h in (("Rail-side building", rrect(-433.5, 136.5, 10, 16, 12), 5.0),
+                        ("Rail-side shed", rrect(-454, 127.5, 10, 15, 4.5), 3.5)):
+        shelled(g, label, h, lambda S, b, g=g, h=h: S.prism(g, -4, h, CONCRETE, WHITE), family="concrete")
+
+    # Cooling tower northeast of Mendel.
+    g = cx.osmp(1573497185)
+    o = obb(g)
+    F = Frame(*o[:4])
+
+    def tower(S, b):
+        S.prism(g, -4, 6.5, LOUVER, METAL)
+        for u in (-4.2, 4.2):
+            x, z = F.w(u, 0)
+            S.cone(x, z, 2.8, 2.5, 6.5, 8.0, METAL, 12, BLACK)
+    shelled(g, "Mendel cooling tower", 8.0, tower, family="concrete", osm="way/1573497185")
+
+    # Walled enclosures.
+    pen(rrect(15, -721.5, 70, 8, 7), "West Campus enclosure north", 2.2, BRICK,
+        [(rrect(14.5, -721, 70, 3, 2), 1.5)])
+    pen(rrect(45.5, -644.5, -20, 8, 8), "West Campus enclosure south", 2.2, BRICK,
+        [(rrect(45.5, -644.5, -20, 3, 2), 1.5)])
+    g = rrect(113.5, -477.5, -29, 15, 13).difference(cx.bld.buffer(0.5))
+    g = max(parts(g), key=lambda p: p.area)
+    pen(g, "St. Mary's equipment enclosure", 3.0, STONE,
+        [(rrect(115, -478, -29, 6, 4), 2.6), (rrect(109, -476, -29, 3, 4), 2.2)])
+    g = rrect(327.5, -257, 33, 11, 10).difference(cx.bld.buffer(0.5))
+    pen(max(parts(g), key=lambda p: p.area), "Scarpa service yard", 3.0, STONE, [(rrect(327.5, -256, 33, 4, 3), 2.4)])
+
+    # White structure at the west corner of the Lower Bartley garage.
+    g = rrect(493, 55.5, -50, 6.5, 6.5).difference(cx.bld.buffer(0.3))
+    g = max(parts(g), key=lambda p: p.area)
+    shelled(g, "Lower Bartley stair house", 4.5, lambda S, b: S.prism(g, -4, 4.5, CONCRETE, WHITE), family="concrete")
+
+    # Platform shelter at the rail stop.
+    g = cx.osmp(427870463)
+    o = obb(g)
+    F = Frame(*o[:4])
+
+    def shelter(S, b):
+        for u in (-2.1, 2.1):
+            for v in (-0.9, 0.9):
+                S.prism(F.rect(u - 0.1, v - 0.1, u + 0.1, v + 0.1), -1, 2.8, IRON)
+        S.prism(F.rect(-2.6, -1.5, 2.6, 1.5), 2.8, 3.1, METAL, METAL)
+        S.prism(F.rect(-2.1, 0.85, 2.1, 0.95), 0.6, 2.6, GLASS)
+    shelled(g, "Rail stop shelter", 3.1, shelter, family="station", osm="way/427870463")
+
+    # Kennedy Hall, 1 Aldwyn Lane (OSM way 864843272).
+    k = next((b for b in cx.C["buildings"] if b["id"] == 864843272), None)
+    if k and not k["name"] and not any(b["name"] == "Kennedy Hall" for b in cx.C["buildings"]):
+        edit(k, name="Kennedy Hall", category="Admin")
+    cx.log.append("buildings: %d added (%d shells)" % (len(made), len(cx.shells) - n0))
+
+
+GROUPS = [("parking", parking), ("trees", trees), ("paths", paths), ("buildings", buildings)]
 
 
 def main():

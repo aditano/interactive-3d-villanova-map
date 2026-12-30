@@ -169,6 +169,15 @@ pub struct GraphData {
     pub building_nodes: Vec<u32>
 }
 
+/// Free-form geometry baked by scripts/bake_fix8_aerial.py (see shells.blood).
+/// `id` names the building it belongs to; 0 drapes it on the terrain.
+@derive(std.Json, Eq, Show)
+pub struct Shell {
+    pub id: u32
+    pub replace: bool
+    pub faces: Vec<f32>
+}
+
 @derive(std.Json, Eq, Show)
 pub struct Campus {
     pub meta: Meta
@@ -187,6 +196,8 @@ pub struct Campus {
     /// OSM ids of brick-paved paths.
     @std.Json(omit_empty)
     pub brick_paths: Vec<u32> = []
+    @std.Json(omit_empty)
+    pub shells: Vec<Shell> = []
 }
 
 pub fn load_campus_text(text: str) -> Campus fails { std.json.Bad } {

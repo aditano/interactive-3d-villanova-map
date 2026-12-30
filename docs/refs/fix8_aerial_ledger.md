@@ -68,3 +68,21 @@ New walks are drawn only, except the Riley Ellipse, whose walk-graph nodes move 
 | all tiles | Crossings #9, 10, 11, 16, 21, 24, 26, 30, 38, 49, 50, 51, 53, 68, 69, 70, 75 | Lengthened to the measured span (10-24 m) with asphalt underneath; #70 shifted east, #30 extended east | DVRPC 2025, Google |
 | law | Crossing #35 (98, -261) | Drive widened on the south side only, clear of the station tunnel stair; crossing left at its mapped length | DVRPC 2025 |
 | law, main_east | Crossings #43 (154, -226), #12 (361, 42) | Left as mapped. **UNVERIFIED**: OSM tags both as marked and shadow hides the spot | OSM |
+
+## Buildings
+
+New structures are appended after the existing buildings and carry a `label` with an empty `name`, so they add context without becoming routing destinations. Each one is skipped when another stream already models that spot. Shaped geometry (enclosures, barn, cooling tower, shelter and the custom roofs below) is baked into `shells` in `data/campus.min.json` and drawn by `shells.blood`. A building with a detailed multi-wing model ignores its shell.
+
+| Finding | Location | Change | Source |
+|---|---|---|---|
+| Rank 13 | (90, -845), (95, -797), (110, -710), (128, -620), (183, -655), (210, -567) | Six pitched-roof houses in the woods east of the West Campus halls. **UNVERIFIED**: whether the university owns them | Google, DVRPC 2025 |
+| west_nw | (-178, -878) | Barn west of Picotte Hall with a dirt yard on its south side | Google, DVRPC 2025 |
+| west_ne | (15, -720), (45, -644) | Two walled enclosures beside the parking row | DVRPC 2025 |
+| law | (165, -208) | Cooling tower northeast of Mendel with two fan stacks | OSM way 1573497185 |
+| law | (113, -477), (328, -255) | Walled equipment enclosure at St. Mary's and service yard at Scarpa | DVRPC 2025 |
+| law | (385, -153) | Sheds left out: the Steam Plant is limited to parking surfaces here. **UNVERIFIED**: possibly temporary storage | DVRPC 2025 |
+| main_west | (-434, 136), (-452, 127) | Flat-roofed building and narrow shed beside the rail line | Google, DVRPC 2025 |
+| main_west | (-513, 94) | Named Kennedy Hall (category Admin) | OSM way 864843272 |
+| main_west | (-211, 27) Simpson Hall | Footprint kept. **UNVERIFIED**: the 3 m eastward extension may be roof lean | DVRPC 2025 |
+| main_east | (492, 56) | White stair house at the west corner of the Lower Bartley garage | DVRPC 2025 |
+| commons | (-59, 208) | Shelter on the north platform | OSM way 427870463 |
