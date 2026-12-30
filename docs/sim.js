@@ -1,14 +1,14 @@
 /**
  * Campus life: Wildcat Shuttle Villanova Campus Loop, road traffic, pedestrians.
- * Static props (benches, parked cars, light poles) stay visible when the sim is off.
+ * Static props (benches, parked cars, stop signs) stay visible when the sim is off.
  */
 
 const LOOP_STOPS = [
-  { name: "Law School / Garey Hall", x: 297.9, z: -401.4 },
-  { name: "Farley Hall / St. Mary's Hall", x: -11.1, z: -465.3 },
   { name: "Fedigan Hall / Tolentine Hall", x: -162.0, z: -113.0 },
-  { name: "Ithan Ave. Entrance", x: 339.32, z: 253.04 },
+  { name: "Farley Hall / St. Mary's Hall", x: -11.1, z: -465.3 },
+  { name: "Law School / Garey Hall", x: 297.9, z: -401.4 },
   { name: "Connelly Center", x: 274.9, z: 25.6 },
+  { name: "Ithan Ave. Entrance", x: 339.32, z: 253.04 },
   { name: "South (by Stanford Hall)", x: 159.6, z: 452.6 },
 ];
 
@@ -97,12 +97,20 @@ function buildRoadGraph(roads) {
       prev = id;
     }
   }
-  // Bridge short gaps between nearby road ends.
-  for (let i = 0; i < nodes.length; i++) {
-    for (let j = i + 1; j < nodes.length; j++) {
+  // Bridge short gaps at dead ends only, so routes stay on the roadway.
+  const ends = nodes.map((_, i) => i).filter((i) => adj[i].length === 1);
+  for (const i of ends) {
+    let best = -1;
+    let bestD = 12;
+    for (let j = 0; j < nodes.length; j++) {
+      if (j === i || adj[i].some(([k]) => k === j)) continue;
       const d = dist(nodes[i], nodes[j]);
-      if (d > 0.4 && d < 16) link(i, j);
+      if (d < bestD) {
+        bestD = d;
+        best = j;
+      }
     }
+    if (best >= 0) link(i, best);
   }
   return { nodes, adj };
 }
@@ -187,38 +195,6 @@ function nearestS(pts, x, z) {
   return best;
 }
 
-function samplePoly(pts, s) {
-  if (!pts.length) return { x: 0, z: 0, yaw: 0 };
-  let left = Math.max(0, s);
-  for (let i = 1; i < pts.length; i++) {
-    const a = pts[i - 1];
-    const b = pts[i];
-    const d = dist(a, b) || 1e-4;
-    if (left <= d || i === pts.length - 1) {
-      const t = Math.min(1, left / d);
-      const dx = b.x - a.x;
-      const dz = b.z - a.z;
-      return { x: a.x + dx * t, z: a.z + dz * t, yaw: Math.atan2(dx, dz) };
-    }
-    left -= d;
-  }
-  const last = pts[pts.length - 1];
-  return { x: last.x, z: last.z, yaw: 0 };
-}
-
-function pointInRing(x, z, ring) {
-  let inside = false;
-  for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
-    const xi = ring[i][0];
-    const zi = ring[i][1];
-    const xj = ring[j][0];
-    const zj = ring[j][1];
-    const hit = zi > z !== zj > z && x < ((xj - xi) * (z - zi)) / (zj - zi + 1e-9) + xi;
-    if (hit) inside = !inside;
-  }
-  return inside;
-}
-
 function pedActivity(hour) {
   // Class-change peaks and a quiet night, tied to the campus clock.
   if (hour < 6.5 || hour >= 22.5) return 0.12;
@@ -230,408 +206,273 @@ function pedActivity(hour) {
   return Math.min(1, day + boost * 0.55);
 }
 
-function shuttleRunning(hour) {
+function shuttleRunning(hour, weekday = 3) {
   // Villanova Campus Loop: Monday–Friday 7:30 a.m.–10:30 p.m.
-  return hour >= 7.5 && hour < 22.5;
+  return weekday >= 1 && weekday <= 5 && hour >= 7.5 && hour < 22.5;
 }
 
-export function createCampusLife(campus, props, phone) {
+/** Instance layout: x, y, z, yaw, r, g, b, kind, vx, vz, phase, scale. */
+export const ACTOR_STRIDE = 12;
+export const KIND = { car: 0, bus: 1, ped: 2, bench: 3, sign: 4 };
+
+const CAR_COLORS = [
+  [0.62, 0.1, 0.09], [0.1, 0.16, 0.36], [0.86, 0.86, 0.84], [0.1, 0.1, 0.11],
+  [0.55, 0.56, 0.58], [0.2, 0.3, 0.24], [0.32, 0.33, 0.35], [0.78, 0.76, 0.7],
+];
+const SHIRTS = [
+  [0.1, 0.18, 0.42], [0.55, 0.72, 0.9], [0.85, 0.85, 0.82], [0.6, 0.15, 0.15],
+  [0.3, 0.3, 0.32], [0.75, 0.6, 0.3], [0.25, 0.42, 0.3],
+];
+
+function makePath(pts) {
+  const cum = [0];
+  for (let i = 1; i < pts.length; i++) cum.push(cum[i - 1] + dist(pts[i - 1], pts[i]));
+  return { pts, cum, len: cum[cum.length - 1] || 1 };
+}
+
+function at(path, s) {
+  const { pts, cum } = path;
+  const d = Math.max(0, Math.min(path.len, s));
+  let lo = 0;
+  let hi = cum.length - 1;
+  while (hi - lo > 1) {
+    const mid = (lo + hi) >> 1;
+    if (cum[mid] <= d) lo = mid;
+    else hi = mid;
+  }
+  const a = pts[lo];
+  const b = pts[hi] || a;
+  const t = (d - cum[lo]) / Math.max(1e-4, cum[hi] - cum[lo]);
+  return { x: a.x + (b.x - a.x) * t, z: a.z + (b.z - a.z) * t, yaw: Math.atan2(b.x - a.x, b.z - a.z) };
+}
+
+/** Pose with heading smoothed over `span` metres and a right-hand offset. */
+function lanePose(path, s, dir, off, span = 3) {
+  const p = at(path, s);
+  const a = at(path, s - span * dir);
+  const b = at(path, s + span * dir);
+  const yaw = Math.hypot(b.x - a.x, b.z - a.z) > 0.2 ? Math.atan2(b.x - a.x, b.z - a.z) : p.yaw + (dir < 0 ? Math.PI : 0);
+  // Right of travel: forward (sin, cos) -> right (-cos, sin).
+  return { x: p.x - Math.cos(yaw) * off, z: p.z + Math.sin(yaw) * off, yaw };
+}
+
+export function createCampusLife(campus, props, phone, heightAt = () => 0) {
   const graph = buildRoadGraph(campus.roads || []);
-  const loop = [];
+  const loopPts = [];
+  const stopS = [];
+  let walked = 0;
   for (let i = 0; i < LOOP_STOPS.length; i++) {
     const a = LOOP_STOPS[i];
     const b = LOOP_STOPS[(i + 1) % LOOP_STOPS.length];
     const path = dijkstra(graph, nearestNode(graph, a.x, a.z), nearestNode(graph, b.x, b.z));
-    const seg = path && path.length > 1 ? path : [{ x: a.x, z: a.z }, { x: b.x, z: b.z }];
-    if (loop.length) seg.shift();
-    loop.push(...seg);
+    stopS.push(walked);
+    if (!path || path.length < 2) continue;
+    walked += polylineLength(path);
+    loopPts.push(...(loopPts.length ? path.slice(1) : path));
   }
-  if (loop.length > 2) loop.push(loop[0]);
-  const loopLen = polylineLength(loop) || 1;
-
-  const stopMarks = LOOP_STOPS.map((stop) => {
-    let bestI = 0;
-    let bestD = Infinity;
-    for (let i = 0; i < loop.length; i++) {
-      const d = Math.hypot(loop[i].x - stop.x, loop[i].z - stop.z);
-      if (d < bestD) {
-        bestD = d;
-        bestI = i;
-      }
-    }
-    const p = loop[bestI] || { x: stop.x, z: stop.z };
-    const a = loop[Math.max(0, bestI - 1)] || p;
-    const b = loop[Math.min(loop.length - 1, bestI + 1)] || p;
-    let tx = b.x - a.x;
-    let tz = b.z - a.z;
-    const len = Math.hypot(tx, tz) || 1;
-    tx /= len;
-    tz /= len;
-    // Stand the sign beside the lane. Snapping it onto the loop put the pole
-    // through the dwelling bus.
-    return { x: p.x - tz * 4.2, z: p.z + tx * 4.2 };
-  });
-
-  const stopS = LOOP_STOPS.map((stop) => {
-    let best = 0;
-    let bestD = loop.length ? Math.hypot(loop[0].x - stop.x, loop[0].z - stop.z) : Infinity;
-    let walked = 0;
-    for (let i = 1; i < loop.length; i++) {
-      walked += dist(loop[i - 1], loop[i]);
-      const d = Math.hypot(loop[i].x - stop.x, loop[i].z - stop.z);
-      if (d < bestD) {
-        bestD = d;
-        best = walked;
-      }
-    }
-    return best;
-  });
+  const loop = makePath(loopPts.length > 1 ? loopPts : [{ x: 0, z: 0 }, { x: 1, z: 0 }]);
+  // Dwell a little past the junction so the bus sits on a straight stretch.
+  for (let i = 0; i < stopS.length; i++) stopS[i] = (stopS[i] + 12) % loop.len;
+  const stopMarks = stopS.map((s) => lanePose(loop, s + 3, 1, 4.2, 4));
 
   const lanes = [];
   for (const name of ARTERIALS) {
+    const w = (campus.roads || []).find((r) => r.name === name)?.w || 8;
     for (const pts of stitchNamed(campus.roads || [], name)) {
-      lanes.push({ pts, len: polylineLength(pts), named: true, name, speed: 11 });
+      lanes.push({ ...makePath(pts), named: true, name, speed: w > 12 ? 13 : 10, off: w > 12 ? 2.2 : 2.0, wide: w > 12 });
     }
   }
   for (const road of campus.roads || []) {
-    const campusRoad = !road.name && (road.cls === "service" || road.cls === "residential" || road.cls === "unclassified" || road.cls === "tertiary");
-    if (!campusRoad) continue;
-    if (!road.pts || road.pts.length < 2) continue;
+    if (road.name || !road.pts || road.pts.length < 2) continue;
     const len = polylineLength(road.pts);
-    if (len < 40) continue;
-    lanes.push({ pts: road.pts, len, named: false, name: "", speed: 7 });
+    if (len < 70) continue;
+    lanes.push({ ...makePath(road.pts), named: false, name: "", speed: 6, off: 1.0, wide: false });
   }
 
-  const walks = [];
-  for (const path of campus.paths || []) {
-    if (!path.pts || path.pts.length < 2) continue;
-    const len = polylineLength(path.pts);
-    if (len < 12) continue;
-    walks.push({ pts: path.pts, len });
-  }
+  const carCap = phone ? 18 : 56;
+  const pedCap = phone ? 30 : 110;
+  const busCount = phone ? 1 : 3;
+  const parkCap = phone ? 80 : 320;
 
-  const carCap = phone ? 16 : 42;
-  const pedCap = phone ? 22 : 70;
-  const busCount = phone ? 1 : 2;
-  const parkCap = phone ? 28 : 90;
-
-  const arterialLanes = lanes.filter((lane) => lane.named);
-  const campusLanes = lanes.filter((lane) => !lane.named);
   const cars = [];
-  const arterialCars = Math.min(carCap, Math.max(arterialLanes.length, Math.round(carCap * 0.72)));
-  let lancasterSeed = 0;
-  for (let i = 0; i < arterialCars && arterialLanes.length; i++) {
-    const lane = arterialLanes[i % arterialLanes.length];
-    const dir = i % 2 === 0 ? 1 : -1;
-    let s = ((i * 47) % Math.max(1, lane.len - 1)) + 1;
-    // Keep a few cars on the Lancaster frontage by the church so the road reads as trafficked.
-    if (lane.name === "East Lancaster Avenue" && lancasterSeed < 8) {
-      s = (nearestS(lane.pts, 0, 116) + lancasterSeed * 28) % lane.len;
-      lancasterSeed += 1;
+  const arterial = lanes.filter((l) => l.named).sort((a, b) => b.len - a.len);
+  const local = lanes.filter((l) => !l.named);
+  // Lancaster Avenue (US 30) carries the heaviest share of traffic.
+  const weight = (l) => l.len * (l.wide ? 3 : 1);
+  const total = arterial.reduce((s, l) => s + weight(l), 0) || 1;
+  const arterialCars = Math.round(carCap * 0.85);
+  arterial.forEach((lane, li) => {
+    const n = Math.max(li < 6 ? 2 : 0, Math.round((arterialCars * weight(lane)) / total));
+    for (let k = 0; k < n && cars.length < arterialCars + 4; k++) {
+      const i = cars.length;
+      const dir = k % 2 === 0 ? 1 : -1;
+      cars.push({
+        lane, dir, s: ((k + 0.37 * (li % 3)) / n) * lane.len,
+        speed: lane.speed * (0.92 + (i % 4) * 0.05),
+        off: lane.off + (lane.wide && k % 4 >= 2 ? 3.2 : 0),
+        color: CAR_COLORS[(i * 5) % CAR_COLORS.length],
+      });
     }
-    cars.push({
-      lane,
-      dir,
-      s,
-      speed: lane.speed * (0.85 + (i % 5) * 0.04),
-    });
-  }
-  for (let i = cars.length; i < carCap && campusLanes.length; i++) {
-    const lane = campusLanes[i % campusLanes.length];
-    const dir = i % 2 === 0 ? 1 : -1;
-    cars.push({
-      lane,
-      dir,
-      s: (i * 37) % lane.len,
-      speed: lane.speed * (0.85 + (i % 5) * 0.04),
-    });
+  });
+  for (let k = 0; cars.length < carCap && local.length; k++) {
+    const lane = local[(k * 7) % local.length];
+    cars.push({ lane, dir: k % 2 ? -1 : 1, s: (k * 37) % lane.len, speed: lane.speed, off: lane.off, color: CAR_COLORS[(k * 3) % 8] });
   }
 
-  const quadWalks = walks
-    .map((walk) => {
-      let best = Infinity;
-      for (const p of walk.pts) best = Math.min(best, Math.hypot(p.x - 79.7, p.z - 79.0));
-      return { walk, best };
-    })
-    .filter((item) => item.best < 90)
-    .sort((a, b) => a.best - b.best)
-    .slice(0, 2)
-    .map((item) => item.walk);
+  const walks = (campus.paths || [])
+    .filter((p) => p.pts && p.pts.length > 1 && p.cls !== "steps")
+    .map((p) => makePath(p.pts))
+    .filter((w) => w.len > 25);
+  // The busiest walks ring Mendel Field, the main quad.
+  const near = (w) => Math.min(...w.pts.map((p) => Math.hypot(p.x + 10, p.z + 145)));
+  // Longer walks get proportionally more pedestrians.
+  const core = walks.filter((w) => near(w) < 75).flatMap((w) => Array(Math.max(1, Math.round(w.len / 30))).fill(w));
   const peds = [];
   for (let i = 0; i < pedCap && walks.length; i++) {
-    const pool = i < Math.round(pedCap * 0.45) && quadWalks.length ? quadWalks : walks;
-    const walk = pool[(i * 7) % pool.length];
-    let s = (i * 13) % walk.len;
-    if (pool === quadWalks) s = (nearestS(walk.pts, 79.7, 79.0) + i * 6) % walk.len;
+    const pool = i % 2 === 0 && core.length ? core : walks;
+    const j = i >> 1;
+    const walk = pool[(j * 7 + Math.floor((j * 7) / pool.length)) % pool.length];
     peds.push({
-      walk,
-      dir: i % 2 === 0 ? 1 : -1,
-      s,
-      speed: 1.15 + (i % 4) * 0.08,
+      walk, dir: (i >> 1) % 2 ? -1 : 1, s: ((i * 0.618034) % 1) * walk.len,
+      speed: 1.2 + (i % 5) * 0.07, off: 0.35 + (i % 3) * 0.15, color: SHIRTS[(i * 3) % SHIRTS.length],
     });
   }
 
   const buses = [];
   for (let i = 0; i < busCount; i++) {
-    // Start the lead bus just short of the first Campus Loop stop so dwell is observable.
-    const start = i === 0 ? Math.max(0, (stopS[0] || 0) - 8) : (i * loopLen) / busCount;
-    buses.push({ s: start, dwell: 0, stop: -1 });
+    // The lead bus starts dwelling at the first stop.
+    buses.push({ s: i === 0 ? stopS[0] : (stopS[0] + (i * loop.len) / busCount) % loop.len, dwell: i === 0 ? 6 : 0, stop: i === 0 ? 0 : -1 });
   }
 
-  const parked = [];
-  const colors = [
-    [0.75, 0.16, 0.14],
-    [0.12, 0.18, 0.42],
-    [0.85, 0.85, 0.82],
-    [0.15, 0.15, 0.16],
-    [0.55, 0.56, 0.58],
-    [0.2, 0.38, 0.28],
-  ];
-  for (const lot of props.parking || []) {
-    const xs = lot.ring.map((p) => p[0]);
-    const zs = lot.ring.map((p) => p[1]);
-    const minX = Math.min(...xs);
-    const maxX = Math.max(...xs);
-    const minZ = Math.min(...zs);
-    const maxZ = Math.max(...zs);
-    for (let x = minX + 3; x < maxX - 3 && parked.length < parkCap; x += 5.2) {
-      for (let z = minZ + 3; z < maxZ - 3 && parked.length < parkCap; z += 2.8) {
-        if (!pointInRing(x, z, lot.ring)) continue;
-        const c = colors[parked.length % colors.length];
-        parked.push({ x, z, yaw: 0.2, c });
+  const push = (out, x, z, yaw, c, kind, vx = 0, vz = 0, phase = 0, scale = 1) =>
+    out.push(x, heightAt(x, z), z, yaw, c[0], c[1], c[2], kind, vx, vz, phase, scale);
+
+  const fixed = [];
+  for (const [x, z] of props.benches || []) {
+    let best = Infinity;
+    let yaw = 0;
+    for (const w of walks) {
+      for (let i = 1; i < w.pts.length; i++) {
+        const a = w.pts[i - 1], b = w.pts[i];
+        const dx = b.x - a.x, dz = b.z - a.z;
+        const t = Math.max(0, Math.min(1, ((x - a.x) * dx + (z - a.z) * dz) / (dx * dx + dz * dz || 1)));
+        const ox = a.x + dx * t - x, oz = a.z + dz * t - z;
+        const d = Math.hypot(ox, oz);
+        if (d < best) {
+          best = d;
+          // The backrest is on local +x, so face local -x toward the path.
+          yaw = Math.atan2(oz, -ox);
+        }
       }
     }
+    push(fixed, x, z, yaw, [0.36, 0.25, 0.17], KIND.bench);
   }
+  const parked = props.cars || [];
+  const stride = Math.max(1, parked.length / parkCap);
+  for (let f = 0; f < parked.length; f += stride) {
+    const [x, z, yaw, c] = parked[Math.floor(f)];
+    push(fixed, x, z, yaw, CAR_COLORS[c % 8], KIND.car);
+  }
+  for (const m of stopMarks) push(fixed, m.x, m.z, m.yaw, [0.05, 0.16, 0.42], KIND.sign);
+  const fixedBuf = new Float32Array(fixed);
 
   let enabled = true;
+  let weekday = 3;
   let simTime = 0;
-  let drawnPeds = 0;
-
-  function pushBox(out, x, y, z, yaw, sx, sy, sz, r, g, b) {
-    out.push(x, y, z, yaw, sx, sy, sz, r, g, b);
-  }
-
-  // Matches the actor vertex shader: local +Z is the vehicle nose at yaw 0.
-  function pushLocal(out, x, y, z, yaw, lx, ly, lz, sx, sy, sz, r, g, b) {
-    const c = Math.cos(yaw);
-    const s = Math.sin(yaw);
-    pushBox(out, x + c * lx + s * lz, y + ly, z - s * lx + c * lz, yaw, sx, sy, sz, r, g, b);
-  }
-
-  function pushCar(out, x, z, yaw, color) {
-    const [r, g, b] = color;
-    pushBox(out, x, 0.28, z, yaw, 1.72, 0.62, 4.15, r, g, b);
-    pushLocal(out, x, 0, z, yaw, 0, 0.88, -0.15, 1.48, 0.52, 2.15, r * 0.82, g * 0.82, b * 0.82);
-    pushLocal(out, x, 0, z, yaw, 0, 0.98, 0.55, 1.32, 0.38, 0.08, 0.12, 0.16, 0.22);
-    pushLocal(out, x, 0, z, yaw, 0, 0.98, -1.15, 1.28, 0.34, 0.08, 0.12, 0.16, 0.22);
-    for (const side of [-1, 1]) {
-      pushLocal(out, x, 0, z, yaw, side * 0.72, 0.02, 1.25, 0.28, 0.42, 0.42, 0.08, 0.08, 0.09);
-      pushLocal(out, x, 0, z, yaw, side * 0.72, 0.02, -1.28, 0.28, 0.42, 0.42, 0.08, 0.08, 0.09);
-    }
-    pushLocal(out, x, 0, z, yaw, -0.52, 0.48, 2.02, 0.28, 0.16, 0.08, 0.95, 0.9, 0.7);
-    pushLocal(out, x, 0, z, yaw, 0.52, 0.48, 2.02, 0.28, 0.16, 0.08, 0.95, 0.9, 0.7);
-  }
-
-  function pushBus(out, x, z, yaw) {
-    // Villanova blue body, gold belt, dark glass, and black tires.
-    pushBox(out, x, 0.42, z, yaw, 2.45, 2.15, 8.4, 0.05, 0.16, 0.42);
-    pushLocal(out, x, 0, z, yaw, 0, 2.52, 0, 2.5, 0.28, 8.45, 0.77, 0.64, 0.35);
-    pushLocal(out, x, 0, z, yaw, 0, 1.45, 0.05, 2.52, 0.72, 7.4, 0.1, 0.14, 0.2);
-    pushLocal(out, x, 0, z, yaw, 0, 1.42, 4.12, 2.05, 0.85, 0.08, 0.12, 0.18, 0.28);
-    pushLocal(out, x, 0, z, yaw, 0, 2.15, 4.18, 1.7, 0.28, 0.06, 0.85, 0.72, 0.28);
-    for (const side of [-1, 1]) {
-      pushLocal(out, x, 0, z, yaw, side * 1.05, 0.02, 2.55, 0.32, 0.62, 0.62, 0.07, 0.07, 0.08);
-      pushLocal(out, x, 0, z, yaw, side * 1.05, 0.02, -2.45, 0.32, 0.62, 0.62, 0.07, 0.07, 0.08);
-    }
-  }
-
-  function pushPed(out, x, z, yaw, shirt) {
-    pushLocal(out, x, 0, z, yaw, -0.12, 0, 0, 0.16, 0.85, 0.18, 0.16, 0.16, 0.2);
-    pushLocal(out, x, 0, z, yaw, 0.12, 0, 0, 0.16, 0.85, 0.18, 0.16, 0.16, 0.2);
-    pushBox(out, x, 0.82, z, yaw, 0.42, 0.72, 0.28, shirt[0], shirt[1], shirt[2]);
-    pushBox(out, x, 1.52, z, yaw, 0.24, 0.26, 0.24, 0.72, 0.56, 0.44);
-  }
+  const pedCount = (hour) => Math.min(peds.length, Math.max(2, Math.round(peds.length * pedActivity(hour))));
+  const running = (hour) => shuttleRunning(hour, weekday);
 
   return {
     stops: LOOP_STOPS,
-    loop,
-    setEnabled(on) {
-      enabled = !!on;
-    },
-    isEnabled() {
-      return enabled;
-    },
+    loop: loop.pts,
+    fixed: fixedBuf,
+    setEnabled(on) { enabled = !!on; },
+    isEnabled() { return enabled; },
+    setWeekday(d) { weekday = d; },
+    shuttleRunning: running,
     tick(dt, hour) {
       if (!enabled) return;
       if (typeof document !== "undefined" && document.hidden) return;
-      const step = Math.min(0.05, Math.max(0, dt));
+      const step = Math.min(0.1, Math.max(0, dt));
       simTime += step;
       for (const car of cars) {
         car.s += car.dir * car.speed * step;
-        if (car.s > car.lane.len) car.s -= car.lane.len;
-        if (car.s < 0) car.s += car.lane.len;
+        if (car.lane.named) {
+          car.s = (car.s + car.lane.len) % car.lane.len;
+        } else if (car.s > car.lane.len || car.s < 0) {
+          car.dir = -car.dir;
+          car.s = Math.max(0, Math.min(car.lane.len, car.s));
+        }
       }
-      const activity = pedActivity(hour);
       for (const ped of peds) {
-        ped.s += ped.dir * ped.speed * step * (0.35 + activity);
-        if (ped.s > ped.walk.len) ped.s -= ped.walk.len;
-        if (ped.s < 0) ped.s += ped.walk.len;
+        ped.s += ped.dir * ped.speed * step;
+        if (ped.s > ped.walk.len || ped.s < 0) {
+          ped.dir = -ped.dir;
+          ped.s = Math.max(0, Math.min(ped.walk.len, ped.s));
+        }
       }
-      if (shuttleRunning(hour)) {
-        for (const bus of buses) {
-          if (bus.dwell > 0) {
-            bus.dwell -= step;
-            continue;
-          }
-          bus.s += 8.5 * step;
-          if (bus.s > loopLen) bus.s -= loopLen;
-          for (let i = 0; i < stopS.length; i++) {
-            const d = Math.abs(bus.s - stopS[i]);
-            if (d < 2.2 && bus.stop !== i) {
-              bus.dwell = 4.5;
-              bus.stop = i;
-              bus.s = stopS[i];
-              break;
-            }
-            if (d > 8) bus.stop = bus.stop === i ? -1 : bus.stop;
+      if (!running(hour)) return;
+      for (const bus of buses) {
+        if (bus.dwell > 0) {
+          bus.dwell -= step;
+          continue;
+        }
+        const adv = 8 * step;
+        for (let i = 0; i < stopS.length; i++) {
+          const ahead = (stopS[i] - bus.s + loop.len) % loop.len;
+          if (i !== bus.stop && ahead <= adv) {
+            bus.s = stopS[i];
+            bus.dwell = 6;
+            bus.stop = i;
+            break;
           }
         }
+        if (bus.dwell <= 0) bus.s = (bus.s + adv) % loop.len;
       }
     },
     instances(hour) {
+      if (!enabled) return new Float32Array(0);
       const out = [];
-      for (const b of props.benches || []) {
-        pushBox(out, b[0], 0, b[1], 0, 1.6, 0.45, 0.45, 0.35, 0.24, 0.16);
-      }
-      for (const L of props.lights || []) {
-        pushBox(out, L[0], 0, L[1], 0, 0.12, 4.6, 0.12, 0.25, 0.26, 0.28);
-        pushBox(out, L[0], 4.4, L[1], 0, 0.45, 0.18, 0.45, 0.95, 0.9, 0.7);
-      }
-      for (const car of parked) {
-        pushCar(out, car.x, car.z, car.yaw, car.c);
-      }
-      for (const stop of stopMarks) {
-        pushBox(out, stop.x, 0, stop.z, 0, 0.22, 3.1, 0.22, 0.05, 0.16, 0.42);
-        pushBox(out, stop.x, 2.7, stop.z, 0, 1.15, 0.7, 0.1, 0.95, 0.78, 0.28);
-      }
-      // Pitch markings for mapped fields other than the stadium bowl.
-      for (const pitch of props.pitches || []) {
-        const xs = pitch.ring.map((p) => p[0]);
-        const zs = pitch.ring.map((p) => p[1]);
-        const cx = (Math.min(...xs) + Math.max(...xs)) / 2;
-        const cz = (Math.min(...zs) + Math.max(...zs)) / 2;
-        const sx = Math.max(...xs) - Math.min(...xs);
-        const sz = Math.max(...zs) - Math.min(...zs);
-        if (sx < 8 || sz < 8) continue;
-        pushBox(out, cx, 0.12, cz, 0, Math.min(sx, 70) * 0.7, 0.03, 0.25, 0.9, 0.9, 0.86);
-        pushBox(out, cx, 0.12, cz, 0, 0.25, 0.03, Math.min(sz, 70) * 0.7, 0.9, 0.9, 0.86);
-      }
-      if (!enabled) {
-        drawnPeds = 0;
-        return new Float32Array(out);
-      }
-
-      const activity = pedActivity(hour);
-      const pedN = Math.max(2, Math.round(peds.length * activity));
-      drawnPeds = pedN;
-      for (let i = 0; i < pedN; i++) {
+      const n = pedCount(hour);
+      for (let i = 0; i < n; i++) {
         const ped = peds[i];
-        const p = samplePoly(ped.walk.pts, ped.s);
-        const yaw = ped.dir > 0 ? p.yaw : p.yaw + Math.PI;
-        pushPed(out, p.x, p.z, yaw, [0.18 + (i % 3) * 0.2, 0.28, 0.55]);
+        const p = lanePose(ped.walk, ped.s, ped.dir, ped.off, 1);
+        push(out, p.x, p.z, p.yaw, ped.color, KIND.ped, 0, 0, simTime * 7 + i);
       }
       for (const car of cars) {
-        const p = samplePoly(car.lane.pts, car.s);
-        const yaw = car.dir > 0 ? p.yaw : p.yaw + Math.PI;
-        // Right-hand lane: +Z south, clockwise offset of travel direction.
-        const dx = Math.sin(yaw);
-        const dz = Math.cos(yaw);
-        const rx = -dz;
-        const rz = dx;
-        const c = colors[Math.abs(Math.round(car.s)) % colors.length];
-        const laneOff = car.lane.named ? 2.6 : 1.6;
-        pushCar(out, p.x + rx * laneOff, p.z + rz * laneOff, yaw, c);
+        const p = lanePose(car.lane, car.s, car.dir, car.off);
+        push(out, p.x, p.z, p.yaw, car.color, KIND.car, Math.sin(p.yaw) * car.speed, Math.cos(p.yaw) * car.speed);
       }
-      if (shuttleRunning(hour)) {
+      if (running(hour)) {
         for (const bus of buses) {
-          const p = samplePoly(loop, bus.s);
-          pushBus(out, p.x, p.z, p.yaw);
+          const p = lanePose(loop, bus.s, 1, 1.2, 4);
+          const v = bus.dwell > 0 ? 0 : 8;
+          push(out, p.x, p.z, p.yaw, [0.05, 0.16, 0.42], KIND.bus, Math.sin(p.yaw) * v, Math.cos(p.yaw) * v);
         }
       }
       return new Float32Array(out);
     },
-    debugActors() {
-      const busPose = buses[0] ? samplePoly(loop, buses[0].s) : null;
-      let stopName = "";
-      let stopD = Infinity;
-      let stopMark = null;
-      if (busPose) {
-        for (let i = 0; i < LOOP_STOPS.length; i++) {
-          const mark = stopMarks[i];
-          const d = Math.hypot(busPose.x - mark.x, busPose.z - mark.z);
-          if (d < stopD) {
-            stopD = d;
-            stopName = LOOP_STOPS[i].name;
-            stopMark = mark;
-          }
-        }
-      }
+    debugActors(hour = 12) {
+      const b = buses[0];
+      const bus = lanePose(loop, b.s, 1, 1.2, 4);
       let car = null;
-      let carD = Infinity;
       for (const src of cars) {
         if (src.lane.name !== "East Lancaster Avenue") continue;
-        const sample = samplePoly(src.lane.pts, src.s);
-        const d = Math.hypot(sample.x - 0, sample.z - 116);
-        if (d < carD) {
-          carD = d;
-          car = { x: sample.x, z: sample.z, yaw: src.dir > 0 ? sample.yaw : sample.yaw + Math.PI, d };
-        }
+        const p = lanePose(src.lane, src.s, src.dir, src.off);
+        const d = Math.hypot(p.x, p.z - 116);
+        if (!car || d < car.d) car = { ...p, d };
       }
       let ped = null;
-      let pedD = Infinity;
-      let quadPeds = 0;
-      const visible = drawnPeds;
-      for (let i = 0; i < visible && i < peds.length; i++) {
-        const p = peds[i];
-        const s = samplePoly(p.walk.pts, p.s);
-        const d = Math.hypot(s.x - 79.7, s.z - 79.0);
-        if (d < 70) quadPeds += 1;
-        if (d < pedD) {
-          pedD = d;
-          ped = s;
-        }
+      for (let i = 0; i < pedCount(hour); i++) {
+        const p = at(peds[i].walk, peds[i].s);
+        const d = Math.hypot(p.x + 10, p.z + 100);
+        if (!ped || d < ped.d) ped = { ...p, d };
       }
-      return {
-        bus: busPose,
-        car,
-        ped,
-        dwell: buses[0]?.dwell || 0,
-        stopName,
-        stopD,
-        stopMark,
-        quadPeds,
-        loopLen,
-      };
-    },
-    movers(hour) {
-      if (!enabled) return [];
-      const out = [];
-      for (const car of cars) {
-        const p = samplePoly(car.lane.pts, car.s);
-        const yaw = car.dir > 0 ? p.yaw : p.yaw + Math.PI;
-        out.push({ x: p.x, z: p.z, yaw, kind: "car" });
-      }
-      if (shuttleRunning(hour)) {
-        for (const bus of buses) {
-          const p = samplePoly(loop, bus.s);
-          out.push({ x: p.x, z: p.z, yaw: p.yaw, kind: "bus" });
-        }
-      }
-      return out;
+      return { bus, car, ped, dwell: b.dwell, stopName: LOOP_STOPS[b.stop]?.name || "", stopMark: stopMarks[b.stop] || null, loopLen: loop.len };
     },
     movingCount(hour) {
       if (!enabled) return 0;
-      return cars.length + Math.max(2, Math.round(peds.length * pedActivity(hour))) + (shuttleRunning(hour) ? buses.length : 0);
+      return cars.length + pedCount(hour) + (running(hour) ? buses.length : 0);
     },
   };
 }

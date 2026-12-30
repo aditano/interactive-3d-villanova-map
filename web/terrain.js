@@ -15,6 +15,17 @@ export function sampleTerrain(grid, x, z) {
   return a * (1 - tz) + b * tz;
 }
 
+/** Height on the exact triangles of the terrain mesh. */
+function meshHeight(grid, x, z) {
+  if (!grid || !grid.heights) return 0;
+  const fx = Math.max(0, Math.min(grid.cols - 1, (x - grid.minX) / grid.step));
+  const fz = Math.max(0, Math.min(grid.rows - 1, (z - grid.minZ) / grid.step));
+  const c0 = Math.min(grid.cols - 2, Math.floor(fx)), r0 = Math.min(grid.rows - 2, Math.floor(fz));
+  const tx = fx - c0, tz = fz - r0, H = grid.heights, i = r0 * grid.cols + c0;
+  const a = H[i], b = H[i + 1], d = H[i + grid.cols], e = H[i + grid.cols + 1];
+  return tx + tz <= 1 ? a + (b - a) * tx + (d - a) * tz : e + (d - e) * (1 - tx) + (b - e) * (1 - tz);
+}
+
 function hash(x, z) {
   const s = Math.sin(x * 127.1 + z * 311.7) * 43758.5453;
   return s - Math.floor(s);
@@ -164,7 +175,7 @@ export function prepareMesh(vertices, indices, grid, buildings = [], maxEdge = 1
       const n = normalAt(grid, P[0], P[2]);
       const o = ground.n;
       const g = ground.a;
-      g[o] = P[0]; g[o + 1] = sampleTerrain(grid, P[0], P[2]); g[o + 2] = P[2];
+      g[o] = P[0]; g[o + 1] = meshHeight(grid, P[0], P[2]); g[o + 2] = P[2];
       g[o + 3] = n[0]; g[o + 4] = n[1]; g[o + 5] = n[2];
       g[o + 6] = P[6]; g[o + 7] = P[7]; g[o + 8] = P[8]; g[o + 9] = 0; g[o + 10] = 0; g[o + 11] = 0;
       ground.n += 12;

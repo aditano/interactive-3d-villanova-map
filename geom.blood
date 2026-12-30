@@ -88,6 +88,7 @@ pub const MAT_PALE: f32 = 39.0
 pub const MAT_LIME: f32 = 40.0
 pub const MAT_GRANITE: f32 = 41.0
 pub const MAT_COPPER: f32 = 42.0
+pub const MAT_RECESS: f32 = 43.0
 /// Added to a wall material: the wall is one quad (u 0..len, v 0..height)
 /// and the shader lays out windows on it.
 pub const WIN: f32 = 100.0
@@ -562,7 +563,24 @@ priv fn gdisk(mut m: Mesh, x: f32, z: f32, r: f32, mat: f32) {
 }
 
 /// Ribbon with u = offset across and v = distance along.
+/// Joint fillers go under the ribbon so they never cover its markings.
+priv fn emit_joints(mut m: Mesh, pts: [Pt2], half_w: f32, mat: f32) {
+    if pts.len() < 3 {
+        return
+    }
+    for i in 1..(pts.len() - 1) {
+        if pt_in_map(pts[i]) {
+            gdisk(mut m, pts[i].x, pts[i].z, half_w, mat)
+        }
+    }
+}
+
 pub fn emit_path_ribbon(mut m: Mesh, pts: [Pt2], half_w: f32, mat: f32) {
+    emit_joints(mut m, pts, half_w, mat)
+    emit_ribbon_segs(mut m, pts, half_w, mat)
+}
+
+priv fn emit_ribbon_segs(mut m: Mesh, pts: [Pt2], half_w: f32, mat: f32) {
     let along: f32 = 0.0
     let n = pts.len()
     if n < 2 {
@@ -585,9 +603,6 @@ pub fn emit_path_ribbon(mut m: Mesh, pts: [Pt2], half_w: f32, mat: f32) {
         let i3 = gv(mut m, b.x - px, b.z - pz, -half_w, along + len, mat)
         quad(mut m, i0, i1, i2, i3)
         along += len
-        if i > 0 {
-            gdisk(mut m, a.x, a.z, half_w, mat)
-        }
     }
 }
 
@@ -631,6 +646,12 @@ pub fn build_campus_mesh(c: Campus) -> Mesh {
     for p in c.plazas.view_of() {
         let _ = emit_capped_poly(mut m, p.footprint.view_of(), 0.0, MAT_PLAZA, 0.0)
     }
+    // Paved pad under the Oreo, tied into the walk south of it.
+    let o0 = gv(mut m, 195.0, 13.0, 0.0, 0.0, MAT_PLAZA)
+    let o1 = gv(mut m, 195.0, 25.5, 0.0, 0.0, MAT_PLAZA)
+    let o2 = gv(mut m, 205.5, 25.5, 0.0, 0.0, MAT_PLAZA)
+    let o3 = gv(mut m, 205.5, 13.0, 0.0, 0.0, MAT_PLAZA)
+    quad(mut m, o0, o1, o2, o3)
     for s in c.surfaces.view_of() {
         if s.kind == "brickring" {
             emit_surface(mut m, s)
@@ -656,7 +677,12 @@ pub fn build_campus_mesh(c: Campus) -> Mesh {
     }
     for r in c.roads.view_of() {
         if r.cls != "service" && r.cls != "residential" && r.cls != "unclassified" {
-            emit_path_ribbon(mut m, r.pts.view_of(), road_half(r), MAT_ROAD)
+            emit_joints(mut m, r.pts.view_of(), road_half(r), MAT_ROAD)
+        }
+    }
+    for r in c.roads.view_of() {
+        if r.cls != "service" && r.cls != "residential" && r.cls != "unclassified" {
+            emit_ribbon_segs(mut m, r.pts.view_of(), road_half(r), MAT_ROAD)
         }
     }
     for r in c.rail.view_of() {

@@ -27,7 +27,10 @@ WebAssembly builds need `wasm-ld` (LLVM LLD) and a wasm32-capable Clang.
 | Pedestrian graph + Dijkstra walking routes + turn text | Search/category/details/route panels |
 | Search / category filter state | DOM bindings |
 
-Blood cannot drive a full PBR campus renderer through `ui.web` today (that package is a 2D UI host). The honest Blood-centric approach used here is: **Blood owns the scene and interaction math; WebGL2 is a dumb drawer.**
+| Hand-modelled landmarks (`hero.blood`) | Terrain draping, lighting, post-processing |
+| Sun position | Campus simulation (`web/sim.js`) |
+
+Blood cannot drive a full PBR campus renderer through `ui.web` today (that package is a 2D UI host). **Blood owns the scene geometry and interaction math; JavaScript and WebGL2 own rendering and the ambient simulation.**
 
 ## Features
 
@@ -37,10 +40,11 @@ Blood cannot drive a full PBR campus renderer through `ui.web` today (that packa
 - Click/tap a named building for name, category, height, and curated sourced facts when available
 - Search + category filter (landmark-aware building list)
 - Walking directions between buildings along OSM footways (simplified steps whose distances sum to the total)
-- Ear-clipped roofs for concave footprints; landmark massing for the church, Finneran Pavilion, and stadium
+- Ear-clipped roofs for concave footprints; hand-modelled St. Thomas church, Drosdick Hall, Vic Maggitti Hall, Villanova Stadium and the Oreo
 - Roof labels for every named building (collision + zoom LOD)
-- **Textured 3D** look: Poly Haven CC0 stone/brick/slate/grass textures, pitched roofs near the historic core, terracotta Alumni Hall roof, twin-spire St. Thomas church, instanced trees, baked ground map, distance haze — all wired into the existing time-of-day lighting (phone quality tier thins trees and window detail)
-- **Cinematic** quality toggle (on by default, `?cine=0` to start flat): CC0 Poly Haven HDRI sky blended across dawn, day, golden hour, dusk, and night; terrain relief; normal and roughness variation; SSAO; soft shadows; leaf translucency; subtle particles; film grade, bloom, grain, and vignette. Phones keep the grade, bloom, AO-lite, and soft shadows, and skip SSR, god rays, and motion blur. Optional **After rain** toggle wets roads. UI and labels stay sharp.
+- **Textured 3D** look: Poly Haven CC0 stone/brick/slate/grass textures, pitched roofs near the historic core, terracotta Alumni Hall roof, twin-spire St. Thomas church, instanced trees, distance haze, and a tint-and-outline selection that keeps materials visible. The phone tier thins trees and lowers resolution.
+- **Campus life** with a Simulation toggle: Wildcat Shuttle buses on the Villanova Campus Loop (weekdays 7:30–22:30, with dwell at each stop), lane-following traffic, and pedestrians whose numbers follow class-change times. Phones cap the counts, and the simulation pauses in hidden tabs.
+- **Cinematic** quality toggle (on by default, `?cine=0` to start without it): CC0 Poly Haven HDRI sky blended across dawn, day, golden hour, dusk, and night; terrain relief; normal and roughness variation; SSAO; PCSS soft shadows; screen-space reflections; leaf translucency; subtle particles; god rays; motion blur; film grade, bloom, grain, and vignette. Phones keep the grade, bloom, AO-lite, and soft shadows, and skip SSR, god rays, and motion blur. Optional **After rain** toggle wets roads. UI and labels stay sharp. Software renderers fall back to a low tier without post-processing; force a tier with `?quality=full|phone|low`.
 
 ## Build
 
@@ -57,6 +61,7 @@ Refresh OSM-derived data (optional; needs network):
 ```sh
 # Source extract lives at data/raw/villanova_osm.json
 python3 scripts/bake_campus.py
+python3 scripts/bake_geometry.py   # roofs, base heights, lots and fields
 ./scripts/build_site.sh
 ```
 
@@ -79,7 +84,7 @@ python3 -m http.server 8765 -d /tmp/pages
 - Origin: St. Thomas of Villanova Church OSM way center (~40.03598, −75.34329). Local frame: **+X east, +Y up, +Z south**.
 - Building heights use OSM `height` / `building:levels` when present; otherwise campus defaults from the extract.
 - Curated short descriptions cite public Villanova sources; unknown fields are omitted, never invented.
-- Shipped runtime data is `data/campus.min.json` only (compact). Rebuild from `data/raw/` with `scripts/bake_campus.py`.
+- Shipped runtime data is `data/campus.min.json`, `terrain.json`, `props.json` and `trees.min.json`.
 - See `data/ATTRIBUTION.md`.
 - Wildcat Shuttle stops: Villanova Parking & Transportation, Villanova Campus Loop. Awakening (“the Oreo”): Falvey Library notes on Jay Dugan’s 1985 sculpture. Vic Maggitti Hall: Villanova press release, opened 19 October 2026 as the new home of Falvey Library.
 - Cinematic skies are CC0 Poly Haven HDRIs. See `data/ATTRIBUTION.md`.
@@ -94,11 +99,14 @@ web/                   Source static host (copied into docs/)
 docs/                  GitHub Pages site
 scripts/bake_campus.py Data bake
 scripts/build_site.sh  WASM + docs staging
+scripts/capture_final.mjs  Screenshot and video capture
+scripts/*_test.mjs     Browser tests
 ```
 
 ## Known gaps
 
-- Landmark massing is distinctive but simplified (church twin spires, pavilion roof block, stadium walls) — not photogrammetry.
+- Landmark models are simplified and generic buildings share procedural facades. This is not photogrammetry.
+- The shuttle stop order is inferred; Villanova publishes the stops but not their sequence.
 - Unnamed OSM footprints are drawn but not listed as clickable details targets.
 - Turn-by-turn steps are geometric (left/right/straight), not named campus walkways.
 - No interior routing; graph follows outdoor pedestrian paths and walkable roads.

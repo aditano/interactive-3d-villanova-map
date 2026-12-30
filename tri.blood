@@ -85,7 +85,6 @@ pub fn clean_ring(ring: [Pt2]) -> Vec<Pt2> {
 }
 
 priv fn reverse_pts(mut pts: Vec<Pt2>) {
-    let i: u64 = 0
     let j = pts.len()
     if j == 0 {
         return

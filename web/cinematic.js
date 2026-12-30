@@ -56,7 +56,7 @@ void main(){
     float a = a0 + float(i) * 2.39996;
     vec3 v = vpos(vUv + vec2(cos(a), sin(a)) * rad * f) - p;
     float l = length(v);
-    occ += max(dot(v / max(l, 1e-4), n) - 0.12, 0.0) * (1.0 - smoothstep(R * 0.5, R * 1.6, l));
+    occ += max(dot(v / max(l, 1e-4), n) - 0.2, 0.0) * (1.0 - smoothstep(R * 0.5, R * 1.6, l));
   }
   float ao = clamp(1.0 - occ / float(uN) * 2.2, 0.0, 1.0);
   o = vec4(ao, ao, ao, 1.0);
@@ -137,7 +137,7 @@ uniform float uThresh;
 uniform vec2 uTexel;
 void main(){
   vec3 c = vec3(0.0);
-  for (int i = 0; i < 4; i++) c += min(texture(tCol, vUv + (vec2(float(i & 1), float(i >> 1)) - 0.5) * uTexel * 2.0).rgb, vec3(12.0));
+  for (int i = 0; i < 4; i++) c += clamp(texture(tCol, vUv + (vec2(float(i & 1), float(i >> 1)) - 0.5) * uTexel * 2.0).rgb, vec3(0.0), vec3(12.0));
   c *= 0.25;
   float l = lum(c);
   float k = clamp(l - uThresh + 0.5, 0.0, 1.0);
@@ -203,8 +203,8 @@ void main(){
   c *= uExp;
   if (uCine > 0.5) {
     float l = lum(c);
-    vec3 tint = mix(vec3(0.93, 0.99, 1.10), vec3(1.07, 1.01, 0.92), smoothstep(0.05, 0.8, l));
-    c *= mix(vec3(1.0), tint, 0.6 + 0.4 * uWarm);
+    vec3 tint = mix(vec3(0.92, 0.99, 1.12), vec3(1.08, 1.01, 0.90), smoothstep(0.04, 0.6, l));
+    c *= mix(vec3(1.0), tint, 0.6 + 0.6 * uWarm);
     vec2 v = (vUv - 0.5) * vec2(1.0, 0.85);
     c *= mix(1.0, 0.72, smoothstep(0.3, 0.75, length(v)));
   }
@@ -464,7 +464,7 @@ export function createPost(gl, { full }) {
       prevVP = o.vp;
       P.grade.use().tex("tCol", 0, src).tex("tBloom", 1, o.cine ? T.b1.tex : black).tex("tBloom2", 2, o.cine ? T.b2.tex : black)
         .tex("tRays", 3, rays ? T.rays.tex : black).tex("tAux", 4, S.aux).tex("tDepth", 5, S.depth)
-        .f("uExp", o.exposure).f("uCine", o.cine ? 1 : 0).f("uBloom", 0.5).f("uRays", rays).v3("uRayCol", o.rayCol)
+        .f("uExp", o.exposure).f("uCine", o.cine ? 1 : 0).f("uBloom", 0.35).f("uRays", rays).v3("uRayCol", o.rayCol)
         .f("uDof", o.cine && full ? o.dof : 0).f("uTime", o.time).f("uWarm", o.warm).f("uSat", o.sat)
         .v2("uTexel", 1 / S.w, 1 / S.h).v2("uNF", o.near, o.far);
       pass(null);

@@ -57,6 +57,9 @@ body {
 .top .status { pointer-events: auto; }
 
 .brand {
+  padding: 0.35rem 0.8rem 0.35rem 0.4rem;
+  border-radius: 12px;
+  background: rgba(247, 245, 240, 0.86);
   display: flex;
   gap: 0.85rem;
   align-items: center;
@@ -214,6 +217,10 @@ body[data-tod="golden"] .map-label {
   border-radius: 999px;
   cursor: pointer;
 }
+.sim-control button[aria-pressed="true"] {
+  background: var(--navy);
+  color: #f7f5f0;
+}
 .sim-control p {
   margin: 0;
   font-size: 0.68rem;
@@ -302,7 +309,7 @@ body[data-tod="dusk"] .tod-live.is-live {
   top: calc(4.4rem + env(safe-area-inset-top));
   right: max(0.75rem, env(safe-area-inset-right));
   width: min(22rem, calc(100% - 1.5rem));
-  max-height: calc(100% - 1.5rem);
+  max-height: calc(100% - 7.5rem - env(safe-area-inset-top));
   max-width: min(22rem, calc(100% - 1.5rem));
   overflow: hidden;
   display: flex;
@@ -537,7 +544,9 @@ body[data-tod="dusk"] .tod-live.is-live {
   gap: 0.15rem;
   color: #f4f1e8;
   font-size: 0.68rem;
-  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.55);
+  padding: 0.2rem 0.5rem;
+  border-radius: 6px;
+  background: rgba(0, 20, 58, 0.6);
   max-width: min(28rem, 46vw);
   text-align: right;
   pointer-events: none;
@@ -559,7 +568,8 @@ body[data-tod="dusk"] .tod-live.is-live {
 /* Phone / short landscape (e.g. Pixel landscape is ~839×412 — wider than 820px). */
 @media (max-width: 820px), (max-height: 500px) {
   .top { align-items: start; flex-direction: column; gap: 0.25rem; }
-  h1 { font-size: 1.15rem; }
+  h1 { font-size: 1.05rem; }
+  .brand { gap: 0.55rem; padding: 0.25rem 0.6rem 0.25rem 0.3rem; }
   .eyebrow { font-size: 0.62rem; }
   .stage { border-radius: 0; }
   .panel {
@@ -645,6 +655,14 @@ body[data-tod="dusk"] .tod-live.is-live {
     max-height: 1.4rem;
     overflow: hidden;
   }
+  .foot {
+    top: calc(4rem + env(safe-area-inset-top));
+    bottom: auto;
+    left: max(0.55rem, env(safe-area-inset-left));
+    right: auto;
+    max-width: 70vw;
+    text-align: left;
+  }
   .foot .engine-note {
     display: none;
   }
@@ -657,9 +675,36 @@ body[data-tod="dusk"] .tod-live.is-live {
   .foot {
     display: none;
   }
-  .panel {
-    max-height: 82%;
+  .panel,
+  .panel.has-selection,
+  .panel.has-route {
+    max-height: 54%;
+    gap: 0.2rem;
+    padding: 0.1rem 0.6rem 0.4rem;
   }
+  .panel:not(.collapsed) { height: 54%; }
+  .sheet-handle { min-height: 30px; padding: 0.1rem 0; }
+  /* Search and category share a row so the list keeps room to scroll. */
+  .panel-body {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    grid-template-rows: auto minmax(0, 1fr);
+    gap: 0.3rem 0.5rem;
+  }
+  .panel-body > .field > span { display: none; }
+  .panel-body > .field input,
+  .panel-body > .field select { min-height: 30px; padding: 0.2rem 0.5rem; }
+  .panel-scroll { grid-column: 1 / -1; }
+  .tod-control,
+  .sim-control {
+    bottom: calc(54% + 0.8rem + env(safe-area-inset-bottom));
+  }
+  .sim-control {
+    display: flex;
+    flex-wrap: wrap;
+    max-width: min(20rem, 60%);
+  }
+  .sim-control p { flex-basis: 100%; }
 }
 
 @media (max-width: 420px) {

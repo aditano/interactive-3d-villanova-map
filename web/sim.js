@@ -273,7 +273,7 @@ export function createCampusLife(campus, props, phone, heightAt = () => 0) {
   const loop = makePath(loopPts.length > 1 ? loopPts : [{ x: 0, z: 0 }, { x: 1, z: 0 }]);
   // Dwell a little past the junction so the bus sits on a straight stretch.
   for (let i = 0; i < stopS.length; i++) stopS[i] = (stopS[i] + 12) % loop.len;
-  const stopMarks = stopS.map((s) => lanePose(loop, s + 3, 1, 5.2, 4));
+  const stopMarks = stopS.map((s) => lanePose(loop, s + 3, 1, 4.2, 4));
 
   const lanes = [];
   for (const name of ARTERIALS) {
@@ -297,10 +297,12 @@ export function createCampusLife(campus, props, phone, heightAt = () => 0) {
   const cars = [];
   const arterial = lanes.filter((l) => l.named).sort((a, b) => b.len - a.len);
   const local = lanes.filter((l) => !l.named);
-  const total = arterial.reduce((s, l) => s + l.len, 0) || 1;
-  const arterialCars = Math.round(carCap * 0.78);
+  // Lancaster Avenue (US 30) carries the heaviest share of traffic.
+  const weight = (l) => l.len * (l.wide ? 3 : 1);
+  const total = arterial.reduce((s, l) => s + weight(l), 0) || 1;
+  const arterialCars = Math.round(carCap * 0.85);
   arterial.forEach((lane, li) => {
-    const n = Math.max(li < 6 ? 2 : 0, Math.round((arterialCars * lane.len) / total));
+    const n = Math.max(li < 6 ? 2 : 0, Math.round((arterialCars * weight(lane)) / total));
     for (let k = 0; k < n && cars.length < arterialCars + 4; k++) {
       const i = cars.length;
       const dir = k % 2 === 0 ? 1 : -1;
@@ -321,14 +323,17 @@ export function createCampusLife(campus, props, phone, heightAt = () => 0) {
     .filter((p) => p.pts && p.pts.length > 1 && p.cls !== "steps")
     .map((p) => makePath(p.pts))
     .filter((w) => w.len > 25);
-  const near = (w) => Math.min(...w.pts.map((p) => Math.hypot(p.x - 60, p.z - 40)));
-  const core = walks.filter((w) => near(w) < 110);
+  // The busiest walks ring Mendel Field, the main quad.
+  const near = (w) => Math.min(...w.pts.map((p) => Math.hypot(p.x + 10, p.z + 145)));
+  // Longer walks get proportionally more pedestrians.
+  const core = walks.filter((w) => near(w) < 75).flatMap((w) => Array(Math.max(1, Math.round(w.len / 30))).fill(w));
   const peds = [];
   for (let i = 0; i < pedCap && walks.length; i++) {
-    const pool = i % 5 < 2 && core.length ? core : walks;
-    const walk = pool[(i * 7) % pool.length];
+    const pool = i % 2 === 0 && core.length ? core : walks;
+    const j = i >> 1;
+    const walk = pool[(j * 7 + Math.floor((j * 7) / pool.length)) % pool.length];
     peds.push({
-      walk, dir: i % 2 ? -1 : 1, s: (i * 29.3) % walk.len,
+      walk, dir: (i >> 1) % 2 ? -1 : 1, s: ((i * 0.618034) % 1) * walk.len,
       speed: 1.2 + (i % 5) * 0.07, off: 0.35 + (i % 3) * 0.15, color: SHIRTS[(i * 3) % SHIRTS.length],
     });
   }
@@ -348,10 +353,15 @@ export function createCampusLife(campus, props, phone, heightAt = () => 0) {
     let yaw = 0;
     for (const w of walks) {
       for (let i = 1; i < w.pts.length; i++) {
-        const d = Math.hypot(w.pts[i].x - x, w.pts[i].z - z);
+        const a = w.pts[i - 1], b = w.pts[i];
+        const dx = b.x - a.x, dz = b.z - a.z;
+        const t = Math.max(0, Math.min(1, ((x - a.x) * dx + (z - a.z) * dz) / (dx * dx + dz * dz || 1)));
+        const ox = a.x + dx * t - x, oz = a.z + dz * t - z;
+        const d = Math.hypot(ox, oz);
         if (d < best) {
           best = d;
-          yaw = Math.atan2(w.pts[i].x - w.pts[i - 1].x, w.pts[i].z - w.pts[i - 1].z);
+          // The backrest is on local +x, so face local -x toward the path.
+          yaw = Math.atan2(oz, -ox);
         }
       }
     }
@@ -455,7 +465,7 @@ export function createCampusLife(campus, props, phone, heightAt = () => 0) {
       let ped = null;
       for (let i = 0; i < pedCount(hour); i++) {
         const p = at(peds[i].walk, peds[i].s);
-        const d = Math.hypot(p.x - 60, p.z - 60);
+        const d = Math.hypot(p.x + 10, p.z + 100);
         if (!ped || d < ped.d) ped = { ...p, d };
       }
       return { bus, car, ped, dwell: b.dwell, stopName: LOOP_STOPS[b.stop]?.name || "", stopMark: stopMarks[b.stop] || null, loopLen: loop.len };

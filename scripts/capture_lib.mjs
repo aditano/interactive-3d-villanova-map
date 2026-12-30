@@ -17,7 +17,7 @@ export async function open(browser, { date = "2026-06-17", time = "13:00", query
   const page = await browser.newPage({ viewport: { width: w, height: h }, isMobile: mobile, hasTouch: mobile });
   page.setDefaultTimeout(600000);
   page.on("pageerror", (e) => console.error("pageerror", e.message));
-  page.on("console", (m) => { if (m.type() === "error" || m.type() === "warning") console.error(m.type(), m.text().slice(0, 600)); });
+  page.on("console", (m) => { if ((m.type() === "error" || m.type() === "warning") && !m.text().includes("GPU stall")) console.error(m.type(), m.text().slice(0, 600)); });
   await page.goto(`${BASE}?date=${date}&time=${time}&quality=${quality}&manual=1${query}`, { waitUntil: "domcontentloaded" });
   await page.waitForFunction(() => window.__vuViewProj || !/^(|Starting…)$/.test(document.getElementById("status")?.textContent || ""), null, { timeout: 180000 });
   if (!(await page.evaluate(() => !!window.__vuViewProj))) throw new Error(await page.textContent("#status"));
@@ -42,14 +42,15 @@ export const setToggle = (page, id, on) => page.evaluate(([id, on]) => {
 }, [id, on]);
 
 /** Camera from an eye point and a target point, both [x, height above ground, z]. */
-export async function look(page, eye, at) {
-  await page.evaluate(([e, t]) => {
+export async function look(page, eye, at, fov = 0) {
+  await page.evaluate(([e, t, fov]) => {
+    window.__vuFov = fov;
     const ty = t[1] + window.__vuHeightAt(t[0], t[2]);
     const ey = e[1] + window.__vuHeightAt(e[0], e[2]);
     const dx = e[0] - t[0], dy = ey - ty, dz = e[2] - t[2];
     const d = Math.hypot(dx, dy, dz);
     window.__vuCameraLook(t[0], t[1], t[2], Math.atan2(dx, dz), Math.asin(dy / d), d);
-  }, [eye, at]);
+  }, [eye, at, fov]);
 }
 
 /** Local landmark frame -> world [x, y, z]. */

@@ -602,6 +602,9 @@ async function main() {
     const budget = labelBudget(camDist);
     const selectedId = window.__vuSelectedId;
     const candidates = [];
+    const origin = canvas.getBoundingClientRect();
+    const blocked = [$("tod-control"), $("sim-control"), document.querySelector(".brand")]
+      .filter(Boolean).map((el) => el.getBoundingClientRect()).filter((r) => r.width > 0);
     for (const b of buildings) {
       if (!b?.name || b.cx_cm == null || b.cz_cm == null) continue;
       const x = b.cx_cm / 100;
@@ -617,6 +620,8 @@ async function main() {
       }
       const text = shortLabel(b.name);
       const isSelected = selectedId != null && selectedId >= 0 && b.i === selectedId;
+      const sx = p.x + origin.left, sy = p.y + origin.top;
+      if (!isSelected && blocked.some((r) => sx > r.left - 40 && sx < r.right + 40 && sy > r.top - 4 && sy < r.bottom + 20)) continue;
       candidates.push({
         text,
         full: b.name,
@@ -924,7 +929,7 @@ async function main() {
     const lift = heightAt(target[0], target[2]);
     exp.vm_set_camera_lift(handle, lift);
     const { w, h } = cssSize();
-    return renderer.camera([eye[0], eye[1] + lift, eye[2]], [target[0], target[1] + lift, target[2]], 0.78, w / Math.max(1, h));
+    return renderer.camera([eye[0], eye[1] + lift, eye[2]], [target[0], target[1] + lift, target[2]], window.__vuFov || 0.78, w / Math.max(1, h));
   }
 
   /** Publish camera state immediately so it never lags a slow frame. */
@@ -963,6 +968,7 @@ async function main() {
     renderFrame(publishCamera(), dt, opts);
     renderer.gl.finish();
   };
+  window.__vuAdvance = (dt) => { life.tick(dt, hourNow); window.__vuSimDebug = life.debugActors(hourNow); };
   window.__vuHeightAt = heightAt;
 
   let lastSunSync = 0;
