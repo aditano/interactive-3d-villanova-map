@@ -1,0 +1,104 @@
+{
+ "slug": "sac",
+ "id": 1474025,
+ "name": "Saint Augustine Center for the Liberal Arts",
+ "frame": {"ox": 210.8, "oz": -160.3, "deg": 34.54},
+ "base": -5.8,
+ "lidar": {"source": "USGS 3DEP lidar, flown 2015-04-15", "abs_minus_model": 141.1, "ground_front": 135.3, "ground_rear": 132.0, "eave": 149.4, "ridge": 152.5, "dome_top": 157.5},
+ "height": 17.2,
+ "family": "stone",
+ "styles": {
+  "win": {"wall": "precast", "frame": "metal", "trim": "precast", "depth": 0.28, "lift": 0.9, "mull": 0, "trans": 1, "sill": 0.1, "bar": 0.07, "sash": 0.07},
+  "court": {"like": "win", "depth": 0.2, "mull": 1, "sill": 0.06},
+  "door": {"like": "win", "glass": "copper", "frame": "wood", "mull": 1, "trans": 0, "head": 1.1, "bar": 0.12, "sash": 0.1, "sill": 0},
+  "portal": {"like": "win", "glass": "recess", "reveal": "darkstone", "trim": "lime", "frame": "iron", "mull": 0, "trans": 0, "head": 0.45, "sash": 0, "sill": 0, "depth": 1.4, "surround": 0.35, "proud": 0.12},
+  "side": {"like": "win", "glass": "recess", "mull": 1, "trans": 0, "depth": 0.8, "sill": 0, "frame": "iron"}
+ },
+ "defaults": {"eave_abs": 149.4, "ridge_abs": 152.5, "roof": "none", "wall": "precast", "style": "sac", "floor": 0.0},
+ "wings": [
+  {
+   "id": "front",
+   "rect": [-29.5, -19.0, 30.0, -8.8],
+   "axis": "u"
+  },
+  {
+   "id": "rear",
+   "rect": [-29.5, 7.6, 30.0, 17.8],
+   "axis": "u"
+  },
+  {
+   "id": "west",
+   "rect": [-34.7, -13.8, -23.6, 13.0],
+   "axis": "v"
+  },
+  {
+   "id": "east",
+   "rect": [24.2, -13.8, 35.4, 13.2],
+   "axis": "v"
+  },
+  {
+   "id": "core",
+   "rect": [-10.6, -8.8, 11.0, 7.6],
+   "axis": "v"
+  },
+  {
+   "id": "entry",
+   "rect": [-5.4, -20.8, 6.2, -19.0],
+   "axis": "v",
+   "eave_abs": 150.0
+  }
+ ],
+ "roofs": [
+  {
+   "rect": [-29.7, -19.2, 30.2, -8.6],
+   "axis": "u",
+   "hip": [5.3, 5.3]
+  },
+  {
+   "rect": [-29.7, 7.4, 30.2, 18.0],
+   "axis": "u",
+   "hip": [5.3, 5.3]
+  },
+  {
+   "rect": [-34.9, -14.0, -24.0, 13.2],
+   "axis": "v",
+   "hip": [5.4, 5.4]
+  },
+  {
+   "rect": [24.9, -14.0, 35.6, 13.4],
+   "axis": "v",
+   "hip": [5.4, 5.4]
+  }
+ ],
+ "front_gables": [-22.0, -16.0, -9.7, 10.8, 17.0, 23.6],
+ "dome": {"u": 0.5, "v": -1.0, "r": 5.3, "drum_abs": 155.4, "top_abs": 157.5},
+ "scale_figures": [
+  [-3, -26.5],
+  [12, -23],
+  [-8, 22]
+ ],
+ "top": [211, -160, 45],
+ "views": {
+  "front": {
+   "eye": [-30, -85, 5],
+   "at": [0, -12, 9],
+   "fov": 0.7
+  },
+  "rear": {
+   "eye": [58, 50, 8],
+   "at": [5, 8, 6],
+   "fov": 0.85
+  },
+  "walkup": {
+   "eye": [-16, -40, "g"],
+   "at": [2, -20, 8],
+   "fov": 1.0
+  },
+  "closeup": {
+   "eye": [8, -46, 5],
+   "at": [9, -19, 10.5],
+   "fov": 0.85
+  }
+ },
+ "record_sources": ["USGS 3DEP lidar 2015-04-15 (eave, ridge, dome heights)", "fix8 rebuild: docs/refs/fix8_buildings_ledger.md"]
+}

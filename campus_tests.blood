@@ -493,3 +493,42 @@ test "St. Mary's Hall is one multi-wing building with open courtyards" {
         }
     }
 }
+
+test "fix8 rebuilds carry recessed windows and keep SAC courtyards open" {
+    provide { std.sys.Host } {
+        let text = std.sys.Fs.read_text("data/campus.min.json")?
+        let campus = load_campus_text(text)?
+        let .Some(i) = building_index_by_id(campus, 1474025) else { assert false; return }
+        let b = campus.buildings.get_view(i)
+        let .Some(bv) = b else { assert false; return }
+        assert bv.wings.len() >= 5
+        assert bv.wing_parts.len() % 12 == 0
+        let courts: Vec<Pt2> = [Pt2 { x: -17.0, z: 0.0 }, Pt2 { x: 17.5, z: 0.0 }]
+        for w in bv.wings.view_of() {
+            for q in courts.view_of() {
+                assert !(q.x > w.u0 && q.x < w.u1 && q.z > w.v0 && q.z < w.v1)
+            }
+        }
+        // Every rebuilt building has a style record followed by recessed bays.
+        let rebuilt: u64 = 0
+        for k in 0..campus.buildings.len() {
+            let .Some(o) = campus.buildings.get_view(k) else { continue }
+            if o.wings.len() == 0 { continue }
+            if o.wings[0].roof >= 0.0 { continue }
+            rebuilt += 1
+            let p = o.wing_parts.view_of()
+            assert p.len() % 12 == 0
+            let bays: u64 = 0
+            let j: u64 = 0
+            while j + 11 < p.len() {
+                if p[j] > 12.5 && p[j] < 13.5 { bays += 1 }
+                j += 12
+            }
+            assert bays > 0
+        }
+        assert rebuilt >= 1
+        let m = mesh_new()
+        emit_wings(mut m, bv, (i + 1).to_f32())
+        assert m.indices.len() > 3000
+    }
+}
