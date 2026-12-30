@@ -11,14 +11,14 @@ import {
   readRouteInfo,
   readSunPosition,
   asI32,
-} from "./glue.js?v=75b7c7b-20261230214649";
-import { createRenderer } from "./gl.js?v=75b7c7b-20261230214649";
-import { createCampusLife } from "./sim.js?v=75b7c7b-20261230214649";
-import { prepareMesh, prepareTerrain, sampleTerrain } from "./terrain.js?v=75b7c7b-20261230214649";
-import { addSites, createSiteLevels, gradeSites, siteTrees, stationDeckAt } from "./site.js?v=75b7c7b-20261230214649";
-import { addCrossings, signalPlan } from "./crossings.js?v=75b7c7b-20261230214649";
-import { createTapTracker, formatRoute, geoToWorld, groundHit, isOnCampus, routeRibbon } from "./nav.js?v=75b7c7b-20261230214649";
-import { kindFromParam, startWeather, weatherIcon } from "./weather.js?v=75b7c7b-20261230214649";
+} from "./glue.js?v=26b6cd4-20261230214659";
+import { createRenderer } from "./gl.js?v=26b6cd4-20261230214659";
+import { createCampusLife } from "./sim.js?v=26b6cd4-20261230214659";
+import { prepareMesh, prepareTerrain, sampleTerrain } from "./terrain.js?v=26b6cd4-20261230214659";
+import { addSites, createSiteLevels, gradeSites, siteTrees, stationDeckAt } from "./site.js?v=26b6cd4-20261230214659";
+import { addCrossings, signalPlan } from "./crossings.js?v=26b6cd4-20261230214659";
+import { createTapTracker, formatRoute, geoToWorld, groundHit, isOnCampus, routeRibbon } from "./nav.js?v=26b6cd4-20261230214659";
+import { kindFromParam, startWeather, weatherIcon } from "./weather.js?v=26b6cd4-20261230214659";
 
 const NY_TZ = "America/New_York";
 
@@ -205,8 +205,8 @@ function labelBudget(camDist) {
 
 async function main() {
   status("");
-  const exp = await loadBlood(new URL("villanova_map.wasm?v=75b7c7b-20261230214649", import.meta.url).href);
-  const campusRes = await fetch(new URL("data/campus.min.json?v=75b7c7b-20261230214649", import.meta.url).href);
+  const exp = await loadBlood(new URL("villanova_map.wasm?v=26b6cd4-20261230214659", import.meta.url).href);
+  const campusRes = await fetch(new URL("data/campus.min.json?v=26b6cd4-20261230214659", import.meta.url).href);
   const campusText = await campusRes.text();
   const handle = callLoad(exp, campusText);
   if (!handle || handle === 0n) {
@@ -238,7 +238,7 @@ async function main() {
   const footprints = campusData.buildings || [];
   const loadJson = async (name) => {
     try {
-      const res = await fetch(new URL(`data/${name}?v=75b7c7b-20261230214649`, import.meta.url).href);
+      const res = await fetch(new URL(`data/${name}?v=26b6cd4-20261230214659`, import.meta.url).href);
       return res.ok ? await res.json() : null;
     } catch (err) {
       console.warn(`${name} skipped`, err);
@@ -273,6 +273,27 @@ async function main() {
   const cineEnabled = renderer.quality !== "low";
   renderer.setCinematic(cineEnabled);
   window.__vuCinematic = cineEnabled;
+
+  // ?exposure=NUMBER pins exposure for comparisons; ?exposure=lock pins the night value.
+  const exposureParam = String(params.get("exposure") || "").trim().toLowerCase();
+  if (exposureParam) renderer.setExposureLock(exposureParam);
+  renderer.setResidenceMask(Uint8Array.from(footprints, (b) =>
+    b.category === "Residence" || /residence|apartment/i.test(buildingInfo?.[String(b.id)]?.kind || "") ? 1 : 0));
+  // Live lighting and frame debug values for capture scripts.
+  const debugGetters = {
+    __vuLighting: () => renderer.lighting(),
+    __vuExposure: () => renderer.lighting().exposure,
+    __vuPhase: () => renderer.lighting().phase,
+    __vuFps: () => renderer.fps(),
+    __vuAgentCount: () => renderer.actorCounts().total,
+    __vuAgents: () => renderer.actorCounts(),
+  };
+  for (const [k, get] of Object.entries(debugGetters)) {
+    // An outside assignment replaces the live value instead of throwing.
+    const set = (value) => Object.defineProperty(window, k, { value, writable: true, configurable: true, enumerable: true });
+    Object.defineProperty(window, k, { get, set, configurable: true, enumerable: true });
+  }
+  window.__vuSetExposureLock = (v) => { invalidate(); return renderer.setExposureLock(v); };
 
   let weatherState = { kind: "clear", wet: 0, snow: 0, storm: 0, clouds: 0, label: "…", source: "init" };
   renderer.setWet(0);
