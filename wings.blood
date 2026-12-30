@@ -67,17 +67,93 @@ priv fn wing_stack(mut m: Mesh, f: Fr, w: Face, s: f32, wid: f32, y0: f32, floor
 /// 7 strip  [u, v, side, s0, y0, s1, y1, thick, out, mat]
 /// 8 proj   [u, v, side, s0, s1, y0, y1, o0, o1, mat]
 /// 9 tri    [u, v, side, s0, y0, s1, y1, s2, y2, out, mat]
+/// 10 frame [u, v, deg] sub-frame for the parts that follow
+/// 11 style [wall, glass, frame, trim, reveal, depth, lift, mull, trans, surround, head]
+/// 12 trim  [sill, lintel, spandrel, bar, proud, sash]
+/// 13 bays  [u, v, side, s0, pitch, cols, y0, floor_h, rows, wid, h]
+/// 14 solid [u0, v0, u1, v1, y0, y1, wall, roof]
+/// 15 block [u, v, side, s0, s1, y0, y1, o0, o1, mat]
+/// 16 roof  [u0, v0, u1, v1, eave, rise, along_u, hip0, hip1, roof, wall]
+/// 17 deck  [u0, v0, u1, v1, y0, y1, inset_u, inset_v, roof, deck]
+/// 18 prism [u, v, r0, r1, y0, y1, n, rot, mat, cap]
+/// 19 steps [u, v, side, s0, s1, y0, y1, o0, run, n, mat]
+/// 20 rake  [u, v, side, s0, y0, s1, y1, thick, o0, o1, mat]
+/// 21 quad  [u, v, y, u, v, y, u, v, y, mat, tri] followed by
+/// 22 quad2 [u, v, y, inside_u, inside_v, inside_y]
+/// 23 grid  [u, v, side, s0, pitch, cols, y0, floor_h, rows, wid, h] bare openings
+/// 24 repeat [n, slot_a, slot_b, step] before the part it repeats
+/// 25 tri   [u, v, y, u, v, y, u, v, y, mat] wound outward
+/// 26 para  [u, v, y, u, v, y, u, v, y, mat] parallelogram, wound outward
+/// 27 flat  [u, v, u, v, u, v, u, v, y, mat, facing]
+/// A wing with a negative roof id only reserves its rectangle; its roof
+/// comes from the parts.
 pub fn emit_wings(mut m: Mesh, b: Building, pick: f32) {
-    let f = frame(b.wing_frame[0], b.wing_frame[1], b.wing_frame[2], pick)
+    let base = frame(b.wing_frame[0], b.wing_frame[1], b.wing_frame[2], pick)
+    let f = base
+    let st = wstyle_default()
     for w in b.wings.view_of() {
-        wing_roof(mut m, f, w)
+        if w.roof >= 0.0 {
+            wing_roof(mut m, f, w)
+        }
     }
     let p = b.wing_parts.view_of()
     let i: u64 = 0
     while i + 11 < p.len() {
         let kind = p[i]
         let w = wing_face(p[i + 1], p[i + 2], p[i + 3])
-        if kind < 1.5 {
+        if kind > 22.5 {
+            i += dcompact(mut m, f, st, p, i)
+        } else if kind > 9.5 {
+            if kind < 10.5 {
+                f = dframe(base, p[i + 1], p[i + 2], p[i + 3])
+            } else if kind < 11.5 {
+                st.wall = p[i + 1]
+                st.glass = p[i + 2]
+                st.frame = p[i + 3]
+                st.trim = p[i + 4]
+                st.reveal = p[i + 5]
+                st.depth = p[i + 6]
+                st.lift = p[i + 7]
+                st.mull = p[i + 8]
+                st.trans = p[i + 9]
+                st.surround = p[i + 10]
+                st.head = p[i + 11]
+            } else if kind < 12.5 {
+                st.sill = p[i + 1]
+                st.lintel = p[i + 2]
+                st.spandrel = p[i + 3]
+                st.bar = p[i + 4]
+                st.proud = p[i + 5]
+                st.sash = p[i + 6]
+            } else if kind < 13.5 {
+                dbays(mut m, f, w, st, p[i + 4], p[i + 5], p[i + 6], p[i + 7], p[i + 8], p[i + 9], p[i + 10], p[i + 11])
+            } else if kind < 14.5 {
+                dsolid(mut m, f, p[i + 1], p[i + 2], p[i + 3], p[i + 4], p[i + 5], p[i + 6], p[i + 7], p[i + 8])
+            } else if kind < 15.5 {
+                dbox(mut m, f, w, p[i + 4], p[i + 5], p[i + 6], p[i + 7], p[i + 8], p[i + 9], p[i + 10])
+            } else if kind < 16.5 {
+                wing_roof(mut m, f, Wing { u0: p[i + 1], v0: p[i + 2], u1: p[i + 3], v1: p[i + 4], eave: p[i + 5], rise: p[i + 6], along_u: p[i + 7] > 0.5, hip0: p[i + 8], hip1: p[i + 9], roof: p[i + 10], wall: p[i + 11] })
+            } else if kind < 17.5 {
+                dhipdeck(mut m, f, p[i + 1], p[i + 2], p[i + 3], p[i + 4], p[i + 5], p[i + 6], p[i + 7], p[i + 8], p[i + 9], p[i + 10])
+            } else if kind < 18.5 {
+                dprism(mut m, f, p[i + 1], p[i + 2], p[i + 3], p[i + 4], p[i + 5], p[i + 6], p[i + 7], p[i + 8], p[i + 9], p[i + 10])
+            } else if kind < 19.5 {
+                dsteps(mut m, f, w, p[i + 4], p[i + 5], p[i + 6], p[i + 7], p[i + 8], p[i + 9], p[i + 10], p[i + 11])
+            } else if kind < 20.5 {
+                drake(mut m, f, w, p[i + 4], p[i + 5], p[i + 6], p[i + 7], p[i + 8], p[i + 9], p[i + 10], p[i + 11])
+            } else if kind < 21.5 && i + 23 < p.len() {
+                let a = p3(p[i + 1], p[i + 2], p[i + 3])
+                let bb = p3(p[i + 4], p[i + 5], p[i + 6])
+                let c = p3(p[i + 7], p[i + 8], p[i + 9])
+                let inside = p3(p[i + 16], p[i + 17], p[i + 18])
+                if p[i + 11] > 0.5 {
+                    ftri(mut m, f, a, bb, c, inside, p[i + 10])
+                } else {
+                    fquad(mut m, f, a, bb, c, p3(p[i + 13], p[i + 14], p[i + 15]), inside, p[i + 10])
+                }
+                i += 12
+            }
+        } else if kind < 1.5 {
             frect(mut m, f, w, 0.0, p[i + 4], p[i + 5], p[i + 6], 0.0, p[i + 7])
         } else if kind < 2.5 {
             frect(mut m, f, w, p[i + 4], p[i + 5], p[i + 6], p[i + 7], p[i + 8], p[i + 9])

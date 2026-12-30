@@ -595,6 +595,14 @@ priv fn emit_ribbon_segs(mut m: Mesh, pts: [Pt2], half_w: f32, mat: f32) {
     }
 }
 
+priv fn emit_ground(mut m: Mesh, s: Surface, mat: f32) {
+    if s.tris.len() >= 6 {
+        emit_ground_tris(mut m, s.tris.view_of(), mat)
+    } else {
+        let _ = emit_capped_poly(mut m, s.footprint.view_of(), 0.0, mat, 0.0)
+    }
+}
+
 pub fn emit_surface(mut m: Mesh, s: Surface) {
     let ring = s.footprint.view_of()
     if s.kind == "brickring" {
@@ -602,20 +610,33 @@ pub fn emit_surface(mut m: Mesh, s: Surface) {
         return
     }
     if s.kind == "brickpad" {
-        let _ = emit_capped_poly(mut m, ring, 0.0, MAT_BRICKPATH, 0.0)
+        emit_ground(mut m, s, MAT_BRICKPATH)
         return
     }
     if s.kind == "concrete" {
         // MAT_CONCRETE is a wall material; flat paving must use a ground one.
-        let _ = emit_capped_poly(mut m, ring, 0.0, MAT_PLAZA, 0.0)
+        emit_ground(mut m, s, MAT_PLAZA)
         return
     }
     if s.kind == "drive" {
-        let _ = emit_capped_poly(mut m, ring, 0.0, MAT_ASPHALT, 0.0)
+        emit_ground(mut m, s, MAT_ASPHALT)
+        return
+    }
+    let extra = extra_ground_mat(s.kind)
+    if extra >= 0.0 {
+        let start = m.vertices.len()
+        emit_ground(mut m, s, extra)
+        let (fu, fv) = flat_uv(s.kind)
+        if fu != 0.0 {
+            for i in start..m.vertices.len() {
+                m.vertices[i].r = fu
+                m.vertices[i].g = fv
+            }
+        }
         return
     }
     if s.kind == "water" || s.rect.len() < 6 {
-        let _ = emit_capped_poly(mut m, ring, 0.0, MAT_WATER, 0.0)
+        emit_ground(mut m, s, MAT_WATER)
         return
     }
     let r = s.rect.view_of()
@@ -641,7 +662,7 @@ pub fn emit_surface(mut m: Mesh, s: Surface) {
         MAT_TURF
     }
     let start = m.vertices.len()
-    let _ = emit_capped_poly(mut m, ring, 0.0, mat, 0.0)
+    emit_ground(mut m, s, mat)
     let ou = if s.kind == "lot" { r[4] } else { 0.0 }
     let ov = if s.kind == "lot" { r[5] } else { 0.0 }
     for i in start..m.vertices.len() {
@@ -661,7 +682,7 @@ priv fn road_half(r: Road) -> f32 {
 pub fn build_campus_mesh(c: Campus) -> Mesh {
     let m = mesh_new()
     for s in c.surfaces.view_of() {
-        if s.kind != "brickring" {
+        if s.kind != "brickring" && s.kind != "island" && !over_paths(s.kind) {
             emit_surface(mut m, s)
         }
     }
@@ -675,7 +696,8 @@ pub fn build_campus_mesh(c: Campus) -> Mesh {
     let o3 = gv(mut m, 205.5, 13.0, 0.0, 0.0, MAT_PLAZA)
     quad(mut m, o0, o1, o2, o3)
     for s in c.surfaces.view_of() {
-        if s.kind == "brickring" {
+        // Islands are planted centres painted over a plaza.
+        if s.kind == "brickring" || s.kind == "island" {
             emit_surface(mut m, s)
         }
     }
@@ -688,6 +710,11 @@ pub fn build_campus_mesh(c: Campus) -> Mesh {
             }
         }
         emit_path_ribbon(mut m, p.pts.view_of(), w, mat)
+    }
+    for s in c.surfaces.view_of() {
+        if over_paths(s.kind) {
+            emit_surface(mut m, s)
+        }
     }
     for r in c.roads.view_of() {
         emit_path_ribbon(mut m, r.pts.view_of(), road_half(r) + 0.5, MAT_CURB)
@@ -727,8 +754,11 @@ pub fn build_campus_mesh(c: Campus) -> Mesh {
         if bv.id == 656586815 || bv.id == 656586816 {
             continue
         }
+        let shelled = emit_shells(mut m, c.shells.view_of(), bv.id, pick, bv.wings.len() > 0)
         if bv.wings.len() > 0 && bv.wing_frame.len() >= 3 {
             emit_wings(mut m, bv, pick)
+        } else if shelled {
+            continue
         } else if name_contains_ci(bv.name, "St. Thomas of Villanova Church") {
             emit_church(mut m, pick)
         } else if name_contains_ci(bv.name, "Drosdick") {
@@ -741,6 +771,8 @@ pub fn build_campus_mesh(c: Campus) -> Mesh {
             extrude_building(mut m, bv, i)
         }
     }
+    let _ = emit_shells(mut m, c.shells.view_of(), 0, 0.0, false)
+    emit_context(mut m, c.context.view_of())
     move m
 }
 

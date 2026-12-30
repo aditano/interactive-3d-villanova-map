@@ -11,14 +11,15 @@ import {
   readRouteInfo,
   readSunPosition,
   asI32,
-} from "./glue.js?v=196e1c5-20261230220655";
-import { createRenderer } from "./gl.js?v=196e1c5-20261230220655";
-import { createCampusLife } from "./sim.js?v=196e1c5-20261230220655";
-import { prepareMesh, prepareTerrain, sampleTerrain } from "./terrain.js?v=196e1c5-20261230220655";
-import { addSites, createSiteLevels, gradeSites, siteTrees, stationDeckAt } from "./site.js?v=196e1c5-20261230220655";
-import { addCrossings, signalPlan } from "./crossings.js?v=196e1c5-20261230220655";
-import { createTapTracker, formatRoute, geoToWorld, groundHit, isOnCampus, routeRibbon } from "./nav.js?v=196e1c5-20261230220655";
-import { kindFromParam, startWeather, weatherIcon } from "./weather.js?v=196e1c5-20261230220655";
+} from "./glue.js?v=9a4c848-20261230223005";
+import { createRenderer } from "./gl.js?v=9a4c848-20261230223005";
+import { createCampusLife } from "./sim.js?v=9a4c848-20261230223005";
+import { prepareMesh, prepareTerrain, sampleTerrain } from "./terrain.js?v=9a4c848-20261230223005";
+import { addSites, createSiteLevels, gradeSites, settleActors, siteTrees, stationDeckAt } from "./site.js?v=9a4c848-20261230223005";
+import { addCrossings, signalPlan } from "./crossings.js?v=9a4c848-20261230223005";
+import { createTapTracker, formatRoute, geoToWorld, groundHit, isOnCampus, routeRibbon } from "./nav.js?v=9a4c848-20261230223005";
+import { kindFromParam, startWeather, weatherIcon } from "./weather.js?v=9a4c848-20261230223005";
+import { areaLens, initAreas } from "./areas.js?v=9a4c848-20261230223005";
 
 const NY_TZ = "America/New_York";
 
@@ -128,7 +129,9 @@ function labelPriority(name) {
   if (/bartley/.test(s)) return 6;
   if (/mendel/.test(s)) return 7;
   if (/drosdick|scarpa|law/.test(s)) return 8;
-  if (/stanford|monastery|mullen|^the commons/.test(s)) return 9;
+  if (/stanford|monastery|mullen/.test(s)) return 9;
+  // The Commons halls: labelled up close, kept off the zoomed-out overview.
+  if (/^(mcguinn|trinity|canon|dobbin|hovnanian|friar) hall$/.test(s)) return 12;
   return 40;
 }
 
@@ -138,7 +141,6 @@ function shortLabel(name) {
   if (!n) return "";
   const rules = [
     [/st\.?\s*thomas of villanova church/i, "Church"],
-    [/^the commons/i, "Commons"],
     [/vic maggitti/i, "Maggitti"],
     [/falvey memorial library/i, "Falvey"],
     [/old falvey/i, "Old Falvey"],
@@ -205,8 +207,8 @@ function labelBudget(camDist) {
 
 async function main() {
   status("");
-  const exp = await loadBlood(new URL("villanova_map.wasm?v=196e1c5-20261230220655", import.meta.url).href);
-  const campusRes = await fetch(new URL("data/campus.min.json?v=196e1c5-20261230220655", import.meta.url).href);
+  const exp = await loadBlood(new URL("villanova_map.wasm?v=9a4c848-20261230223005", import.meta.url).href);
+  const campusRes = await fetch(new URL("data/campus.min.json?v=9a4c848-20261230223005", import.meta.url).href);
   const campusText = await campusRes.text();
   const handle = callLoad(exp, campusText);
   if (!handle || handle === 0n) {
@@ -238,7 +240,7 @@ async function main() {
   const footprints = campusData.buildings || [];
   const loadJson = async (name) => {
     try {
-      const res = await fetch(new URL(`data/${name}?v=196e1c5-20261230220655`, import.meta.url).href);
+      const res = await fetch(new URL(`data/${name}?v=9a4c848-20261230223005`, import.meta.url).href);
       return res.ok ? await res.json() : null;
     } catch (err) {
       console.warn(`${name} skipped`, err);
@@ -1248,7 +1250,7 @@ async function main() {
   }
 
   function handleTap(p) {
-    const hit = asI32(exp.vm_pick(handle, p.x, p.y));
+    const q = areaLens.pick(p, cssSize()), hit = asI32(exp.vm_pick(handle, q.x, q.y));
     if (go?.step === "pick") {
       if (hit >= 0) { goFromBuilding(hit); return; }
       const { w, h } = cssSize();
@@ -1539,7 +1541,7 @@ async function main() {
     const lift = heightAt(target[0], target[2]);
     exp.vm_set_camera_lift(handle, lift);
     const { w, h } = cssSize();
-    return renderer.camera([eye[0], eye[1] + lift, eye[2]], [target[0], target[1] + lift, target[2]], window.__vuFov || 0.78, w / Math.max(1, h));
+    return renderer.camera([eye[0], eye[1] + lift, eye[2]], [target[0], target[1] + lift, target[2]], window.__vuFov || areaLens.fov(dist), w / Math.max(1, h));
   }
 
   /** Publish camera state immediately so it never lags a slow frame. */
@@ -1563,7 +1565,7 @@ async function main() {
 
   function renderFrame(cam, dt, opts) {
     if (!window.__vuSimFrozen) life.tick(dt, hourNow);
-    renderer.setActors(opts?.noActors ? new Float32Array(0) : life.instances(hourNow));
+    renderer.setActors(opts?.noActors ? new Float32Array(0) : settleActors(terrain, life.instances(hourNow)));
     renderer.setSignalTime(life.signalTime());
     window.__vuSimMoving = life.movingCount(hourNow);
     window.__vuSimDebug = life.debugActors(hourNow);
@@ -1630,6 +1632,7 @@ async function main() {
     renderFrame(cam, Math.min(0.1, dt));
   }
   requestAnimationFrame(frame);
+  initAreas({ buildings: footprints, select: selectBuilding, deselect, open: openSheet, close: closeDrawer, fly: (to) => startCamAnim(getOrbitPose(), to, 900) });
 }
 
 function escapeHtml(s) {

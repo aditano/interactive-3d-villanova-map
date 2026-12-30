@@ -1,0 +1,175 @@
+/// Free-form building shells: mansards, multi-level roofs, curved stands and
+/// small site structures. Each face is 13 floats: four corners (x, y, z) in
+/// world x/z and height above the building base, then a material. The normal
+/// follows the corner order (right-handed). A repeated last corner makes a
+/// triangle. Windowed walls (material >= WIN) run bottom-left, bottom-right,
+/// top-right, top-left.
+namespace villanova_map
+
+priv fn shell_v(mut m: Mesh, x: f32, y: f32, z: f32, nx: f32, ny: f32, nz: f32, u: f32, v: f32, mat: f32, pick: f32) -> u32 {
+    push_vertex(mut m, Vertex { x: x, y: y, z: z, nx: nx, ny: ny, nz: nz, r: u, g: v, b: mat, pick: pick })
+}
+
+/// Emits the shells of building `id`. True when one replaces the generic
+/// extrusion. A detailed multi-wing model always wins over a shell.
+pub fn emit_shells(mut m: Mesh, shells: [Shell], id: u32, pick: f32, winged: bool) -> bool {
+    if winged {
+        return false
+    }
+    let replaced = false
+    for s in shells {
+        if s.id != id {
+            continue
+        }
+        if s.replace {
+            replaced = true
+        }
+        let f = s.faces.view_of()
+        let i: u64 = 0
+        while i + 12 < f.len() {
+            let ax = f[i]
+            let ay = f[i + 1]
+            let az = f[i + 2]
+            let bx = f[i + 3]
+            let by = f[i + 4]
+            let bz = f[i + 5]
+            let cx = f[i + 6]
+            let cy = f[i + 7]
+            let cz = f[i + 8]
+            let dx = f[i + 9]
+            let dy = f[i + 10]
+            let dz = f[i + 11]
+            let mat = f[i + 12]
+            i += 13
+            let e1x = cx - ax
+            let e1y = cy - ay
+            let e1z = cz - az
+            let e2x = dx - bx
+            let e2y = dy - by
+            let e2z = dz - bz
+            let nx = e1y * e2z - e1z * e2y
+            let ny = e1z * e2x - e1x * e2z
+            let nz = e1x * e2y - e1y * e2x
+            let l = std.f32.sqrt(nx * nx + ny * ny + nz * nz)
+            if l < 1.0e-6 {
+                continue
+            }
+            nx /= l
+            ny /= l
+            nz /= l
+            let hl = std.f32.sqrt(nx * nx + nz * nz)
+            let tx = if hl > 1.0e-4 { -nz / hl } else { 1.0 }
+            let tz = if hl > 1.0e-4 { nx / hl } else { 0.0 }
+            let k = if ny > 0.2 { 1.3 } else { 1.0 }
+            let w = if ny > 0.2 && hl > 1.0e-4 { 0.6 / hl } else { 0.0 }
+            let base = m.vertices.len().to_u32()
+            if mat >= WIN {
+                let len = std.f32.sqrt((bx - ax) * (bx - ax) + (bz - az) * (bz - az))
+                let _ = shell_v(mut m, ax, ay, az, nx, ny, nz, 0.0, 0.0, mat, pick)
+                let _ = shell_v(mut m, bx, by, bz, nx, ny, nz, len, 0.0, mat, pick)
+                let _ = shell_v(mut m, cx, cy, cz, nx, ny, nz, len, cy - by, mat, pick)
+                let _ = shell_v(mut m, dx, dy, dz, nx, ny, nz, 0.0, dy - ay, mat, pick)
+            } else if ny > 0.97 {
+                let _ = shell_v(mut m, ax, ay, az, nx, ny, nz, ax, az, mat, pick)
+                let _ = shell_v(mut m, bx, by, bz, nx, ny, nz, bx, bz, mat, pick)
+                let _ = shell_v(mut m, cx, cy, cz, nx, ny, nz, cx, cz, mat, pick)
+                let _ = shell_v(mut m, dx, dy, dz, nx, ny, nz, dx, dz, mat, pick)
+            } else {
+                let _ = shell_v(mut m, ax, ay, az, nx, ny, nz, ax * tx + az * tz, ay * k + (ax * nx + az * nz) * w, mat, pick)
+                let _ = shell_v(mut m, bx, by, bz, nx, ny, nz, bx * tx + bz * tz, by * k + (bx * nx + bz * nz) * w, mat, pick)
+                let _ = shell_v(mut m, cx, cy, cz, nx, ny, nz, cx * tx + cz * tz, cy * k + (cx * nx + cz * nz) * w, mat, pick)
+                let _ = shell_v(mut m, dx, dy, dz, nx, ny, nz, dx * tx + dz * tz, dy * k + (dx * nx + dz * nz) * w, mat, pick)
+            }
+            m.indices.push(base)
+            m.indices.push(base + 1)
+            m.indices.push(base + 2)
+            if cx != dx || cy != dy || cz != dz {
+                m.indices.push(base)
+                m.indices.push(base + 2)
+                m.indices.push(base + 3)
+            }
+        }
+    }
+    replaced
+}
+
+/// Ground material for the extra surface kinds baked by
+/// scripts/bake_fix8_aerial.py, or -1 for any other kind. Keep in step with
+/// GROUND in web/terrain.js.
+pub fn extra_ground_mat(kind: str) -> f32 {
+    if kind == "paint" { return 51.0 }
+    if kind == "gravel" { return 81.0 }
+    if kind == "mulch" { return 50.0 }
+    if kind == "slate" { return 49.0 }
+    // The track material paints lane lines by position and turns white away
+    // from the oval, so other red surfaces borrow the herringbone pavers.
+    if kind == "runway" { return 48.0 }
+    if kind == "court" { return MAT_TENNIS }
+    if kind == "island" { return MAT_GRASS }
+    if kind == "over_brick" { return MAT_BRICKPATH }
+    if kind == "over_pave" { return MAT_PLAZA }
+    if kind == "over_paint" { return 51.0 }
+    if kind == "blue" || kind == "over_blue" { return MAT_FOOTBALL }
+    -1.0
+}
+
+/// Surfaces painted after the footpaths, so a path cannot cut through them.
+pub fn over_paths(kind: str) -> bool {
+    kind == "over_brick" || kind == "over_pave" || kind == "over_paint" || kind == "over_blue"
+}
+
+/// Flat colours borrowed from the sports materials, sampled clear of their
+/// markings: navy from the football end zone, green from the tennis surround.
+pub fn flat_uv(kind: str) -> (f32, f32) {
+    if kind == "blue" || kind == "over_blue" { return (50.0, 15.0) }
+    if kind == "court" { return (30.0, 30.0) }
+    (0.0, 0.0)
+}
+
+pub fn emit_ground_tris(mut m: Mesh, t: [f32], mat: f32) {
+    let i: u64 = 0
+    while i + 5 < t.len() {
+        for k in 0..3 {
+            let x = t[i + k * 2]
+            let z = t[i + k * 2 + 1]
+            let v = shell_v(mut m, x, 0.0, z, 0.0, 1.0, 0.0, x, z, mat, 0.0)
+            m.indices.push(v)
+        }
+        i += 6
+    }
+}
+
+priv fn context_walls(mut m: Mesh, f: Fr, hl: f32, hw: f32, y0: f32, y1: f32, mat: f32) {
+    let mid = p3(0.0, 0.0, (y0 + y1) * 0.5)
+    fwall(mut m, f, -hl, -hw, hl, -hw, y0, y1, mid, mat)
+    fwall(mut m, f, hl, -hw, hl, hw, y0, y1, mid, mat)
+    fwall(mut m, f, hl, hw, -hl, hw, y0, y1, mid, mat)
+    fwall(mut m, f, -hl, hw, -hl, -hw, y0, y1, mid, mat)
+}
+
+/// Low-cost houses around the campus. They stay out of `buildings`, so they
+/// cannot be picked and draw no pedestrians. Each block is 12 floats: centre
+/// x, z, axis x, z, half length, half width, eave, roof rise, hip inset, wall
+/// material, roof material and a group number. Blocks of one group share a
+/// level base: prepareMesh in web/terrain.js reads it from the negative pick.
+pub fn emit_context(mut m: Mesh, t: [f32]) {
+    let i: u64 = 0
+    while i + 11 < t.len() {
+        let f = Fr { ox: t[i], oz: t[i + 1], c: t[i + 2], s: t[i + 3], pick: 0.0 - t[i + 11] - 1.0 }
+        let hl = t[i + 4]
+        let hw = t[i + 5]
+        let eave = t[i + 6]
+        let rise = t[i + 7]
+        let hip = t[i + 8]
+        let wall = t[i + 9]
+        let roof = t[i + 10]
+        context_walls(mut m, f, hl, hw, -4.0, 0.0, wall)
+        context_walls(mut m, f, hl, hw, 0.0, eave, wall + WIN)
+        if rise > 0.0 {
+            froof(mut m, f, -hl - 0.4, -hw - 0.4, hl + 0.4, hw + 0.4, eave - 0.2, rise, true, hip, roof, wall)
+        } else {
+            fquad(mut m, f, p3(-hl, -hw, eave), p3(hl, -hw, eave), p3(hl, hw, eave), p3(-hl, hw, eave), p3(0.0, 0.0, 0.0), roof)
+        }
+        i += 12
+    }
+}

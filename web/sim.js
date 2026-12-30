@@ -1010,26 +1010,44 @@ export function createCampusLife(campus, props, phone, heightAt = () => 0, walkP
   const fixed = [];
   const amen = projectAmenities(props);
   const benches = props.benches || amen.benches || [];
-  for (const row of benches) {
-    const x = row[0];
-    const z = row[1];
-    let best = Infinity;
-    let yaw = 0;
-    for (const w of (campus.paths || []).map((p) => makePath(p.pts || [])).filter((w) => w.len > 10)) {
-      for (let i = 1; i < w.pts.length; i++) {
-        const a = w.pts[i - 1];
-        const b = w.pts[i];
+  // Rows are [x, z] or [x, z, yaw]. The bench backrest is at +x, so the sitter faces (-cos(yaw), sin(yaw)).
+  const benchPaths = (campus.paths || []).map((p) => makePath(p.pts || [])).filter((w) => w.len > 10);
+  const faceNearest = (lines, x, z) => {
+    let best = Infinity, yaw = 0;
+    for (const pts of lines) {
+      for (let i = 1; i < pts.length; i++) {
+        const a = pts[i - 1];
+        const b = pts[i];
         const dx = b.x - a.x;
         const dz = b.z - a.z;
-        const t = Math.max(0, Math.min(1, ((x - a.x) * dx + (z - a.z) * dz) / (dx * dx + dz * dz || 1)));
+        const len2 = dx * dx + dz * dz;
+        if (!len2) continue;
+        const t = Math.max(0, Math.min(1, ((x - a.x) * dx + (z - a.z) * dz) / len2));
         const ox = a.x + dx * t - x;
         const oz = a.z + dz * t - z;
         const d = Math.hypot(ox, oz);
         if (d < best) {
           best = d;
-          yaw = Math.atan2(oz, -ox);
+          // Sit square to the segment, also past its ends and on its centreline.
+          const side = ox * -dz + oz * dx < 0 ? -1 : 1;
+          yaw = Math.atan2(dx * side, dz * side);
         }
       }
+    }
+    return { best, yaw };
+  };
+  for (const row of benches) {
+    const x = row[0];
+    const z = row[1];
+    let yaw = row[2];
+    if (!Number.isFinite(yaw)) {
+      let hit = faceNearest(benchPaths.map((w) => w.pts), x, z);
+      // A bench far from any footway but beside a drive faces the drive.
+      if (hit.best > 10) {
+        const road = faceNearest((campus.roads || []).map((r) => r.pts || []), x, z);
+        if (road.best < 8) hit = road;
+      }
+      yaw = hit.yaw;
     }
     push(fixed, x, z, yaw, [0.36, 0.25, 0.17], KIND.bench);
   }
@@ -1057,9 +1075,17 @@ export function createCampusLife(campus, props, phone, heightAt = () => 0, walkP
 
   // Adirondack / movable seating (props.chairs from bake; photos when OSM empty).
   const seating = props.chairs || [];
-  for (const [x, z] of seating) {
+  // Rows are [x, z] or [x, z, yaw]. The chair backrest is at -z, so the sitter faces (sin(yaw), cos(yaw)).
+  for (const [x, z, fixedYaw] of seating) {
     if (!roomLeft()) break;
-    push(fixed, x, z, (x + z) * 0.01, [0.15, 0.35, 0.55], KIND.chair);
+    let yaw = fixedYaw;
+    if (!Number.isFinite(yaw)) {
+      // Face the middle of the chairs on the same lawn, with a little scatter.
+      let sx = 0, sz = 0, n = 0;
+      for (const [ox, oz] of seating) if (Math.hypot(ox - x, oz - z) < 60) { sx += ox; sz += oz; n++; }
+      yaw = Math.atan2(sx / n - x, sz / n - z) + 0.3 * Math.sin(x * 12.9898 + z * 78.233);
+    }
+    push(fixed, x, z, yaw, [0.15, 0.35, 0.55], KIND.chair);
   }
 
   const parked = props.cars || [];

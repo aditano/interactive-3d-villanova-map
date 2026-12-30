@@ -1,0 +1,77 @@
+{
+ "slug": "faris",
+ "id": 29007904,
+ "name": "Faris Structural Engineering Teaching and Research Laboratory",
+ "frame": {"ox": 466.9, "oz": -68.1, "deg": 36.86},
+ "base": -14.34,
+ "lidar": {"source": "USGS 3DEP lidar, flown 2015-04-15", "abs_minus_model": 140.7, "ground": 126.36, "high_roof": 137.7, "low_roof": 132.25, "pier_top": 138.9},
+ "height": 12.8,
+ "family": "brick",
+ "details": "facilities",
+ "styles": {
+  "win": {"wall": "precast", "frame": "metal", "trim": "pale", "depth": 0.25, "mull": 0, "trans": 0, "sill": 0.1, "surround": 0.3, "proud": 0.06, "bar": 0.08, "sash": 0.1},
+  "cler": {"wall": "pale", "frame": "metal", "trim": "metal", "depth": 0.18, "mull": 2, "trans": 1, "sill": 0.0, "bar": 0.08, "sash": 0.08},
+  "rib": {"wall": "pale", "frame": "white", "trim": "metal", "depth": 0.2, "mull": 1, "trans": 2, "sill": 0.08, "bar": 0.09, "sash": 0.1},
+  "door": {"like": "rib", "mull": 1, "trans": 0, "sill": 0, "depth": 0.25, "sash": 0.12, "bar": 0.14},
+  "ohd": {"like": "rib", "glass": "zinc", "frame": "zinc", "mull": 0, "trans": 6, "sill": 0, "depth": 0.3, "bar": 0.06}
+ },
+ "defaults": {"wall": "pale", "style": "faris", "floor": 1.5, "axis": "u", "roof": "flat", "roof_mat": "flat", "parapet": 0.3, "coping": "metal"},
+ "wings": [
+  {
+   "id": "high",
+   "rect": [43.0, -1.5, 74.3, 14.0],
+   "eave_abs": 137.7,
+   "wall": "precast"
+  },
+  {
+   "id": "lowse",
+   "rect": [74.3, -8.5, 85.2, 14.0],
+   "eave_abs": 132.25
+  },
+  {
+   "id": "lowsw",
+   "rect": [43.0, -8.5, 74.3, -1.5],
+   "eave_abs": 132.25
+  }
+ ],
+ "pier": {
+  "rect": [69.4, 13.6, 74.7, 14.8],
+  "top_abs": 139.4
+ },
+ "rooftop_units": [
+  [56.8, 5.2, 60.8, 8.0, 139.3],
+  [76.3, -2.5, 79.8, 1.0, 133.9],
+  [45.0, -7.0, 47.5, -4.5, 1.4],
+  [54.5, -4.5, 56.5, -2.8, 1.1],
+  [62.0, -6.0, 63.6, -4.4, 1.0],
+  [67.5, -5.0, 69.3, -3.5, 1.0]
+ ],
+ "scale_figures": [
+  [76.5, 20.5],
+  [41.0, 11.0]
+ ],
+ "top": [519.9, -32.1, 28],
+ "views": {
+  "front": {
+   "eye": [85.0, 23.5, 1.8],
+   "at": [77.0, 15.5, 4.2],
+   "fov": 1.15
+  },
+  "rear": {
+   "eye": [27.5, 5.0, 2.8],
+   "at": [43.0, 1.5, 5.6],
+   "fov": 1.05
+  },
+  "walkup": {
+   "eye": [79.5, 26.0, "g"],
+   "at": [75.5, 14.0, 6.0],
+   "fov": 1.05
+  },
+  "closeup": {
+   "eye": [103.2, 12.5, 1.14],
+   "at": [84.7, 5.1, 3.24],
+   "fov": 0.8
+  }
+ },
+ "record_sources": ["USGS 3DEP lidar 2015-04-15", "DVRPC 2025 orthophoto", "https://www.campusguide.villanova.edu/", "https://www.google.com/maps/@40.03628684581717,-75.33687347282468,3a,90y,261h,102t/data=!3m4!1e1!3m2!1syFwAM-fRyURggeZX6sKNHQ!2e0?hl=en", "fix8 rebuild: docs/refs/fix8_buildings_ledger.md"]
+}

@@ -94,7 +94,7 @@ try {
     const t = Math.max(0, Math.min(1, ((-26.6 - a.x) * ex + (113.9 - a.z) * ez) / (ex * ex + ez * ez || 1)));
     return Math.hypot(a.x + ex * t + 26.6, a.z + ez * t - 113.9) < 4;
   });
-  check(/Commons/.test(r.from) && r.distanceM > 420 && r.distanceM < 700, `Commons to Connelly is ${Math.round(r.distanceM)} m`);
+  check(r.from === "McGuinn Hall" && r.distanceM > 420 && r.distanceM < 700, `Commons to Connelly is ${Math.round(r.distanceM)} m`);
   check(nearBridge, "Commons route crosses the Lancaster bridge");
   check(await framed(page), "Commons route is framed above the sheet");
   await snap(page, "go_route_commons");

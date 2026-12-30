@@ -350,20 +350,40 @@ priv fn is_ground_mat(mat: f32) -> bool {
     mat == MAT_GRASS || mat == MAT_TERRACOTTA || mat == MAT_SEDUM
         || (mat >= MAT_ASPHALT && mat <= MAT_WATER) || mat == MAT_GROUND
         || (mat >= MAT_BRICKPATH && mat <= MAT_CURB) || mat == MAT_ARTERIAL
+        || mat == 48.0 || mat == 49.0 || mat == 50.0 || mat == 51.0 || mat == 81.0
 }
 
 test "ground layers only use ground materials" {
     // A wall material in the ground pass ends it early, so every later path
     // is drawn as a solid and z-fights with the terrain.
     let ring: Vec<Pt2> = [Pt2 { x: 0.0, z: 0.0 }, Pt2 { x: 10.0, z: 0.0 }, Pt2 { x: 10.0, z: 8.0 }, Pt2 { x: 0.0, z: 8.0 }]
-    let kinds: Vec<str> = ["concrete", "drive", "brickpad", "brickring", "water", "lot", "turf", "grass", "forest", "dirt", "track"]
+    let kinds: Vec<str> = ["concrete", "drive", "brickpad", "brickring", "water", "lot", "turf", "grass", "forest", "dirt", "track", "paint", "gravel", "mulch", "slate", "runway", "island", "over_brick", "over_pave", "over_paint", "blue", "over_blue", "court"]
     for k in kinds.view_of() {
         let m = mesh_new()
-        emit_surface(mut m, Surface { kind: k.clone(), footprint: ring.clone(), rect: [5.0, 4.0, 1.0, 0.0, 5.0, 4.0] })
+        emit_surface(mut m, Surface { kind: k.clone(), footprint: ring.clone(), rect: [5.0, 4.0, 1.0, 0.0, 5.0, 4.0], tris: [] })
         assert m.vertices.len() > 0
         for v in m.vertices.view_of() {
             assert is_ground_mat(v.b)
         }
+    }
+}
+
+test "pre-cut surface triangles replace ear clipping" {
+    let ring: Vec<Pt2> = [Pt2 { x: 0.0, z: 0.0 }, Pt2 { x: 10.0, z: 0.0 }, Pt2 { x: 10.0, z: 8.0 }, Pt2 { x: 0.0, z: 8.0 }]
+    let m = mesh_new()
+    emit_surface(mut m, Surface { kind: "turf", footprint: ring, rect: [5.0, 4.0, 1.0, 0.0, 5.0, 4.0], tris: [0.0, 0.0, 10.0, 0.0, 10.0, 8.0] })
+    assert m.indices.len() == 3
+    assert m.vertices[0].r == -5.0
+}
+
+test "context houses are unpicked blocks on a shared base" {
+    let m = mesh_new()
+    let t: Vec<f32> = [100.0, 50.0, 1.0, 0.0, 8.0, 5.0, 6.0, 3.0, 4.0, 1.0, 5.0, 2.0]
+    emit_context(mut m, t.view_of())
+    assert m.indices.len() == 22 * 3
+    for v in m.vertices.view_of() {
+        assert v.pick == -3.0
+        assert v.y <= 8.81
     }
 }
 
@@ -491,5 +511,51 @@ test "St. Mary's Hall is one multi-wing building with open courtyards" {
         for v in m.vertices.view_of() {
             assert v.pick == (i + 1).to_f32()
         }
+    }
+}
+
+test "fix8 rebuilds carry recessed windows and keep SAC courtyards open" {
+    provide { std.sys.Host } {
+        let text = std.sys.Fs.read_text("data/campus.min.json")?
+        let campus = load_campus_text(text)?
+        let .Some(i) = building_index_by_id(campus, 1474025) else { assert false; return }
+        let b = campus.buildings.get_view(i)
+        let .Some(bv) = b else { assert false; return }
+        assert bv.wings.len() >= 5
+        assert bv.wing_parts.len() % 12 == 0
+        let courts: Vec<Pt2> = [Pt2 { x: -17.0, z: 0.0 }, Pt2 { x: 17.5, z: 0.0 }]
+        for w in bv.wings.view_of() {
+            for q in courts.view_of() {
+                assert !(q.x > w.u0 && q.x < w.u1 && q.z > w.v0 && q.z < w.v1)
+            }
+        }
+        // Every rebuilt building has a style record followed by recessed bays.
+        assert bv.wings[0].wall == 11.0
+        let rebuilt: u64 = 0
+        let all = mesh_new()
+        for k in 0..campus.buildings.len() {
+            let .Some(o) = campus.buildings.get_view(k) else { continue }
+            if o.wings.len() == 0 { continue }
+            if o.wings[0].roof >= 0.0 { continue }
+            rebuilt += 1
+            let p = o.wing_parts.view_of()
+            assert p.len() % 12 == 0
+            let bays: u64 = 0
+            let j: u64 = 0
+            while j + 11 < p.len() {
+                if (p[j] > 12.5 && p[j] < 13.5) || (p[j] > 22.5 && p[j] < 23.5) { bays += 1 }
+                j += 12
+            }
+            assert bays > 0
+            let before = all.indices.len()
+            emit_wings(mut all, o, (k + 1).to_f32())
+            assert all.indices.len() - before < 3 * 32000
+        }
+        assert rebuilt >= 1
+        // The wasm mesh has no phone LOD: keep all rebuilds under ~150k triangles.
+        assert all.indices.len() < 3 * 150000
+        let m = mesh_new()
+        emit_wings(mut m, bv, (i + 1).to_f32())
+        assert m.indices.len() > 3000
     }
 }

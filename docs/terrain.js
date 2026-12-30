@@ -1,7 +1,45 @@
 /** Real campus relief, metres relative to St. Thomas of Villanova Church. */
 
+/** The fine sub-grid covering (x, z), if any (see addTerrainPatch). */
+function patchAt(grid, x, z) {
+  const P = grid?.patches;
+  // Finest (latest, possibly nested) patch wins.
+  if (P) for (let i = P.length - 1; i >= 0; i--) { const p = P[i]; if (x > p.minX && x < p.maxX && z > p.minZ && z < p.maxZ) return p; }
+  return null;
+}
+
+/**
+ * Replace a block of coarse cells with a finer sub-grid so sharp grading
+ * (rail cuts, bridge abutments) can be represented. `grade(x, z, h)` returns
+ * the new height; the border stays pinned to the coarse mesh. An optional
+ * `skip(x, z)` on the result leaves cells out of the mesh (open trenches).
+ */
+export function addTerrainPatch(root, x0, z0, x1, z1, k, grade, fade = 12) {
+  const grid = patchAt(root, (x0 + x1) / 2, (z0 + z1) / 2) || root;
+  const c0 = Math.max(0, Math.floor((x0 - grid.minX) / grid.step)), r0 = Math.max(0, Math.floor((z0 - grid.minZ) / grid.step));
+  const c1 = Math.min(grid.cols - 1, Math.ceil((x1 - grid.minX) / grid.step)), r1 = Math.min(grid.rows - 1, Math.ceil((z1 - grid.minZ) / grid.step));
+  if (c1 - c0 < 2 || r1 - r0 < 2) return null;
+  const p = {
+    parent: grid, c0, r0, c1, r1, step: grid.step / k, cols: (c1 - c0) * k + 1, rows: (r1 - r0) * k + 1,
+    minX: grid.minX + c0 * grid.step, minZ: grid.minZ + r0 * grid.step,
+    maxX: grid.minX + c1 * grid.step, maxZ: grid.minZ + r1 * grid.step,
+  };
+  p.heights = new Float32Array(p.cols * p.rows);
+  for (let r = 0; r < p.rows; r++) {
+    for (let c = 0; c < p.cols; c++) {
+      const x = p.minX + c * p.step, z = p.minZ + r * p.step;
+      const h = meshHeight(grid, x, z);
+      const e = Math.min(1, Math.min(x - p.minX, p.maxX - x, z - p.minZ, p.maxZ - z) / fade);
+      p.heights[r * p.cols + c] = e > 0 ? h + (grade(x, z, h) - h) * e * e * (3 - 2 * e) : h;
+    }
+  }
+  (root.patches ||= []).push(p);
+  return p;
+}
+
 export function sampleTerrain(grid, x, z) {
   if (!grid || !grid.heights) return 0;
+  grid = patchAt(grid, x, z) || grid;
   const fx = (x - grid.minX) / grid.step;
   const fz = (z - grid.minZ) / grid.step;
   const c0 = Math.max(0, Math.min(grid.cols - 2, Math.floor(fx)));
@@ -18,6 +56,7 @@ export function sampleTerrain(grid, x, z) {
 /** Height on the exact triangles of the terrain mesh. */
 export function meshHeight(grid, x, z) {
   if (!grid || !grid.heights) return 0;
+  grid = patchAt(grid, x, z) || grid;
   const fx = Math.max(0, Math.min(grid.cols - 1, (x - grid.minX) / grid.step));
   const fz = Math.max(0, Math.min(grid.rows - 1, (z - grid.minZ) / grid.step));
   const c0 = Math.min(grid.cols - 2, Math.floor(fx)), r0 = Math.min(grid.rows - 2, Math.floor(fz));
@@ -66,7 +105,7 @@ export function prepareTerrain(grid, buildings = []) {
   if (!grid?.heights) return grid;
   const out = { ...grid, heights: Float32Array.from(grid.heights) };
   // Level pads under landmarks and large flat-roof buildings so entrances meet grade.
-  const pads = buildings.filter((b) => b.ground && /Villanova Church|Drosdick|Maggitti|Villanova Stadium|Falvey|Connelly|Bartley|Mendel|Tolentine|Finneran|Mullen|Scarpa|Commons/.test(b.name)).map((b) => {
+  const pads = buildings.filter((b) => b.ground && !b.pad_parent && /Villanova Church|Drosdick|Maggitti|Villanova Stadium|Falvey|Connelly|Bartley|Mendel|Tolentine|Finneran|Mullen|Scarpa|Commons/.test(`${b.name} ${b.aliases || ""}`)).map((b) => (b.pad_ring ? { ...b, footprint: b.pad_ring } : b)).map((b) => {
     const xs = b.footprint.map((p) => p.x), zs = b.footprint.map((p) => p.z);
     const pad = /Maggitti|Finneran|Stadium|Mullen/.test(b.name) ? 52 : 36;
     return { b, x0: Math.min(...xs) - pad, x1: Math.max(...xs) + pad, z0: Math.min(...zs) - pad, z1: Math.max(...zs) + pad };
@@ -89,13 +128,13 @@ export function prepareTerrain(grid, buildings = []) {
   return out;
 }
 
-const GROUND = new Set([0, 6, 7, 8, 9, 10, 14, 21, 22, 23, 24, 25, 26, 27, 28, 29, 33, 44]);
+const GROUND = new Set([0, 6, 7, 8, 9, 10, 14, 21, 22, 23, 24, 25, 26, 27, 28, 29, 33, 44, 48, 49, 50, 51, 81]);
 export const MESH_STRIDE = 12;
 // Oreo, flagpole and fountain centres from geom.blood.
 const LANDMARKS = [[200.09, 17.0], [-47.6, -203.7], [61.8, -90.6]];
 
 export function normalAt(grid, x, z) {
-  const e = 8;
+  const e = patchAt(grid, x, z) ? 3 : 8;
   const nx = sampleTerrain(grid, x - e, z) - sampleTerrain(grid, x + e, z);
   const nz = sampleTerrain(grid, x, z - e) - sampleTerrain(grid, x, z + e);
   const l = Math.hypot(nx, 2 * e, nz);
@@ -131,15 +170,38 @@ export function buildTerrainMesh(grid) {
     }
   }
   const idx = new Uint32Array((cols - 1) * (rows - 1) * 6);
+  const holed = (G, c, r) => g.patches?.some((p) => p.parent === G && c >= p.c0 && c < p.c1 && r >= p.r0 && r < p.r1);
   let k = 0;
   for (let r = 0; r < rows - 1; r++) {
     for (let c = 0; c < cols - 1; c++) {
+      if (g.patches && holed(g, c - 1, r - 1)) continue;
       const a = r * cols + c, b = a + 1, d = a + cols, e = d + 1;
       idx.set([a, d, b, b, d, e], k);
       k += 6;
     }
   }
-  return { vertices: v, indices: idx };
+  if (!g.patches?.length) return { vertices: v, indices: idx };
+  const nv = g.patches.reduce((n, p) => n + p.cols * p.rows, cols * rows);
+  const ni = g.patches.reduce((n, p) => n + (p.cols - 1) * (p.rows - 1) * 6, k);
+  const V = new Float32Array(nv * MESH_STRIDE), I = new Uint32Array(ni);
+  V.set(v); I.set(idx.subarray(0, k));
+  let base = cols * rows;
+  for (const p of g.patches) {
+    for (let r = 0; r < p.rows; r++) {
+      for (let c = 0; c < p.cols; c++) {
+        const x = p.minX + c * p.step, z = p.minZ + r * p.step, i = r * p.cols + c;
+        const n = normalAt(g, x, z);
+        V.set([x, p.heights[i], z, n[0], n[1], n[2], x, z, 0, 0, 0, 0], (base + i) * MESH_STRIDE);
+        if (r < p.rows - 1 && c < p.cols - 1 && !holed(p, c, r) && !p.skip?.(x + p.step / 2, z + p.step / 2)) {
+          const a = base + i, b = a + 1, d = a + p.cols, e = d + 1;
+          I.set([a, d, b, b, d, e], k);
+          k += 6;
+        }
+      }
+    }
+    base += p.cols * p.rows;
+  }
+  return { vertices: V, indices: I.subarray(0, k) };
 }
 
 function splitTri(src, a, b, c, maxEdge, emit) {
@@ -190,6 +252,16 @@ export function prepareMesh(vertices, indices, grid, buildings = [], maxEdge = 1
       ground.n += 12;
     }
   };
+  // Context houses carry a negative group id as pick; each group sits level.
+  const groups = new Map();
+  for (let i = 0; i < count; i++) {
+    const g = src[i * 10 + 9];
+    if (g >= 0) continue;
+    let a = groups.get(g);
+    if (!a) groups.set(g, (a = [0, 0]));
+    a[0] += sampleTerrain(grid, src[i * 10], src[i * 10 + 2]);
+    a[1]++;
+  }
   let inGround = true;
   for (let t = 0; t + 2 < indices.length; t += 3) {
     const o = indices[t] * 10;
@@ -205,10 +277,12 @@ export function prepareMesh(vertices, indices, grid, buildings = [], maxEdge = 1
         const pick = Math.round(src[s + 9]);
         const b = pick > 0 ? buildings[pick - 1] : null;
         // Small unpicked landmarks sit level on the ground at their centre.
-        const mark = b ? null : LANDMARKS.find(([x, z]) => Math.hypot(src[s] - x, src[s + 2] - z) < 6);
-        const base = b?.ground ? b.ground[0] : mark ? sampleTerrain(grid, mark[0], mark[1]) : sampleTerrain(grid, src[s], src[s + 2]);
+        const grp = pick < 0 ? groups.get(src[s + 9]) : null;
+        const mark = b || grp ? null : LANDMARKS.find(([x, z]) => Math.hypot(src[s] - x, src[s + 2] - z) < 6);
+        const base = grp ? grp[0] / grp[1] : b?.ground ? b.ground[0] : mark ? sampleTerrain(grid, mark[0], mark[1]) : sampleTerrain(grid, src[s], src[s + 2]);
         solid.need(12);
         solid.a.set(src.subarray(s, s + 10), solid.n);
+        if (grp) solid.a[solid.n + 9] = 0;
         solid.a[solid.n + 1] += base;
         solid.a[solid.n + 10] = dims[i * 2];
         solid.a[solid.n + 11] = dims[i * 2 + 1];

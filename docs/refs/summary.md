@@ -122,7 +122,7 @@ Two turf pitches and a centre bleacher strip inside OSM way/22173363; eight tenn
 
 ### Pike Field / Elliott Track
 
-Pike Field is natural grass (not striped turf) with a separate dirt softball infield, foul lines and fence arc. Elliott Track is a red terracotta band around the stadium football infield; lane paint is not modelled.
+Pike Field is natural grass (not striped turf) with a separate dirt softball infield, foul lines and fence arc. Elliott Track is a red 400 m oval around the stadium football field, with red D-zones inside the bends and eight painted lanes.
 
 **Model from:** OpenStreetMap ways/relation; DVRPC 2025 ortho (PASDA)
 

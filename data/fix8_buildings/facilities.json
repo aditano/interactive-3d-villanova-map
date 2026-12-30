@@ -1,0 +1,72 @@
+{
+ "slug": "facilities",
+ "id": 29007841,
+ "name": "Facilities Management Building",
+ "frame": {"ox": 466.9, "oz": -68.1, "deg": 36.86},
+ "base": -13.34,
+ "lidar": {"source": "USGS 3DEP lidar, flown 2015-04-15", "abs_minus_model": 141.16, "ground": 127.82, "eave": 132.25, "ridge": 132.7, "rear_roof": 131.65},
+ "height": 4.9,
+ "family": "brick",
+ "details": "facilities",
+ "styles": {
+  "win": {"wall": "buff", "frame": "metal", "trim": "concrete", "depth": 0.2, "mull": 1, "trans": 1, "sill": 0.08, "bar": 0.08, "sash": 0.08},
+  "door": {"like": "win", "glass": "navy", "frame": "metal", "mull": 0, "trans": 0, "sill": 0, "depth": 0.15, "sash": 0.06},
+  "gdoor": {"like": "win", "mull": 0, "trans": 0, "sill": 0, "depth": 0.2, "sash": 0.1},
+  "louver": {"like": "win", "glass": "louver", "mull": 0, "trans": 0, "sill": 0, "depth": 0.1}
+ },
+ "defaults": {"wall": "buff", "style": "fac", "floor": 0.1, "axis": "u"},
+ "wings": [
+  {
+   "id": "main",
+   "rect": [-20.0, 11.5, 26.0, 26.3],
+   "eave_abs": 132.25,
+   "ridge_abs": 132.7,
+   "roof": "none",
+   "roof_mat": "lightflat",
+   "overhang": 0.45,
+   "hip": [7.4, 7.4]
+  },
+  {
+   "id": "rear",
+   "rect": [-20.0, 26.3, 26.0, 33.0],
+   "eave_abs": 131.6,
+   "roof": "flat",
+   "roof_mat": "white",
+   "parapet": 0.15,
+   "coping": "white"
+  }
+ ],
+ "rooftop_units": [
+  [15.5, 29.5, 17.5, 31.0, 1.0],
+  [-12.5, 30.0, -11.3, 31.0, 0.8]
+ ],
+ "shelter": [37.5, 48.9],
+ "scale_figures": [
+  [11.0, 9.8],
+  [28.0, 20.5]
+ ],
+ "top": [482.5, -83.9, 30],
+ "views": {
+  "front": {
+   "eye": [33.1, 4.4, 2.25],
+   "at": [16.3, 15.3, 3.3],
+   "fov": 1.02
+  },
+  "rear": {
+   "eye": [37.0, 41.0, 2.0],
+   "at": [21.0, 28.0, 1.8],
+   "fov": 1.0
+  },
+  "walkup": {
+   "eye": [19.5, 6.0, "g"],
+   "at": [15.0, 11.5, 2.3],
+   "fov": 1.05
+  },
+  "closeup": {
+   "eye": [41.5, 22.0, 2.3],
+   "at": [26.0, 22.3, 2.6],
+   "fov": 1.15
+  }
+ },
+ "record_sources": ["USGS 3DEP lidar 2015-04-15", "DVRPC 2025 orthophoto", "https://www.campusguide.villanova.edu/", "https://www.google.com/maps/@40.03646875736376,-75.33749141947928,3a,80y,340h,93t/data=!3m4!1e1!3m2!1suEqXMGzS97v_mD4BA0zlcg!2e0?hl=en", "fix8 rebuild: docs/refs/fix8_buildings_ledger.md"]
+}
