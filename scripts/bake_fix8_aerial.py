@@ -368,7 +368,7 @@ class Ctx:
     def surface(self, kind, g, name, layer="pave", rect=None, clear=True, min_area=4.0, tol=0.15):
         for p in simple(g, min_area, tol):
             s = {"kind": kind, "footprint": pts(p.exterior.coords), "name": name, "_fix": TAG}
-            if kind not in ("drive", "concrete", "brickpad", "water"):
+            if kind not in ("drive", "concrete", "brickpad", "water", "paint", "gravel", "mulch", "slate", "runway", "island"):
                 s["rect"] = [round(v, 4) for v in rect] if rect else obb(p)
             self.surf[layer].append(s)
             if clear:
@@ -1016,46 +1016,6 @@ class Shell:
         if r1 > 0.01:
             self.cap(Polygon([(x + c * r1, z + s * r1) for c, s in R[:-1]]), y1, mat if top is None else top)
 
-    def mansard(self, g, y0, y1, inset, mat, deck, skip=None):
-        """Sloped band from the outline of g up to an inset flat deck."""
-        for p in parts(g):
-            p = orient(p, 1.0)
-            q = list(p.exterior.coords)[:-1]
-            n = len(q)
-            N = []
-            for k in range(n):
-                a, b = q[k], q[(k + 1) % n]
-                ux, uz = unit(b[0] - a[0], b[1] - a[1])
-                N.append((uz, -ux))
-            flat = [skip is not None and skip(q[k], q[(k + 1) % n]) for k in range(n)]
-            inner = []
-            for k in range(n):
-                n0, n1 = N[k - 1], N[k]
-                d0, d1 = (0 if flat[k - 1] else inset), (0 if flat[k] else inset)
-                det = n0[0] * n1[1] - n0[1] * n1[0]
-                if abs(det) < 0.2:
-                    d = max(d0, d1)
-                    ox, oz = -n1[0] * d, -n1[1] * d
-                else:
-                    ox = -(d0 * n1[1] - d1 * n0[1]) / det
-                    oz = -(n0[0] * d1 - n1[0] * d0) / det
-                    L = math.hypot(ox, oz)
-                    if L > 2.2 * inset:
-                        ox, oz = ox / L * 2.2 * inset, oz / L * 2.2 * inset
-                inner.append((q[k][0] + ox, q[k][1] + oz))
-            top = Polygon(inner)
-            if not top.is_valid or top.area < 0.3 * p.area:
-                top = p.buffer(-inset, join_style=2)
-                self.cap(p, y0 + 0.02, mat)
-                if not top.is_empty:
-                    self.prism(top, y0, y1, mat, deck)
-                continue
-            for k in range(n):
-                a, b, c, d = q[k], q[(k + 1) % n], inner[(k + 1) % n], inner[k]
-                self.face([(a[0], y0, a[1]), (b[0], y0, b[1]), (c[0], y1, c[1]), (d[0], y1, d[1])], mat,
-                          (N[k][0], 0.5, N[k][1]))
-            self.cap(top, y1, deck)
-
 
 # ---- 4. buildings ------------------------------------------------------------
 
@@ -1170,7 +1130,372 @@ def buildings(cx):
     cx.log.append("buildings: %d added (%d shells)" % (len(made), len(cx.shells) - n0))
 
 
-GROUPS = [("parking", parking), ("trees", trees), ("paths", paths), ("buildings", buildings)]
+# ---- 5. roofs ----------------------------------------------------------------
+
+TERRA, HEDGE = 6, 56
+
+
+def halfplane(a, n, c, big=3000.0):
+    """Region where dot(p - a, n) >= c."""
+    o, t = (a[0] + n[0] * c, a[1] + n[1] * c), (-n[1], n[0])
+    P = lambda s, d: (o[0] + t[0] * s + n[0] * d, o[1] + t[1] * s + n[1] * d)
+    return Polygon([P(-big, 0), P(big, 0), P(big, big), P(-big, big)])
+
+
+def hip_facets(g, inset):
+    """Hipped roof over any outline: the lower envelope of planes rising
+    inward from each edge, cut off `inset` metres in. Returns
+    ([(facet, origin, inward normal)], flat deck)."""
+    p = orient(Polygon(g.exterior), 1.0)
+    q = list(p.exterior.coords)[:-1]
+    n = len(q)
+    E = []
+    for k in range(n):
+        a, b = q[k], q[(k + 1) % n]
+        t = unit(b[0] - a[0], b[1] - a[1])
+        E.append((a, b, (-t[1], t[0])))
+
+    def bis(k):
+        n0, n1 = E[k - 1][2], E[k][2]
+        s = (n0[0] + n1[0], n0[1] + n1[1])
+        return n1 if math.hypot(*s) < 1e-3 else unit(*s)
+
+    far = inset * 6
+    R = []
+    for k, (a, b, nn) in enumerate(E):
+        b0, b1 = bis(k), bis((k + 1) % n)
+        ext = lambda o, d: tuple(o[i] + d[i] * far / max(d[0] * nn[0] + d[1] * nn[1], 0.25) for i in (0, 1))
+        r = Polygon([a, b, ext(b, b1), ext(a, b0)]).buffer(0)
+        den = b0[0] * b1[1] - b0[1] * b1[0]
+        if abs(den) > 1e-6:
+            w = (b[0] - a[0], b[1] - a[1])
+            s0, s1 = (w[0] * b1[1] - w[1] * b1[0]) / den, (w[0] * b0[1] - w[1] * b0[0]) / den
+            X = (a[0] + b0[0] * s0, a[1] + b0[1] * s0)
+            if s0 > 0 and s1 > 0 and (X[0] - a[0]) * nn[0] + (X[1] - a[1]) * nn[1] < far:
+                r = Polygon([a, b, X])
+        R.append(r.intersection(p))
+    facets = []
+    for k, (a, b, nn) in enumerate(E):
+        r = R[k].intersection(halfplane(a, (-nn[0], -nn[1]), -inset))
+        for j, (a2, _, n2) in enumerate(E):
+            if r.is_empty:
+                break
+            if j == k or not R[j].intersects(r):
+                continue
+            m = (nn[0] - n2[0], nn[1] - n2[1])
+            L = math.hypot(*m)
+            if L < 1e-6:
+                continue
+            c = (a[0] * nn[0] + a[1] * nn[1]) - (a2[0] * n2[0] + a2[1] * n2[1])
+            r = r.difference(R[j].intersection(halfplane((0, 0), (m[0] / L, m[1] / L), c / L)))
+        if not r.is_empty:
+            facets.append((r, a, nn))
+    cover = unary_union([f[0].buffer(0.02, join_style=2) for f in facets]).buffer(-0.02, join_style=2)
+    return facets, p.difference(cover)
+
+
+def slope(S, g, a, n, y0, k):
+    """Planar facet rising k metres per metre from the line through `a`."""
+    for p in parts(g):
+        if p.area < 0.05:
+            continue
+        for t in constrained_delaunay_triangles(p).geoms:
+            S.face([(x, y0 + k * max(0.0, (x - a[0]) * n[0] + (z - a[1]) * n[1]), z)
+                    for x, z in list(t.exterior.coords)[:3]], S.slope_mat)
+
+
+def hip(S, g, y0, rise, inset, mat, deck=None, clip=None):
+    """Hipped (deck=None) or mansard roof over outline g, optionally clipped."""
+    S.slope_mat = mat
+    cut = (lambda f: f) if clip is None else (lambda f: f.intersection(clip))
+    decks = []
+    for p in parts(g):
+        facets, top = hip_facets(p, inset)
+        for f, a, n in facets:
+            slope(S, cut(f), a, n, y0, rise / inset)
+        for d in parts(top):
+            if d.area < 0.2:
+                continue
+            S.cap(cut(d), y0 + rise, mat if deck is None else deck)
+            # A short skirt closes any crack between facets and deck.
+            S.walls(cut(d), y0 + rise * 0.5, y0 + rise, mat)
+            decks.append(d)
+    return unary_union(decks) if decks else Polygon()
+
+
+def gable(S, F, u0, v0, u1, v1, y, rise, mat, end=None, hipd=0.0):
+    """Gable or hip roof over a frame rectangle, ridge along its long side."""
+    if v1 - v0 > u1 - u0:
+        F = Frame(*F.w(0, 0), -F.uz, F.ux)
+        u0, v0, u1, v1 = v0, -u1, v1, -u0
+    P = lambda u, v, h: (F.w(u, v)[0], h, F.w(u, v)[1])
+    vc, t = (v0 + v1) / 2, y + rise
+    S.face([P(u0, v0, y), P(u1, v0, y), P(u1 - hipd, vc, t), P(u0 + hipd, vc, t)], mat)
+    S.face([P(u0, v1, y), P(u1, v1, y), P(u1 - hipd, vc, t), P(u0 + hipd, vc, t)], mat)
+    for u, s in ((u0, -1), (u1, 1)):
+        S.face([P(u, v0, y), P(u, v1, y), P(u - s * hipd, vc, t)], mat if hipd or end is None else end,
+               (F.ux * s, 0.5, F.uz * s))
+
+
+def kit(S, F, u, v, L, W, y, h=1.6, mat=HVAC, top=METAL):
+    S.prism(F.rect(u - L / 2, v - W / 2, u + L / 2, v + W / 2), y, y + h, mat, top)
+
+
+def foot(b):
+    return max(parts(poly(xy(b["footprint"]))), key=lambda p: p.area)
+
+
+def wall_of(b):
+    return CONCRETE if b.get("category") == "Parking" else WALL_OF.get(b.get("family"), STONE)
+
+
+def drop_of(b):
+    g = b.get("ground") or []
+    return max(g[1], 0.6) + 0.5 if len(g) > 1 else 1.5
+
+
+def is_commons(b):
+    al = b.get("aliases") or ""
+    al = "; ".join(al) if isinstance(al, list) else al
+    return "commons" in (b.get("name") or "").lower() or "the commons" in al.lower()
+
+
+def commons_roof(b, halls):
+    """White flat deck inside grey mansard slopes for one Commons hall.
+
+    `halls` holds every Commons building. Adjoining halls on a shared base
+    get one continuous roof, so the result is the same whether the Commons
+    is two aggregate footprints or six named halls."""
+    g = foot(b)
+    base = (b.get("ground") or [None])[0]
+    near = [foot(o) for o in halls if o is not b and (o.get("ground") or [None])[0] == base]
+    whole = unary_union([q.buffer(0.05, join_style=2) for q in [g, *near]]).buffer(-0.05, join_style=2)
+    whole = max(parts(whole), key=lambda p: p.intersection(g).area)
+    whole = Polygon(whole.exterior).simplify(0.6)
+    shared = whole.area > g.area + 20
+    clip = g.buffer(0.05, join_style=2) if shared else None
+    h = b.get("height") or 15.5
+    eave, rise, inset = h - 2.0, 3.6, 4.0
+    S = Shell()
+    S.body(g, eave, wall_of(b), drop_of(b))
+    S.cap(g, eave, SLATE)
+    deck = hip(S, whole, eave, rise, inset, SLATE, WHITE, clip)
+    top = eave + rise
+    mine = lambda x, z: not shared or g.contains(Point(x, z))
+
+    # Dormers along the longer eaves.
+    q = list(orient(whole, 1.0).exterior.coords)
+    for a, c in zip(q, q[1:]):
+        L = math.dist(a, c)
+        if L < 16:
+            continue
+        F = Frame.along(a, c)   # +v points inward
+        n = int((L - 8) // 9)
+        for i in range(n):
+            u = L / 2 + (i - (n - 1) / 2) * 9
+            x, z = F.w(u, 1.5)
+            if not mine(x, z):
+                continue
+            S.prism(F.rect(u - 0.9, 0.9, u + 0.9, 3.4), eave + 0.6, eave + 2.9, TRIM, SLATE)
+            gable(S, F, u - 1.1, 0.7, u + 1.1, 3.6, eave + 2.9, 0.8, SLATE, TRIM)
+            S.wall(F.w(u - 0.55, 0.85), F.w(u + 0.55, 0.85), eave + 1.4, eave + 2.7, GLASS, (F.uz, -F.ux))
+
+    # Rooftop units spaced along the deck.
+    rng = random.Random(zlib.crc32(str(b["id"]).encode()))
+    core = deck.intersection(g).buffer(-1.8)
+    spots = []
+    for d in parts(core):
+        if d.area < 6:
+            continue
+        F = frame_of(d)
+        u0, v0, u1, v1 = F.bounds(d)
+        u = u0 + 3
+        while u < u1 - 1:
+            for v in [v0 + (v1 - v0) * (i + 0.5) / 12 for i in range(12)]:
+                x, z = F.w(u, v)
+                if d.contains(Point(x, z)) and all(math.dist((x, z), s) > 16 for s in spots):
+                    spots.append((x, z))
+                    kit(S, F, u, v, 2.6, 1.8, top, 1.2 + rng.random() * 0.6)
+                    break
+            u += 4
+    # The round cupola on the west corner of McGuinn Hall.
+    cx_, cz_ = -10.4, 151.1
+    if g.contains(Point(cx_, cz_)):
+        S.cone(cx_, cz_, 3.6, 3.6, eave, top + 1.6, STONE, 12)
+        S.cone(cx_, cz_, 3.9, 0.0, top + 1.6, top + 5.2, SLATE, 12)
+    return S
+
+
+def mullen_roof(b):
+    """Mullen Center: low base, recessed green court, fly tower, raised east wing."""
+    g = foot(b)
+    F = Frame(353.557, 319.493, 0.5064, 0.8623)   # +u south-east, -v north-east
+    R = lambda *r: F.rect(*r).intersection(g)
+    wall, low = wall_of(b), 11.0
+    S = Shell()
+    S.body(g, low, wall, drop_of(b))
+    S.cap(g, low, LIGHTFLAT)
+    # Curved lobby terrace on the north-west.
+    S.cap(R(-40, -20, -18, 3.5), low + 0.05, LIME)
+    S.cap(R(-31, -9, -21, 1).buffer(-1).buffer(1), low + 0.1, HEDGE)
+
+    def mass(r, y, deck=WHITE, w=wall):
+        m = R(*r)
+        S.prism(m, low - 0.1, y, w + WIN if y - low >= 3 else w, deck)
+        S.parapet(m, y, 0.5)
+        return m
+
+    def pitched(r, y, rise):
+        m = R(*r)
+        S.walls(m, low - 0.1, y, wall + WIN)
+        S.cap(m, y, ZINC)
+        hip(S, m, y, rise, 3.6, ZINC)
+
+    # Recessed central court with planting and two white service runs.
+    S.cap(R(-10.5, -11, 8, 10.5), low + 0.08, GRANITE)
+    S.cap(R(-10.5, -11, -7, 10.5), low + 0.12, HEDGE)
+    S.cap(R(-3.5, -11, -0.5, 10.5), low + 0.12, HEDGE)
+    for u in (-5, 1.5):
+        kit(S, F, u, 4.5, 1.6, 11, low, 1.3, WHITE, WHITE)
+    mass((-18, -18, 10, -11), 14.5)
+    mass((-18, -11, -10.5, 10.5), 14.0)
+    S.cap(R(-14, -9, -11.5, 3), 14.06, GLASS)
+    mass((-29, 10.5, 20, 18.5), 13.5)
+    for u in (-26.5, -21.5):
+        kit(S, F, u, 15.5, 2.2, 2.6, 13.5, 1.0, TERRA, TERRA)
+    for u in (-13, -7, 3, 9, 15):
+        kit(S, F, u, 14.5, 3.4, 2.4, 13.5, 1.4)
+    # Fly tower and the block behind it.
+    mass((8, -13, 19.5, 11), 21.0)
+    for v in (-7, 0, 6.5):
+        kit(S, F, 13.7, v, 3.6, 2.0, 21.0, 1.0, TERRA, TERRA)
+    mass((19.5, -11, 31, 10.5), 16.5)
+    kit(S, F, 26, 5, 7, 3, 16.5, 1.8, WHITE, WHITE)
+    mass((10, -26, 25, -11), 12.5, FLAT)
+    mass((20, 10.5, 25, 18.5), 13.5, FLAT)
+    # Raised pitched wings on the east and south-east.
+    pitched((-33, 3.5, -18, 10.5), 15.0, 3.0)
+    pitched((-33, 18.5, 25, 26), 15.5, 3.2)
+    pitched((25, 10.5, 37, 26), 15.5, 3.2)
+    pitched((31, -11, 37, 10.5), 15.5, 2.8)
+    pitched((25, -26, 37, -11), 14.5, 3.0)
+    return S
+
+
+def garage_roof(b):
+    """Ithan Garage top deck: stall rows and a sunken ramp bay."""
+    g = foot(b)
+    F = Frame(284.678, 356.96, -0.5021, -0.8648)
+    y = b.get("height") or 14.0
+    S = Shell()
+    S.body(g, y, CONCRETE, drop_of(b), WIN_GARAGE)
+    ramp = F.rect(-29, -23, -10, 29)
+    S.cap(g.difference(ramp), y, LIGHTFLAT)
+    S.parapet(g, y, 1.1, 0.4, CONCRETE)
+    # Two ramp lanes falling away from the deck.
+    S.walls(g.buffer(1).difference(ramp).intersection(ramp.buffer(0.5)), y - 3.2, y, CONCRETE)
+    for u0, u1, lo, hi in ((-29, -19.5, y - 3.0, y - 0.3), (-19.5, -10, y - 0.3, y - 3.0)):
+        P = lambda u, v, h: (F.w(u, v)[0], h, F.w(u, v)[1])
+        S.face([P(u0, -23, lo), P(u1, -23, lo), P(u1, 29, hi), P(u0, 29, hi)], GRANITE)
+        for i in range(17):
+            v = -20 + i * 2.7
+            h = lo + (hi - lo) * (v + 23) / 52 + 0.06
+            S.cap(F.rect(u0 + 0.4, v, u0 + 3.6, v + 0.18), h, PAINT)
+    S.prism(F.rect(-19.7, -23, -19.3, 29), y - 3.2, y + 0.9, CONCRETE)
+    S.prism(F.rect(-29.4, -23.4, -28.9, 29), y, y + 1.0, CONCRETE)
+    S.prism(F.rect(-10.1, -23.4, -9.6, 29), y, y + 1.0, CONCRETE)
+    S.prism(F.rect(-29.4, -23.4, -9.6, -22.9), y, y + 1.0, CONCRETE)
+    rng = random.Random(82)
+    inner = g.buffer(-1.0)
+    # (u0, u1, v0, v1): stall bands running along v.
+    bands = [(-38, -29.6, -30, 29), (-9.4, 9, -31, 31), (17, 35, -31, 31), (40, 46.5, -30, 27)]
+    for u0, u1, v0, v1 in bands:
+        v = v0
+        while v <= v1:
+            S.cap(F.rect(u0, v, u1, v + 0.18), y + 0.04, PAINT)
+            for side in ((u0 + 2.6,) if u1 - u0 < 12 else (u0 + 2.6, u1 - 2.6)):
+                if v + 2.7 <= v1 and rng.random() < 0.22 and inner.contains(Point(F.w(side, v + 1.35))):
+                    c = rng.choice([BLACK, PANEL, PAINT, METAL, BLUE, GRANITE])
+                    kit(S, F, side, v + 1.4, 4.3, 1.8, y + 0.2, 0.8, c, c)
+                    kit(S, F, side, v + 1.4, 2.2, 1.5, y + 1.0, 0.5, GLASS, c)
+            v += 2.7
+    for v0, v1 in ((-38, -33), (36, 41)):
+        for i in range(30):
+            u = -42 + i * 2.7
+            S.cap(F.rect(u, v0, u + 0.18, v1).intersection(inner), y + 0.04, PAINT)
+    for u, v in ((44, 33), (44, -36), (-44.5, 38)):
+        kit(S, F, u, v, 6, 7, y, 3.2, CONCRETE, WHITE)
+    return S
+
+
+def flat_roof(b, deck, units=(), F=None, wells=()):
+    """Flat deck with a parapet. units: (u, v, L, W, h) in frame F."""
+    g = foot(b)
+    F = F or frame_of(g)
+    y = b.get("height") or 10.0
+    S = Shell()
+    S.body(g, y, wall_of(b), drop_of(b))
+    S.cap(g, y, deck)
+    S.parapet(g, y, 0.7)
+    for u, v, L, W in wells:
+        w = F.rect(u - L / 2, v - W / 2, u + L / 2, v + W / 2).intersection(g.buffer(-1))
+        S.cap(w, y + 0.05, GRANITE)
+        S.parapet(w, y, 1.8, 0.3, LOUVER)
+    for u, v, L, W, h in units:
+        r = F.rect(u - L / 2, v - W / 2, u + L / 2, v + W / 2)
+        if g.buffer(-0.5).contains(r):
+            kit(S, F, u, v, L, W, y, h)
+    return S
+
+
+def well(u, v, L, W):
+    """A screened well with four units inside."""
+    return [(u + su * L / 4.5, v + sv * W / 4.5, min(L, W) / 3.2, min(L, W) / 3.6, 1.5)
+            for su in (-1, 1) for sv in (-1, 1)]
+
+
+# id: (frame, deck, wells, units). Frames are fixed in world space.
+# Stanford, Donahue and Dougherty belong to the buildings stream.
+FLAT_ROOFS = {
+    # Good Counsel Hall
+    24007126: ((13.754, 534.435, 0.7788, -0.6272), WHITE, [],
+               [(4, -14, 4, 3, 1.8), (8, -8, 3, 3, 1.6), (-1, 0, 6, 6, 2.6), (-3, 9, 4, 3, 1.8),
+                (12, 14, 3, 2.5, 1.5), (-14, -16, 3, 2, 1.4)]),
+    # Caughlin Hall
+    27925454: ((175.251, 591.109, 0.7474, -0.6643), FLAT, [(2, -1, 7, 12)],
+               well(2, -1, 7, 12) + [(-17, 9, 4, 3, 1.8), (17, -7, 4, 3, 1.8), (-6, -13, 8, 5, 2.5)]),
+    # McGuire Hall
+    24007121: ((124.804, 621.66, 0.9646, -0.2636), FLAT, [(-2, -1, 8, 13)],
+               well(-2, -1, 8, 13) + [(-17, -9, 4, 3, 1.8), (17, 8, 4, 3, 1.8), (6, -8, 4, 7, 2.2)]),
+    # St. Monica Hall
+    23131435: ((241.756, 505.18, -0.9959, -0.0904), FLAT, [(4, 1, 8, 12)],
+               well(4, 1, 8, 12) + [(-15, -8, 4, 3, 1.8), (16, 8, 4, 3, 1.8)]),
+    # St. Katharine Hall
+    23557515: ((237.208, 560.406, -0.0436, 0.999), FLAT, [(3, -1, 9, 13)],
+               well(3, -1, 9, 13) + [(-18, -9, 4, 3, 1.8), (16, 8, 4, 3, 1.8)]),
+    # Kennedy Hall
+    864843272: ((-511.015, 94.1, 0.2275, -0.9738), WHITE, [],
+                [(-13, -4, 5, 5, 2.2), (-8, 2, 3, 3, 1.6), (8, 8, 6, 4, 2.0), (14, 7, 3, 2, 1.4)]),
+}
+
+
+def roofs(cx):
+    n0 = len(cx.shells)
+    B = [b for b in cx.C["buildings"] if not b.get("wings") and len(b.get("footprint") or []) >= 3]
+    halls = [b for b in B if is_commons(b)]
+    for b in halls:
+        cx.shell(b, commons_roof(b, halls))
+    special = {864843280: mullen_roof, 700139005: garage_roof}
+    for b in B:
+        if b["id"] in special:
+            cx.shell(b, special[b["id"]](b))
+        elif b["id"] in FLAT_ROOFS:
+            f, deck, wells, units = FLAT_ROOFS[b["id"]]
+            cx.shell(b, flat_roof(b, deck, units, Frame(*f), wells))
+    cx.log.append("roofs: %d custom roofs (%d Commons)" % (len(cx.shells) - n0, len(halls)))
+
+
+GROUPS = [("parking", parking), ("trees", trees), ("paths", paths), ("buildings", buildings), ("roofs", roofs)]
 
 
 def main():
