@@ -15,12 +15,12 @@ The wasm mesh has one level of detail for every tier, so all rebuilds together s
 | Connelly Center | 5,715 | 29 kB |
 | Donahue Hall | 4,442 | 14 kB |
 | Vic Maggitti Hall | 21,122 | 68 kB |
-| Facilities Management Building | 2,468 | 13 kB |
+| Facilities Management Building | 2,456 | 13 kB |
 | Faris Structural Engineering Teaching and Research Laboratory | 2,192 | 9 kB |
 | Steam Plant | 6,374 | 22 kB |
 | White Hall | 3,840 | 17 kB |
 | Saint Augustine Center for the Liberal Arts | 15,386 | 35 kB |
-| **Total** | **96,305** | **303 kB** |
+| **Total** | **96,293** | **303 kB** |
 
 ## Saint Augustine Center for the Liberal Arts (SAC)
 

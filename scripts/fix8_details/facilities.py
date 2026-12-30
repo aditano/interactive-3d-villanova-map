@@ -251,7 +251,6 @@ def fac(M):
         M.roof([cu - 2.3, cv - 2.3, cu + 2.3, cv + 2.3], g + 2.85, 1.0, True, 2.2, 2.2, "lightflat")
         M.box(cu - 1, cv - 0.4, cu + 1, cv + 0.4, g + 0.75, g + 0.82, "wood")
         M.box(cu - 0.8, cv - 0.1, cu + 0.8, cv + 0.1, g, g + 0.75, "wood")
-        M.box(43.45, 44.95, 48.55, 45.4, g + 0.7, g + 0.85, "precast")
 
     return {"main.0": front, "main.1": back, "main": gable, "rear": strip, "after": after}
 
