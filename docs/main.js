@@ -121,7 +121,9 @@ function labelPriority(name) {
   if (/bartley/.test(s)) return 6;
   if (/mendel/.test(s)) return 7;
   if (/drosdick|scarpa|law/.test(s)) return 8;
-  if (/stanford|monastery|mullen|^the commons/.test(s)) return 9;
+  if (/stanford|monastery|mullen/.test(s)) return 9;
+  // The Commons halls: labelled up close, kept off the zoomed-out overview.
+  if (/^(mcguinn|trinity|canon|dobbin|hovnanian|friar) hall$/.test(s)) return 12;
   return 40;
 }
 
@@ -131,7 +133,6 @@ function shortLabel(name) {
   if (!n) return "";
   const rules = [
     [/st\.?\s*thomas of villanova church/i, "Church"],
-    [/^the commons/i, "Commons"],
     [/vic maggitti/i, "Maggitti"],
     [/falvey memorial library/i, "Falvey"],
     [/old falvey/i, "Old Falvey"],

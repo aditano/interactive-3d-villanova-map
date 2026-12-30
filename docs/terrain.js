@@ -66,7 +66,7 @@ export function prepareTerrain(grid, buildings = []) {
   if (!grid?.heights) return grid;
   const out = { ...grid, heights: Float32Array.from(grid.heights) };
   // Level pads under landmarks and large flat-roof buildings so entrances meet grade.
-  const pads = buildings.filter((b) => b.ground && /Villanova Church|Drosdick|Maggitti|Villanova Stadium|Falvey|Connelly|Bartley|Mendel|Tolentine|Finneran|Mullen|Scarpa|Commons/.test(b.name)).map((b) => {
+  const pads = buildings.filter((b) => b.ground && !b.pad_parent && /Villanova Church|Drosdick|Maggitti|Villanova Stadium|Falvey|Connelly|Bartley|Mendel|Tolentine|Finneran|Mullen|Scarpa|Commons/.test(`${b.name} ${b.aliases || ""}`)).map((b) => (b.pad_ring ? { ...b, footprint: b.pad_ring } : b)).map((b) => {
     const xs = b.footprint.map((p) => p.x), zs = b.footprint.map((p) => p.z);
     const pad = /Maggitti|Finneran|Stadium|Mullen/.test(b.name) ? 52 : 36;
     return { b, x0: Math.min(...xs) - pad, x1: Math.max(...xs) + pad, z0: Math.min(...zs) - pad, z1: Math.max(...zs) + pad };
