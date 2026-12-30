@@ -267,6 +267,27 @@ async function main() {
   renderer.setCinematic(cineEnabled);
   window.__vuCinematic = cineEnabled;
 
+  // ?exposure=NUMBER pins exposure for comparisons; ?exposure=lock pins the night value.
+  const exposureParam = String(params.get("exposure") || "").trim().toLowerCase();
+  if (exposureParam) renderer.setExposureLock(exposureParam);
+  renderer.setResidenceMask(Uint8Array.from(footprints, (b) =>
+    b.category === "Residence" || /residence|apartment/i.test(buildingInfo?.[String(b.id)]?.kind || "") ? 1 : 0));
+  // Live lighting and frame debug values for capture scripts.
+  const debugGetters = {
+    __vuLighting: () => renderer.lighting(),
+    __vuExposure: () => renderer.lighting().exposure,
+    __vuPhase: () => renderer.lighting().phase,
+    __vuFps: () => renderer.fps(),
+    __vuAgentCount: () => renderer.actorCounts().total,
+    __vuAgents: () => renderer.actorCounts(),
+  };
+  for (const [k, get] of Object.entries(debugGetters)) {
+    // An outside assignment replaces the live value instead of throwing.
+    const set = (value) => Object.defineProperty(window, k, { value, writable: true, configurable: true, enumerable: true });
+    Object.defineProperty(window, k, { get, set, configurable: true, enumerable: true });
+  }
+  window.__vuSetExposureLock = (v) => { invalidate(); return renderer.setExposureLock(v); };
+
   let weatherState = { kind: "clear", wet: 0, snow: 0, storm: 0, clouds: 0, label: "…", source: "init" };
   renderer.setWet(0);
   if (typeof renderer.setSnow === "function") renderer.setSnow(0);
