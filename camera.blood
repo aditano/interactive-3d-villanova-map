@@ -3,15 +3,16 @@ namespace villanova_map
 
 @derive(Copy, Eq, Show)
 pub struct Camera {
-    /// Look-at target on the ground plane (metres).
-    /// Default centers the church / main academic core (not the SEPTA rail cut).
-    pub target_x: f32 = 55.0
-    pub target_y: f32 = 0.0
-    pub target_z: f32 = -20.0
-    /// Spherical orbit around the target.
+    /// Look-at target above the ground plane (metres).
+    /// Default frames St. Thomas of Villanova Church, a little toward its front.
+    pub target_x: f32 = -3.0
+    pub target_y: f32 = 10.0
+    pub target_z: f32 = 6.0
+    /// Spherical orbit around the target. The twin-tower facade faces yaw -0.24,
+    /// so 0.35 gives a three-quarter view from the southeast.
     pub yaw: f32 = 0.35
-    pub pitch: f32 = 0.85
-    pub distance: f32 = 480.0
+    pub pitch: f32 = 0.40
+    pub distance: f32 = 150.0
     pub fov_y: f32 = 0.78
     pub near: f32 = 1.0
     pub far: f32 = 4000.0
