@@ -106,7 +106,9 @@ out vec3 vP; out vec3 vN; out vec2 vUv; flat out vec4 vEx;
 void main(){
   vP = aP; vN = aN; vUv = aT.xy; vEx = vec4(aT.zw, aD);
   // Ground layers are pulled toward the eye so they clear the terrain.
-  vec3 d = uEye - aP; float l = length(d);
+  // An orthographic camera (w = 1) pulls straight up so layers stay in place.
+  vec3 d = uEye - aP; if (uVP[3][3] == 1.0) d.xz = vec2(0.0);
+  float l = length(d);
   gl_Position = uVP * vec4(aP + d / l * min(l * 0.5, uPull * (0.5 + l * 0.03)), 1.0);
 }`;
 
