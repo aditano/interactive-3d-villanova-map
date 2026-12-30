@@ -15,7 +15,7 @@ uniform sampler2D tShadow, tSkyA, tSkyB;
 uniform mat4 uSM;
 uniform vec4 uShadowP; // texel, world size, depth range, mode (0 hard, 1 soft, 2 pcss)
 uniform vec4 uSkyP;    // rotA, rotB, mix, gain
-uniform float uCine, uNight, uWet, uTime, uFog, uHasSky;
+uniform float uCine, uNight, uWet, uTime, uFog, uFogStart, uHasSky;
 uniform vec3 uSkyTint; uniform float uWarm;
 layout(location = 0) out vec4 oCol;
 layout(location = 1) out vec4 oAux;
@@ -88,7 +88,7 @@ vec3 shade(vec3 alb, vec3 n, vec3 p, float ao, float rough, float sh){
 vec3 fog(vec3 c, vec3 p){
   vec3 d = p - uCam;
   float l = length(d);
-  float f = 1.0 - exp(-max(l - 420.0, 0.0) * 0.0007 * uFog);
+  float f = 1.0 - exp(-max(l - uFogStart, 0.0) * 0.0007 * uFog);
   vec3 hz = uHaze;
   if (uCine > 0.5) {
     float s = pow(max(dot(d / l, uSunSky), 0.0), 6.0);
@@ -362,6 +362,60 @@ void main(){
   if (sel > 0.5) c = mix(c, c * vec3(1.35, 1.05, 0.7) + vec3(0.05, 0.025, 0.0) * (lum(uSky) + 0.2), 0.8);
   oCol = vec4(fog(c, vP), 1.0);
   oAux = vec4(0.0, 0.0, refl, sel);
+}`;
+
+// Cheap shading for software rasterisers, which pay for every branch of MESH_FS.
+const LOW_FS = `#version 300 es
+precision highp float;
+in vec3 vP; in vec3 vN; in vec2 vUv; flat in vec4 vEx;
+uniform vec3 uSun, uSunC, uSky, uHaze, uCam;
+uniform float uSel, uNight;
+layout(location = 0) out vec4 oCol;
+layout(location = 1) out vec4 oAux;
+void main(){
+  float kind = floor((vEx.x + 0.5) / 100.0);
+  float m = floor(vEx.x + 0.5) - kind * 100.0;
+  vec3 n = normalize(vN);
+  vec3 alb = vec3(0.30, 0.28, 0.25);
+  if (m == 14.0 || m == 0.0 || m == 27.0) alb = vec3(0.09, 0.14, 0.04);
+  else if (m == 7.0 || m == 23.0 || m == 28.0) alb = vec3(0.10);
+  else if (m == 8.0 || m == 9.0 || m == 29.0) alb = vec3(0.38, 0.36, 0.32);
+  else if (m == 2.0 || m == 21.0 || m == 6.0) alb = vec3(0.28, 0.11, 0.07);
+  else if (m == 5.0 || m == 17.0) alb = vec3(0.13, 0.14, 0.16);
+  else if (m == 3.0 || m == 39.0 || m == 40.0 || m == 15.0 || m == 30.0) alb = vec3(0.62, 0.60, 0.55);
+  else if (m == 12.0 || m == 35.0) alb = vec3(0.04, 0.05, 0.07);
+  else if (m == 10.0) alb = vec3(0.03, 0.08, 0.10);
+  else if (m == 24.0) alb = vec3(0.06, 0.17, 0.05);
+  else if (m == 25.0) alb = vec3(0.08, 0.15, 0.25);
+  else if (m == 31.0 || m == 32.0 || m == 19.0) alb = vec3(0.05, 0.04, 0.04);
+  vec2 q = fract(vUv / vec2(3.4, 3.5));
+  float w = step(0.5, kind) * step(0.28, q.x) * step(q.x, 0.72) * step(0.25, q.y) * step(q.y, 0.8);
+  alb = mix(alb, vec3(0.04, 0.05, 0.07), w);
+  vec3 c = alb * (uSunC * max(dot(n, uSun), 0.0) + uSky * (0.8 + 0.2 * n.y)) + vec3(1.0, 0.66, 0.34) * w * uNight * 0.5;
+  float sel = step(0.5, uSel) * step(abs(vEx.y - uSel), 0.5);
+  c = mix(c, c * vec3(1.35, 1.05, 0.7) + vec3(0.05, 0.025, 0.0), sel * 0.8);
+  float f = 1.0 - exp(-max(length(vP - uCam) - 900.0, 0.0) * 0.0007);
+  oCol = vec4(mix(c, uHaze, f), 1.0);
+  oAux = vec4(0.0, 0.0, 0.0, sel);
+}`;
+const LOW_TREE_FS = `#version 300 es
+precision highp float;
+in vec3 vP; in vec3 vN; in vec4 vT; uniform sampler2D tLeaf; uniform vec3 uSun, uSunC, uSky;
+layout(location = 0) out vec4 oCol; layout(location = 1) out vec4 oAux;
+void main(){
+  float a = texture(tLeaf, vT.xy).a;
+  if (vT.z >= 0.0 && a < 0.35) discard;
+  vec3 alb = vT.z < 0.0 ? vec3(0.09, 0.06, 0.04) : vec3(0.06, 0.10, 0.03) * (0.6 + 0.6 * vT.z);
+  oCol = vec4(alb * (uSunC * max(dot(normalize(vN), uSun), 0.0) + uSky), 1.0);
+  oAux = vec4(0.0);
+}`;
+const LOW_ACTOR_FS = `#version 300 es
+precision highp float;
+in vec3 vN; in vec4 vC; uniform vec3 uSun, uSunC, uSky;
+layout(location = 0) out vec4 oCol; layout(location = 1) out vec4 oAux;
+void main(){
+  oCol = vec4(vC.rgb * vC.rgb * (uSunC * max(dot(normalize(vN), uSun), 0.0) + uSky), 1.0);
+  oAux = vec4(0.0);
 }`;
 
 const DEPTH_VS = `#version 300 es
@@ -739,9 +793,9 @@ export function createRenderer(canvas, options = {}) {
   const post = createPost(gl, { full });
 
   const P = {
-    mesh: makeProgram(gl, MESH_VS, MESH_FS), depth: makeProgram(gl, DEPTH_VS, DEPTH_FS),
-    sky: makeProgram(gl, QUAD_VS, SKY_FS), tree: makeProgram(gl, TREE_VS, TREE_FS),
-    treeDepth: makeProgram(gl, TREE_VS, TREE_DEPTH_FS), actor: makeProgram(gl, ACTOR_VS, ACTOR_FS),
+    mesh: makeProgram(gl, MESH_VS, low ? LOW_FS : MESH_FS), depth: makeProgram(gl, DEPTH_VS, DEPTH_FS),
+    sky: makeProgram(gl, QUAD_VS, SKY_FS), tree: makeProgram(gl, TREE_VS, low ? LOW_TREE_FS : TREE_FS),
+    treeDepth: makeProgram(gl, TREE_VS, TREE_DEPTH_FS), actor: makeProgram(gl, ACTOR_VS, low ? LOW_ACTOR_FS : ACTOR_FS),
     route: makeProgram(gl, ROUTE_VS, ROUTE_FS), part: makeProgram(gl, PART_VS, PART_FS),
   };
   const emptyVao = gl.createVertexArray();
@@ -934,7 +988,7 @@ export function createRenderer(canvas, options = {}) {
   return {
     gl, quality, software,
     resize(cssW, cssH, dpr) {
-      const s = low ? 0.5 : full ? Math.min(dpr, 1.5) : Math.min(dpr, 1.25);
+      const s = low ? 0.3 : full ? Math.min(dpr, 1.5) : Math.min(dpr, 1.25);
       width = Math.max(1, Math.floor(cssW * s));
       height = Math.max(1, Math.floor(cssH * s));
       if (canvas.width !== width || canvas.height !== height) { canvas.width = width; canvas.height = height; }
@@ -972,8 +1026,8 @@ export function createRenderer(canvas, options = {}) {
       route = data.length ? geometry(data, [3, 3]) : null;
     },
     setTrees(list) {
-      const keep = full ? list : list.filter((_, i) => i % (low ? 3 : 2) === 0);
-      trees = geometry(treeMesh(full ? 130 : low ? 14 : 44), [3, 3, 3]);
+      const keep = full ? list : list.filter((_, i) => i % (low ? 5 : 2) === 0);
+      trees = geometry(treeMesh(full ? 130 : low ? 10 : 44), [3, 3, 3]);
       const inst = new Float32Array(keep.length * 6);
       keep.forEach((t, i) => inst.set([t[0], sampleTerrain(grid, t[0], t[1]), t[1], t[2], t[3], t[4] ?? 0.5], i * 6));
       gl.bindVertexArray(trees.vao);
@@ -1016,7 +1070,7 @@ export function createRenderer(canvas, options = {}) {
       const fx = cine && !low;
       const R = low ? 700 : cam.dist < 120 ? 160 : cam.dist < 450 ? 360 : 800;
       const fwd = norm3(sub3(cam.target, cam.eye));
-      renderShadow(low ? [100, 0, -50] : [cam.target[0] + fwd[0] * R * 0.3, cam.target[1], cam.target[2] + fwd[2] * R * 0.3], R);
+      if (!low) renderShadow([cam.target[0] + fwd[0] * R * 0.3, cam.target[1], cam.target[2] + fwd[2] * R * 0.3], R);
 
       const pair = fx ? skyPair() : null;
       let sky = L.sky, haze = L.haze;
@@ -1037,7 +1091,7 @@ export function createRenderer(canvas, options = {}) {
       const common = (p) => p.use().m4("uVP", cam.vp).m4("uSM", shadowM).v3("uSun", lightDir).v3("uSunSky", sunTrue)
         .v3("uSunC", sunC).v3("uSky", sky).v3("uBounce", bounce).v3("uHaze", haze).v3("uCam", cam.eye)
         .v4("uShadowP", [1 / SM, shadowR * 2, 2590, !fx ? 0 : full ? 2 : 1]).v4("uSkyP", skyP)
-        .f("uCine", fx ? 1 : 0).f("uNight", L.night).f("uWet", wet).f("uTime", clock).f("uFog", fx ? 1.15 : 1).v3("uSkyTint", tint).f("uWarm", L.golden)
+        .f("uCine", fx ? 1 : 0).f("uNight", L.night).f("uWet", wet).f("uTime", clock).f("uFog", fx ? 1.15 : 1).f("uFogStart", 420 + Math.max(0, cam.dist - 500) * 1.1).v3("uSkyTint", tint).f("uWarm", L.golden)
         .f("uHasSky", pair ? 1 : 0).tex("tShadow", 0, shadowTex)
         .tex("tSkyA", 1, pair ? pair.A.tex : dummy).tex("tSkyB", 2, pair ? pair.B.tex : dummy);
 

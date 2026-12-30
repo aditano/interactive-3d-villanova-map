@@ -131,24 +131,27 @@ function nearestNode(graph, x, z) {
 function dijkstra(graph, start, goal) {
   const n = graph.nodes.length;
   const prev = new Int32Array(n).fill(-1);
-  const distA = new Float32Array(n).fill(Infinity);
+  const distA = new Float64Array(n).fill(Infinity);
   distA[start] = 0;
   const used = new Uint8Array(n);
-  for (let step = 0; step < n; step++) {
+  const open = new Set([start]);
+  while (open.size) {
     let u = -1;
     let best = Infinity;
-    for (let i = 0; i < n; i++) {
-      if (!used[i] && distA[i] < best) {
+    for (const i of open) {
+      if (distA[i] < best) {
         best = distA[i];
         u = i;
       }
     }
+    open.delete(u);
     if (u < 0 || u === goal) break;
     used[u] = 1;
     for (const [v, w] of graph.adj[u]) {
       const nd = distA[u] + w;
-      if (nd < distA[v]) {
+      if (!used[v] && nd < distA[v]) {
         distA[v] = nd;
+        open.add(v);
         prev[v] = u;
       }
     }

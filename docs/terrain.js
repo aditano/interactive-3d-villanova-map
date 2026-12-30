@@ -65,14 +65,17 @@ function distToRing(x, z, ring) {
 export function prepareTerrain(grid, buildings = []) {
   if (!grid?.heights) return grid;
   const out = { ...grid, heights: Float32Array.from(grid.heights) };
-  const pads = buildings.filter((b) => b.ground && /Villanova Church|Drosdick|Maggitti|Villanova Stadium/.test(b.name));
+  const pads = buildings.filter((b) => b.ground && /Villanova Church|Drosdick|Maggitti|Villanova Stadium/.test(b.name)).map((b) => {
+    const xs = b.footprint.map((p) => p.x), zs = b.footprint.map((p) => p.z);
+    return { b, x0: Math.min(...xs) - 44, x1: Math.max(...xs) + 44, z0: Math.min(...zs) - 44, z1: Math.max(...zs) + 44 };
+  });
   for (let r = 0; r < grid.rows; r++) {
     for (let c = 0; c < grid.cols; c++) {
       const x = grid.minX + c * grid.step, z = grid.minZ + r * grid.step;
       const i = r * grid.cols + c;
       let h = out.heights[i] + fbm(x, z) * 0.6;
-      for (const b of pads) {
-        if (Math.abs(x - b.cx) > 180 || Math.abs(z - b.cz) > 180) continue;
+      for (const { b, x0, x1, z0, z1 } of pads) {
+        if (x < x0 || x > x1 || z < z0 || z > z1) continue;
         const d = distToRing(x, z, b.footprint);
         const t = Math.max(0, Math.min(1, (d - 14) / 30));
         h = b.ground[0] + (h - b.ground[0]) * t * t * (3 - 2 * t);

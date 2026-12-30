@@ -235,7 +235,7 @@ async function main() {
   const baseOf = (b) => footprints[b.i]?.ground?.[0] ?? heightAt(b.cx_cm / 100, b.cz_cm / 100);
   const copied = copyMesh(exp, handle);
   renderer.setTerrain(terrain);
-  renderer.setMesh(prepareMesh(copied.vertices, copied.indices, terrain, footprints, renderer.quality === "full" ? 14 : 28));
+  renderer.setMesh(prepareMesh(copied.vertices, copied.indices, terrain, footprints, renderer.quality === "full" ? 14 : renderer.quality === "low" ? 200 : 28));
   await texReady;
   let dirty = true;
   let camKey = "";
@@ -275,7 +275,7 @@ async function main() {
   });
   syncFxUi();
 
-  const life = createCampusLife(campusData, rawProps || {}, phone, heightAt);
+  const life = createCampusLife(campusData, rawProps || {}, phone || renderer.quality === "low", heightAt);
   renderer.setProps(life.fixed);
   let hourNow = 12;
   let simEnabled = true;
@@ -995,7 +995,7 @@ async function main() {
     const animated = simEnabled || (cineEnabled && renderer.quality === "full");
     if (!animated && !dirty) return;
     // Software rasterisers only redraw on demand or a few times a second.
-    if (renderer.quality === "low" && !dirty && dt < 0.5) return;
+    if (renderer.quality === "low" && !dirty && dt < 2) return;
     lastSimNow = now;
     renderFrame(cam, Math.min(0.1, dt));
   }

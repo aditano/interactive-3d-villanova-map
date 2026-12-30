@@ -55,7 +55,7 @@ async function waitForMap(page, timeout = 60000) {
       // Allow empty/hidden status; fail fast on visible errors.
     }
     return document.querySelectorAll(".b-item").length > 20;
-  }, { timeout });
+  }, null, { timeout });
   await page.waitForFunction(() => {
     const c = document.querySelector("#view");
     return c && c.width > 100 && c.height > 100;

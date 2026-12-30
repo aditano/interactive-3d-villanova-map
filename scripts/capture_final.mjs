@@ -122,9 +122,6 @@ async function fx(b) {
     await setToggle(p, "cine-toggle", true);
     await shot(p, `fx_after_${name}`, STILL);
   }
-  await setToggle(p, "rain-toggle", true);
-  await look(p, [24, 4, 62], [8, 8, 18], 0.9);
-  await shot(p, "fx_after_rain", STILL);
   await p.close();
 }
 
@@ -139,10 +136,12 @@ async function orbitVideo(b) {
 
 async function simVideo(b) {
   const s = await open(b, { time: "12:21", w: 640, h: 360 });
-  const { bus } = await debug(s);
-  await advance(s, 5);
-  await look(s, rel(bus, 30, 14, 12), rel(bus, 12, 0, 1), 0.9);
-  await record(s, "sim_shuttle_departs", 40, 10, () => {});
+  await advance(s, 5.3);
+  // Follow the bus from above and behind so nearby buildings stay out of frame.
+  await record(s, "sim_shuttle_departs", 30, 10, async () => {
+    const now = (await debug(s)).bus;
+    await look(s, rel(now, -20, 6, 14), rel(now, 8, 0, 0), 0.9);
+  });
   await s.close();
 }
 
