@@ -13,9 +13,10 @@ The wasm mesh has one level of detail for every tier, so all rebuilds together s
 | Stanford Hall | 24,924 | 63 kB |
 | Dougherty Hall | 9,842 | 33 kB |
 | Connelly Center | 5,715 | 29 kB |
+| Vic Maggitti Hall | 21,122 | 68 kB |
 | White Hall | 3,840 | 17 kB |
 | Saint Augustine Center for the Liberal Arts | 15,386 | 35 kB |
-| **Total** | **59,707** | **176 kB** |
+| **Total** | **80,829** | **244 kB** |
 
 ## Saint Augustine Center for the Liberal Arts (SAC)
 
@@ -325,6 +326,98 @@ History sources: https://www.villanova.edu/university/strategic-plan/connelly-ce
 - grid around building (345,10) (40.03589, -75.33924): no coverage
 - grid around building (345,40) (40.03562, -75.33924): no coverage
 - grid around building (345,70) (40.03535, -75.33924): no coverage
+
+## Falvey Library at Vic Maggitti Hall
+
+**History.** New building on the site of Kennedy Hall (1968, demolished 2024). Announced 2023-12-05; construction May 2024 to August 2026 (groundbreaking ceremony 2024-08-28, steel topping 2025-04-22); opened 2026-10-19; dedicated 2026-10-23.
+
+**Cutoff.** Photos before 2026-08 are rejected.
+
+History sources: https://www.villanova.edu/university/media/press-releases/2026/vmhfacts.html, https://www.villanova.edu/university/media/press-releases/2026/vmh.html, https://www.villanova.edu/university/media/press-releases/2023/vic-maggitti-hall.html, https://library.villanova.edu/about-falvey/overview/falvey-library-history, https://www.pci.org/PCI/PCI/Project_Resources/Project_Profile/Project_Profile_Details.aspx?ID=279498, https://www.o-n.com/projects/villanova-universityfalvey-library-at-vicmaggitti-hall/, https://www.linkedin.com/feed/update/urn:li:activity:7521582753633497088, https://library.villanova.edu/using-the-library/spaces, https://library.villanova.edu/application/files/3017/9259/9715/VMH_Events_Policies_and_Room_Reservation_Procedures_as_of_10.13.26.pdf, https://library.villanova.edu/using-the-library/spaces/24hourstudy, https://villanovan.com/35343/news/villanova-university-opens-vic-maggitti-hall-with-ribbon-cutting-ceremony/, https://villanovan.com/26315/news/vic-maggitti-hall-construction-commences/
+
+**Scope.** Falvey Library moved into Vic Maggitti Hall on 2026-10-19, so this rebuild covers that building (Robert A.M. Stern Architects, Collegiate Gothic, precast concrete with stone veneer, about 150,000 sq ft, northeast end of the Riley Ellipse) and uses only photos taken after construction ended in 2026-08. The former Falvey Memorial Library building (1968) has had no post-move renovation and is left unchanged.
+
+**Model.**
+
+- Replaces `emit_maggitti` (one 12 m tower, a gabled hall with a single giant arch, dormers) with the built RAMSA design, using only post-construction photos (Aug-Nov 2026) and the university fact sheet. Same frame (215.9, -57.6, 35.5); `base` -2.25, `skirt` 3.81 and the footprint record are unchanged.
+- Footprint: the record keeps its 3,017 m2 outline. The modeled mass covers about 2,760 m2 inside it: 55.3 m frontage, 42.4 m depth, centre block recessed 4 m, and the west wing's front pulled back 5.7 m so the photographed side elevation fits.
+- Heights are scaled from photo proportions (4.0 m bay pitch), because no figure is published and the 2015 lidar shows Kennedy Hall. Old record height 22 m (old model reached about 35.5 m). New `height` 25.6 m at the pinnacle tips; centre parapet 10.0 m, pavilions 15.1 m, third floor about 15.3 m, tower cornice 20.8 m.
+- Silhouette: two 8 m square towers behind the end pavilions, each with paired dark lancets, a cream centre pier, stepped buttresses with gablets, a panelled parapet and four tapering pinnacles.
+- Front: five two-storey Tudor-arched bays with dark spandrels and capped stone piers, narrow end bays, and pavilions with one tall arched window, three small windows and panelled parapet. The main entrance has a stepped arch, "VIC MAGGITTI HALL" inscription, wood double doors, lanterns, steps, a side ramp, planters and a brick forecourt.
+- The third floor is set back 7 m behind a paved terrace. The flat roofs carry an atrium skylight, green-roof beds and a screened mechanical well; their layout is approximate because no post-completion aerial exists. The DVRPC 2025 orthophoto shows the site mid-construction.
+- No post-completion rear photo exists, so the rear is a plausible plainer elevation: groups of three tall narrow windows, a cream string course, stone piers and one service door. The lower levels stay hidden because the terrain pad is flat.
+- The `rear` view is paired with the only side photo, assumed to be the northwest side and mirrored on the southeast. Tudor arches use the baker's shallow pointed arch, and the porch vaulting and carved lettering are simplified.
+
+| building | image | date taken | date source | source | URL | used/rejected | why |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Falvey Library at Vic Maggitti Hall | Official front elevation across the Riley Ellipse | 2026-08-23 | filename | Villanova University | https://www.villanova.edu/university/strategic-plan/vic-maggitti-hall.html | used | Real post-completion photo; asset title STL051_20260823_0464. Same frame republished by the press release and ASU&M. View: Southwest (main) facade facing the Riley Ellipse; camera on the Ellipse side looking northeast; Oreo sculpture in left foreground, Connelly Center roof at right |
+| Falvey Library at Vic Maggitti Hall | Front elevation, wide angle | 2026-10-23 | exif | O'Donnell & Naccarato (structural engineer) | https://www.o-n.com/projects/villanova-universityfalvey-library-at-vicmaggitti-hall/ | used | High-resolution frontal view with EXIF GPS. View: Southwest (main) facade facing the Riley Ellipse; camera on the Ellipse side looking northeast; EXIF GPS at campus (214,-23) |
+| Falvey Library at Vic Maggitti Hall | Front three-quarter from the left | 2026-10 | estimated | O'Donnell & Naccarato (structural engineer) | https://www.o-n.com/projects/villanova-universityfalvey-library-at-vicmaggitti-hall/ | used | Same sunny series as the EXIF-dated 2026-10-23 photo (people in suits, same light); EXIF only has a 2026-12-01 Photoshop save date. Shows depth of the projecting pavilions. View: Southwest facade with inner side of the southeast pavilion; camera southwest of the entrance |
+| Falvey Library at Vic Maggitti Hall | Oblique view of central bays and ramp | 2026-10 | estimated | O'Donnell & Naccarato (structural engineer) | https://www.o-n.com/projects/villanova-universityfalvey-library-at-vicmaggitti-hall/ | used | Same sunny series as the EXIF-dated 2026-10-23 photo (people in suits, same light); EXIF only has a 2026-12-01 Photoshop save date. Shows ramp, steps, planters and inner side of left pavilion. View: Southwest facade seen obliquely from the south |
+| Falvey Library at Vic Maggitti Hall | Main entrance walk-up | 2026-10 | estimated | O'Donnell & Naccarato (structural engineer) | https://www.o-n.com/projects/villanova-universityfalvey-library-at-vicmaggitti-hall/ | used | Same sunny series as the EXIF-dated 2026-10-23 photo (people in suits, same light); EXIF only has a 2026-12-01 Photoshop save date. Eye-height approach to the main doors. View: Southwest (main) facade facing the Riley Ellipse; camera on the Ellipse side looking northeast |
+| Falvey Library at Vic Maggitti Hall | Side elevation with tower entrance at dusk | 2026-10-28 | page_publish | The Villanovan / Maggie Fitzgerald | https://villanovan.com/35393/culture/villanovans-first-impressions-vic-maggitti-hall/ | used | Only post-opening view of a side elevation found; partly hidden by trees. Taken between 10-19 and 10-28. View: Side elevation with tower-base entrance, probably the northwest (west entrance) side; inferred, not confirmed |
+| Falvey Library at Vic Maggitti Hall | Tower entrance arch closeup | 2026-10-20 | exif | Falvey Library blog (iPhone 14; EXIF from WordPress media API) | https://blog.library.villanova.edu/2026/10/26/peek-at-the-week-october-26th/ | used | Closeup of the stepped arch, inscription and paired windows at a tower entrance. View: Tower-base entrance on a side elevation (side unconfirmed) |
+| Falvey Library at Vic Maggitti Hall | Third-floor roof terrace | 2026-11-18 | exif | Falvey Library blog (Pixel 7; EXIF from WordPress media API) | https://blog.library.villanova.edu/2026/12/01/advent/ | used | Only post-completion roof-level view: pavers, parapet, setback wall. View: On the third-floor terrace (300A) overlooking the Riley Ellipse |
+| Falvey Library at Vic Maggitti Hall | Side elevation over treetops | 2026-10-19 | page_publish | Villanova University | https://www.villanova.edu/university/media/press-releases/2026/vmhfacts.html | candidate | Useful silhouette of the side elevation, but lower half hidden and capture date unknown (full summer foliage). Same image as /tmp/vu-refs/maggitti.jpg. |
+| Falvey Library at Vic Maggitti Hall | Main entrance signage closeup | unknown | undated | Villanova University | https://www.villanova.edu/university/strategic-plan/vic-maggitti-hall.html | candidate | Good detail of the main entrance; image uploaded about 2026-10 but capture date unknown. |
+| Falvey Library at Vic Maggitti Hall | Dedication crowd in front of facade | 2026-10-23 | estimated | The Villanovan / Erick Quezada | https://villanovan.com/35484/news/villanova-celebrates-grand-opening-of-vic-maggitti-hall/ | candidate | Shows the 10-23 dedication; crowd covers the base. |
+| Falvey Library at Vic Maggitti Hall | Facade and plaza (Flickr) | 2026-12-01 | page_publish | Flickr / Matthew Donnian | https://www.flickr.com/photos/204972351@N08/55683503432/ | candidate | Redundant with sharper front views; tree shadows. |
+| Falvey Library at Vic Maggitti Hall | Night view with holiday lights | 2026-12-03 | exif | Falvey Library blog / Jeff Quinn | https://blog.library.villanova.edu/2026/12/24/celebrate-a-merry-christmas-with-gaelic-a-christmas-carol-duan-na-nodlag-now-available/ | candidate | Night shot with colored lighting; poor for materials. |
+| Falvey Library at Vic Maggitti Hall | Ribbon-cutting at entrance | 2026-10-19 | page_publish | The Villanovan / Dylan Johnson | https://villanovan.com/35343/news/villanova-university-opens-vic-maggitti-hall-with-ribbon-cutting-ceremony/ | candidate | Tight crop dominated by speaker. |
+| Falvey Library at Vic Maggitti Hall | RAMSA team in front of building | 2026-10-29 | page_publish | RAMSA (LinkedIn) | https://www.linkedin.com/feed/update/urn:li:activity:7521582753633497088 | candidate | Group photo blocks most of the facade. |
+| Falvey Library at Vic Maggitti Hall | ASU&M copy of official front photo | 2026-08-23 | filename | American School & University / Villanova University | https://www.asumag.com/facilities/libraries-media-centers/news/55413060/villanova-opens-130-million-vic-maggitti-hall-new-home-of-falvey-library | rejected | Duplicate of the official front photo (the ledger URL had a typo). |
+| Falvey Library at Vic Maggitti Hall | Press release copy of official front photo | 2026-08-23 | filename | Villanova University | https://www.villanova.edu/university/media/press-releases/2026/vmh.html | rejected | Smaller duplicate. |
+| Falvey Library at Vic Maggitti Hall | YouTube thumbnail | unknown | undated | Villanova University | https://www.villanova.edu/university/strategic-plan/vic-maggitti-hall.html | rejected | Text overlay on thumbnail. |
+| Falvey Library at Vic Maggitti Hall | Atrium interior | unknown | undated | see url | https://www.villanova.edu/university/strategic-plan/vic-maggitti-hall.html | rejected | Interior, view away from the building, too dark, or graphic overlay. |
+| Falvey Library at Vic Maggitti Hall | Reading room interior | unknown | undated | see url | https://www.villanova.edu/university/strategic-plan/vic-maggitti-hall.html | rejected | Interior, view away from the building, too dark, or graphic overlay. |
+| Falvey Library at Vic Maggitti Hall | Bookshelves interior | unknown | undated | see url | https://www.villanova.edu/university/strategic-plan/vic-maggitti-hall.html | rejected | Interior, view away from the building, too dark, or graphic overlay. |
+| Falvey Library at Vic Maggitti Hall | Stair interior | unknown | undated | see url | https://www.o-n.com/projects/villanova-universityfalvey-library-at-vicmaggitti-hall/ | rejected | Interior, view away from the building, too dark, or graphic overlay. |
+| Falvey Library at Vic Maggitti Hall | Atrium interior 2 | unknown | undated | see url | https://www.o-n.com/projects/villanova-universityfalvey-library-at-vicmaggitti-hall/ | rejected | Interior, view away from the building, too dark, or graphic overlay. |
+| Falvey Library at Vic Maggitti Hall | Reading room interior 2 | unknown | undated | see url | https://villanovan.com/35343/news/villanova-university-opens-vic-maggitti-hall-with-ribbon-cutting-ceremony/ | rejected | Interior, view away from the building, too dark, or graphic overlay. |
+| Falvey Library at Vic Maggitti Hall | Book display | unknown | undated | see url | https://villanovan.com/35343/news/villanova-university-opens-vic-maggitti-hall-with-ribbon-cutting-ceremony/ | rejected | Interior, view away from the building, too dark, or graphic overlay. |
+| Falvey Library at Vic Maggitti Hall | Reading room interior 3 | unknown | undated | see url | https://www.villanova.edu/university/media/press-releases/2026/vmh.html | rejected | Interior, view away from the building, too dark, or graphic overlay. |
+| Falvey Library at Vic Maggitti Hall | Atrium interior 4 | unknown | undated | see url | https://www.villanova.edu/university/media/press-releases/2026/vmh.html | rejected | Interior, view away from the building, too dark, or graphic overlay. |
+| Falvey Library at Vic Maggitti Hall | View from terrace | unknown | undated | see url | https://www.linkedin.com/posts/villanova-university_a-new-view-of-a-familiar-place-take-in-campus-activity-7515422047385214976-hO9t | rejected | Interior, view away from the building, too dark, or graphic overlay. |
+| Falvey Library at Vic Maggitti Hall | View of church spires from terrace | unknown | undated | see url | https://www.linkedin.com/posts/villanova-university_a-new-view-of-a-familiar-place-take-in-campus-activity-7515422047385214976-hO9t | rejected | Interior, view away from the building, too dark, or graphic overlay. |
+| Falvey Library at Vic Maggitti Hall | View of drive from building | unknown | undated | see url | https://www.linkedin.com/posts/villanova-university_a-new-view-of-a-familiar-place-take-in-campus-activity-7515422047385214976-hO9t | rejected | Interior, view away from the building, too dark, or graphic overlay. |
+| Falvey Library at Vic Maggitti Hall | Interior window view | unknown | undated | see url | https://www.linkedin.com/posts/villanova-university_a-new-view-of-a-familiar-place-take-in-campus-activity-7515422047385214976-hO9t | rejected | Interior, view away from the building, too dark, or graphic overlay. |
+| Falvey Library at Vic Maggitti Hall | Entrance at night | unknown | undated | see url | https://www.flickr.com/photos/204972351@N08/55683503397/ | rejected | Interior, view away from the building, too dark, or graphic overlay. |
+| Falvey Library at Vic Maggitti Hall | Tower at night | unknown | undated | see url | https://www.flickr.com/photos/204972351@N08/55683503402/ | rejected | Interior, view away from the building, too dark, or graphic overlay. |
+| Falvey Library at Vic Maggitti Hall | Interior study bays | unknown | undated | see url | https://www.flickr.com/photos/204972351@N08/55684507751/ | rejected | Interior, view away from the building, too dark, or graphic overlay. |
+| Falvey Library at Vic Maggitti Hall | Interior atrium | unknown | undated | see url | https://www.flickr.com/photos/204972351@N08/55684507756/ | rejected | Interior, view away from the building, too dark, or graphic overlay. |
+| Falvey Library at Vic Maggitti Hall | Promotional graphic | unknown | undated | see url | https://blog.library.villanova.edu/2026/12/15/falvey-library-12-days-of-christmas-day-ten-premium-outdoor-study-spaces/ | rejected | Interior, view away from the building, too dark, or graphic overlay. |
+| Falvey Library at Vic Maggitti Hall | RAMSA rendering (dusk) | unknown | undated | Atlantic Coast Communications / RAMSA rendering | https://www.accnjinc.com/villanova-university-maggitti-hall-new-library | rejected | Rendering. |
+| Falvey Library at Vic Maggitti Hall | RAMSA rendering (side approach) | unknown | undated | PCI / RAMSA rendering | https://www.pci.org/PCI/PCI/Project_Resources/Project_Profile/Project_Profile_Details.aspx?ID=279498 | rejected | Rendering. |
+| Falvey Library at Vic Maggitti Hall | RAMSA rendering (front) | unknown | undated | Falvey Library history page | https://library.villanova.edu/about-falvey/overview/falvey-library-history | rejected | Rendering; EXIF 2026-06-25 is an edit date. |
+| Falvey Library at Vic Maggitti Hall | Steel topping ceremony | 2025-04-22 | estimated | Falvey Library history page | https://library.villanova.edu/about-falvey/overview/falvey-library-history | rejected | Under construction; date from page caption. |
+| Falvey Library at Vic Maggitti Hall | Front behind construction fence | unknown | undated | PCI / Universal Concrete Products | https://www.pci.org/PCI/PCI/Project_Resources/Project_Profile/Project_Profile_Details.aspx?ID=279498 | rejected | Under construction (fence "Opening Fall 2026"). |
+| Falvey Library at Vic Maggitti Hall | Rear/side elevation during construction | unknown | undated | PCI / Universal Concrete Products | https://www.pci.org/PCI/PCI/Project_Resources/Project_Profile/Project_Profile_Details.aspx?ID=279498 | rejected | Under construction (bare site, lift). Only view found of a plainer long elevation: groups of tall narrow windows, string course, exposed lower level. |
+| Falvey Library at Vic Maggitti Hall | Tower during construction | unknown | undated | PCI / Universal Concrete Products | https://www.pci.org/PCI/PCI/Project_Resources/Project_Profile/Project_Profile_Details.aspx?ID=279498 | rejected | Under construction. |
+| Falvey Library at Vic Maggitti Hall | Facade detail during construction | unknown | undated | PCI / Universal Concrete Products | https://www.pci.org/PCI/PCI/Project_Resources/Project_Profile/Project_Profile_Details.aspx?ID=279498 | rejected | Undated pre-opening construction-series photo. |
+| Falvey Library at Vic Maggitti Hall | Side elevation before completion | 2026-05-01 | page_publish | Flickr / Julia Ingram | https://www.flickr.com/photos/204057559@N05/55242913824/ | rejected | Before completion (scaffold rail visible); clearest view of the side massing. |
+| Falvey Library at Vic Maggitti Hall | Tower top with scaffolding | 2026-04-04 | page_publish | Flickr / Julia Ingram | https://www.flickr.com/photos/204057559@N05/55188253535/ | rejected | Under construction. |
+| Falvey Library at Vic Maggitti Hall | Pre-completion detail | 2026-05-01 | page_publish | Flickr / Julia Ingram | https://www.flickr.com/photos/204057559@N05/55241770357/ | rejected | Before completion. |
+| Falvey Library at Vic Maggitti Hall | Pre-completion detail | 2026-05-01 | page_publish | Flickr / Julia Ingram | https://www.flickr.com/photos/204057559@N05/55242913919/ | rejected | Before completion. |
+| Falvey Library at Vic Maggitti Hall | Pre-completion detail | 2026-04-29 | page_publish | Flickr / Julia Ingram | https://www.flickr.com/photos/204057559@N05/55238953336/ | rejected | Before completion. |
+| Falvey Library at Vic Maggitti Hall | Pre-completion detail | 2026-04-29 | page_publish | Flickr / Julia Ingram | https://www.flickr.com/photos/204057559@N05/55239105858/ | rejected | Before completion. |
+| Falvey Library at Vic Maggitti Hall | Lower Merion Times image (ledger) | 2026-10-23 | page_publish | Lower Merion Times | https://lowermeriontimes.com/articles/villanova-opens-130m-vic-maggitti-hall-as-new-library-home-mvfuwivk | rejected | AI-generated stock image of books; the ledger wrongly described it as the facade. |
+| Falvey Library at Vic Maggitti Hall | DVRPC 2025 ortho | 2025 | estimated | DVRPC / PASDA | https://www.pasda.psu.edu/uci/DataSummary.aspx?dataset=3224 | rejected | Under construction (footprint and skylight layout visible). |
+| Falvey Library at Vic Maggitti Hall | Google z20 satellite crop | unknown | undated | Google | https://www.google.com/maps | rejected | Undated, partial crop. |
+| Falvey Library at Vic Maggitti Hall | Street View from lot north of tracks | 2024-09 | street_view_capture | Google Street View | https://www.google.com/maps/@40.03764750291099,-75.339808919604,3a,70y,199h,95t/data=!3m4!1e1!3m2!1s110aVPyBTlWAgSl2z4yS7w!2e0?hl=en | rejected | Pre-completion and blocked by parking garage. |
+| Falvey Library at Vic Maggitti Hall | User photosphere tagged Vic Maggitti Hall | 2021-11-10 | street_view_capture | VU Communications (Google Maps) | https://www.google.com/maps/@40.03627,-75.34055,3a,90y,0h,90t/data=!3m4!1e1!3m2!1sCIHM0ogKEICAgIDG3YiObQ!2e10 | rejected | Captured 2021; shows the Kennedy Hall era. |
+
+**Street View.** 18 probes on nearby roads; 16 returned imagery.
+
+- (unnamed) (40.03668, -75.34021): user photosphere (no official Street View)
+- (unnamed) (40.03643, -75.33975): no coverage
+- (unnamed) (40.03739, -75.34020): coverage
+- East Lancaster Avenue (40.03452, -75.34139): coverage
+- East County Line Road (40.03777, -75.33744): coverage
+- North Ithan Avenue (40.03410, -75.33848): coverage
+- North Spring Mill Road (40.03895, -75.34252): coverage
+- grid probe around building (40.03705, -75.34139): user photosphere (no official Street View)
+- grid probe around building (40.03732, -75.34033): coverage
+- grid summary: 49 grid probes on a 30 m spacing within +/-90 m of the building center (25 m radius); only distinct hits are listed above
 
 ## Stanford Hall
 
