@@ -899,6 +899,8 @@ body[data-tod="dusk"] .tod-live.is-live {
 .panel.is-going .route-controls, .panel.is-going #building-list { display: none; }
 
 .route-controls { display: flex; flex-direction: column; gap: 0.4rem; }
+/* Author display beats the UA [hidden] rule; keep the section hidden on every layout. */
+.route-controls[hidden] { display: none; }
 
 .route-controls:not(.idle) #route { order: -1; }
 .route-controls:not(.idle) > h3 { display: none; }
