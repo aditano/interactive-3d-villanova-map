@@ -346,6 +346,8 @@ async function hitPoint(page, target) {
     const panel = document.getElementById("panel");
     const scroll = document.querySelector(".panel-scroll");
     let why = "missing";
+    // The app resets panel scroll in the frame after a selection or route change.
+    await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
     for (let attempt = 0; attempt < 20; attempt++) {
       await Promise.race([
         Promise.all(panel.getAnimations().map((a) => a.finished.catch(() => {}))),
