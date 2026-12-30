@@ -286,8 +286,6 @@ class Ctx:
                                   if p.get("w", 0) >= 1.5])
         st = json.loads((DATA / "sites.json").read_text()).get("station") or {}
         self.station_walks = unary_union([LineString(pairs(w)).buffer(2.0) for w in st.get("walks", [])])
-        # Spring Mill Road bridge over the tracks and its approaches.
-        self.bridge = LineString(pairs(st["road"])).buffer(st.get("half", 5.0) + 6.0) if st.get("road") else Polygon()
         self.zones = unary_union([poly(pairs(z)) for z in self.PR.get("site_zones", [])])
         N = pairs(G["nodes"])
         self.nodes = N
@@ -756,7 +754,6 @@ CROSSINGS = {
     "aer-w07": (10.5, 0.0),          # #69 Tolentine
     "aer-w17": (12.0, 0.0),          # #75 law garage
     "osm-n8915979363": (10.0, 0.0),  # #26 station
-    "osm-n13769053443": (10.0, 0.0), # #35 Mendel
     "osm-n13667135469": (24.0, -3.0),  # #30 Spring Mill, east end at x~-479
     "osm-n8060691393": (20.0, 0.0),  # #21 Commons entrance
     "osm-n6299434779": (11.0, 0.0),  # #16 Commons drive
@@ -771,7 +768,7 @@ CROSSINGS = {
 
 def paths(cx):
     C = cx.C
-    block = unary_union([cx.bld.buffer(0.3), cx.bridge, cx.station_walks])
+    block = cx.bld.buffer(0.3)
     n0 = len(C["paths"])
 
     def asphalt(name, g, layer="pave"):
@@ -880,8 +877,8 @@ def paths(cx):
     widen(578765779, (-79, 101), (-97, 178), 11.0, "Commons entrance drive")
     flare(578765779, (-80.5, 107), (-85.5, 128), 30.0, 12.0, "Commons entrance flare")
     flare(578765779, (-97.5, 180), (-94.5, 166), 18.0, 11.0, "Commons drive south flare")
-    asphalt("Station junction", poly([(46, -367), (52, -370), (66, -377), (68, -371), (64, -362), (63, -352),
-                                      (57, -352), (50, -358)]))
+    asphalt("Station junction", poly([(46, -367), (52, -370), (66, -377), (68, -371), (64, -362), (66, -348),
+                                      (58, -350), (50, -358)]))
     road_w(575589688, 8.0)
     widen(23557323, (308, -56), (344, 18), 8.0, "Connelly loop approach")
     widen(40532673, (352, 9), (359, -14), 8.0, "Connelly loop approach")
@@ -895,7 +892,9 @@ def paths(cx):
     asphalt("Davis apron", poly([(560, 180), (572, 168), (582, 164), (582, 176), (574, 186), (564, 186)]))
     asphalt("Law garage junction", poly([(174, -374), (186, -378), (194, -374), (194, -360), (180, -358), (176, -364)]))
     widen(599866497, (131, -330), (134, -308), 10.0, "Station drive")
-    widen(40532673, (88, -266), (110, -254), 10.0, "Mendel drive")
+    # Keep clear of the station's south tunnel stair and well.
+    well = poly([(90.6, -280.3), (157.2, -237.9), (152.7, -230.7), (86.0, -273.2)])
+    asphalt("Mendel drive", strip(cx.seg(40532673, (88, -266), (110, -254)), 10.0).difference(well))
     # Austin and Garey drives sit ~3 m off; pave the real side and keep the centreline for routing.
     widen(23557471, (85, -20.5), (136, -6), 6.0, "Austin drive", shift=-2.0)
     widen(29008097, (331, -438), (370, -370), 7.0, "Garey drive", shift=2.0)
