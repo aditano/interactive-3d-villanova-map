@@ -24,10 +24,13 @@ from shapely.geometry.polygon import orient
 from shapely.ops import unary_union
 
 from bake_st_marys import SIDES, Frame, Parts, side_span
+from fix8_compact import compact, triangles
 
 ROOT = Path(__file__).resolve().parents[1]
 CAMPUS = ROOT / "data/campus.min.json"
 SPECS = ROOT / "data/fix8_buildings"
+# The wasm mesh has no phone LOD, so every tier pays for these triangles.
+BUDGET = 150_000
 
 # Material ids from geom.blood and web/gl.js.
 MAT = {
@@ -295,7 +298,11 @@ class Model:
         self.add(17, *r, y0, y1, iu, iv, mat(roof), mat(deck))
 
     def prism(self, u, v, r0, r1, y0, y1, n, m, cap=None, rot=None):
-        rot = 180 / n if rot is None else rot
+        if rot is None:
+            if n > 8:
+                r = max(r0, r1)
+                n = min(n, 6 if r < 0.25 else 8 if r < 0.8 else 12 if r < 2.5 else 16)
+            rot = 180 / n
         self.add(18, u, v, r0, r1, y0, y1, n, rot, mat(m), mat(m if cap is None else cap))
 
     def quad(self, P, m, inside):
@@ -784,10 +791,14 @@ def apply(C, spec, M):
     if not wings:
         wings.append({"u0": 0, "v0": 0, "u1": 1, "v1": 1, "eave": spec["height"], "rise": 0, "along_u": True, "hip0": 0, "hip1": 0, "roof": -1, "wall": 1})
         b["wings"] = wings
-    b["wing_parts"] = M.P.out
+    b["wing_parts"] = compact(M.P.out)
     for s in spec.get("record_sources", []):
         if s not in b.setdefault("sources", []):
             b["sources"].append(s)
+    # Entrance paving that belongs with the building.
+    for sf in spec.get("surfaces", []):
+        rec = {"kind": sf["kind"], "footprint": M.F.ring(orient(Polygon(sf["poly"]), 1.0).exterior.coords), "name": sf["name"], "_fix": "fix8b"}
+        C["surfaces"] = [q for q in C["surfaces"] if not (q.get("_fix") == "fix8b" and q.get("name") == sf["name"])] + [rec]
     return b
 
 
@@ -813,8 +824,13 @@ def main(argv):
     T = Terrain(C["buildings"])
     for s in specs:
         M = build(s, T, review)
-        apply(C, s, M)
-        print(f"{s['name']}: {len(M.wings)} wings, {len(M.P.out) // 12} parts")
+        parts = apply(C, s, M)["wing_parts"]
+        size = len(json.dumps(parts, separators=(",", ":"))) // 1000
+        print(f"{s['name']}: {len(M.wings)} wings, {len(parts) // 12} parts, ~{triangles(parts)} triangles, {size} kB")
+    total = sum(triangles(b["wing_parts"]) for b in C["buildings"] if b.get("wings") and b["wings"][0]["roof"] < 0)
+    print(f"fix8 rebuilds: ~{total} of {BUDGET} triangles")
+    if total > BUDGET:
+        sys.exit("fix8 rebuilds exceed the triangle budget")
     out.write_text(json.dumps(C, separators=(",", ":")))
 
 

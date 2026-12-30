@@ -1,0 +1,88 @@
+{
+ "slug": "steam",
+ "id": 29007920,
+ "name": "Steam Plant",
+ "frame": {"ox": 466.9, "oz": -68.1, "deg": 36.86},
+ "base": -12.2,
+ "lidar": {"source": "USGS 3DEP lidar, flown 2015-04-15", "abs_minus_model": 141.12, "ground": 128.92, "main_roof": 143.85, "main_parapet": 144.45, "nw_roof": 140.1, "annex_roof": 138.1, "stack_top": 147.5},
+ "height": 15.5,
+ "family": "brick",
+ "details": "facilities",
+ "styles": {
+  "win": {"wall": "precast", "frame": "metal", "trim": "white", "reveal": "trim", "depth": 0.3, "mull": 5, "trans": 5, "sill": 0.0, "bar": 0.05, "sash": 0.1},
+  "small": {"like": "win", "mull": 1, "trans": 1, "sill": 0.1, "surround": 0.2, "depth": 0.2, "bar": 0.08},
+  "door": {"like": "small", "glass": "navy", "frame": "metal", "mull": 0, "trans": 0, "sill": 0, "surround": 0.15, "depth": 0.15},
+  "louver": {"like": "small", "glass": "zinc", "frame": "zinc", "mull": 0, "trans": 10, "sill": 0, "surround": 0, "depth": 0.2, "bar": 0.08},
+  "ohd": {"like": "small", "wall": "lime", "glass": "zinc", "frame": "zinc", "mull": 0, "trans": 8, "sill": 0, "surround": 0, "depth": 0.3, "bar": 0.06},
+  "strip": {"like": "small", "wall": "lime", "frame": "panel", "mull": 3, "trans": 0, "sill": 0.06, "surround": 0, "depth": 0.15, "trim": "lime"}
+ },
+ "defaults": {"wall": "precast", "style": "steam", "floor": 0.5, "axis": "u", "roof": "flat", "roof_mat": "white", "parapet": 0.5, "coping": "concrete"},
+ "wings": [
+  {
+   "id": "boiler",
+   "rect": [-80.0, -4.8, -56.8, 11.8],
+   "eave_abs": 143.85,
+   "parapet": 0.6
+  },
+  {
+   "id": "nw",
+   "rect": [-86.0, -4.8, -80.0, 11.3],
+   "eave_abs": 140.1
+  },
+  {
+   "id": "annex",
+   "rect": [-56.8, -4.8, -44.0, 5.0],
+   "eave_abs": 138.1,
+   "wall": "lime",
+   "parapet": 0.3,
+   "coping": "lime"
+  }
+ ],
+ "stack": {"u": -55.9, "v": 3.0, "r": 0.75, "top_abs": 147.6},
+ "roof_stacks": [
+  [-74.8, 2.0, 147.1],
+  [-67.3, 4.2, 146.5],
+  [-62.0, 2.0, 146.8]
+ ],
+ "generators": [
+  [-80.0, -12.0, -63.5, -8.2, 3.6],
+  [-57.5, -12.0, -42.5, -8.2, 3.4]
+ ],
+ "sheds": [
+  [-116.0, 11.5, -103.0, 16.5],
+  [-117.0, 21.0, -104.5, 26.0],
+  [-122.5, 12.5, -117.5, 28.0]
+ ],
+ "rooftop_units": [
+  [-49.5, -2.0, -48.0, -0.8, 0.9]
+ ],
+ "scale_figures": [
+  [-87.8, 2.0],
+  [-81.5, 14.5],
+  [-60.0, 14.0]
+ ],
+ "top": [416.1, -108.7, 30],
+ "views": {
+  "front": {
+   "eye": [-38.0, 21.0, 1.8],
+   "at": [-57.0, 9.0, 7.6],
+   "fov": 1.1
+  },
+  "rear": {
+   "eye": [-106.2, -2.0, 2.94],
+   "at": [-86.5, 1.4, 6.46],
+   "fov": 1.2
+  },
+  "walkup": {
+   "eye": [-30.0, 23.0, "g"],
+   "at": [-52.9, 8.4, 6.0],
+   "fov": 1.15
+  },
+  "closeup": {
+   "eye": [-58.6, 28.6, 1.64],
+   "at": [-62.5, 14.1, 5.66],
+   "fov": 1.18
+  }
+ },
+ "record_sources": ["USGS 3DEP lidar 2015-04-15", "DVRPC 2025 orthophoto", "https://www.campusguide.villanova.edu/", "https://www.google.com/maps/@40.03714929728364,-75.33882311894887,3a,90y,123h,105t/data=!3m4!1e1!3m2!1sjsvlQBHp2gfwinIlKSOV4g!2e0?hl=en", "fix8 rebuild: docs/refs/fix8_buildings_ledger.md"]
+}

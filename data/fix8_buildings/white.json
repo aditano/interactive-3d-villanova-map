@@ -1,0 +1,102 @@
+{
+ "slug": "white",
+ "id": 574627788,
+ "name": "White Hall",
+ "frame": {"ox": -91.4, "oz": -164.2, "deg": 5.62},
+ "base": -0.6,
+ "lidar": {"source": "USGS 3DEP lidar, flown 2015-04-15", "abs_minus_model": 141.1, "ground": 140.5, "ground_south": 141.0, "ground_north": 140.1, "roof_low": 151.95, "roof_high": 155.72, "roof_link": 147.41, "stack_top": 158.4},
+ "height": 15.22,
+ "family": "glass",
+ "styles": {
+  "cw": {"wall": "panel", "glass": "glass", "frame": "recess", "trim": "recess", "reveal": "panel", "depth": 0.12, "lift": 0.0, "mull": 0, "trans": 0, "sill": 0.0, "bar": 0.08, "sash": 0.0},
+  "door": {"wall": "panel", "glass": "glass", "frame": "wood", "trim": "recess", "reveal": "wood", "depth": 0.12, "lift": 0.0, "mull": 1, "trans": 0, "sill": 0.0, "bar": 0.14, "sash": 0.1},
+  "sdoor": {"wall": "fieldstone", "glass": "wood", "frame": "panel", "trim": "concrete", "reveal": "fieldstone", "depth": 0.25, "lift": 0.0, "mull": 0, "trans": 0, "sill": 0.0, "bar": 0.1, "sash": 0.08},
+  "vent": {"wall": "fieldstone", "glass": "iron", "frame": "granite", "trim": "concrete", "reveal": "granite", "depth": 0.12, "lift": 0.0, "mull": 0, "trans": 3, "sill": 0.06, "bar": 0.05, "sash": 0.04}
+ },
+ "defaults": {"roof": "flat", "roof_mat": "flat", "wall": "fieldstone", "style": "white", "parapet": 0.25, "floor": 0.0, "axis": "v"},
+ "wings": [
+  {
+   "id": "south",
+   "rect": [-8.3, -19.1, 8.0, -2.2],
+   "eave_abs": 151.7
+  },
+  {
+   "id": "southeast",
+   "rect": [-0.8, -22.0, 8.0, -19.1],
+   "eave_abs": 151.7
+  },
+  {
+   "id": "west",
+   "rect": [-8.3, -2.2, -2.7, 15.9],
+   "eave_abs": 151.7
+  },
+  {
+   "id": "upper",
+   "rect": [-2.7, -2.2, 8.0, 15.9],
+   "eave_abs": 155.47
+  },
+  {
+   "id": "northeast",
+   "rect": [2.9, 15.9, 8.0, 18.7],
+   "eave_abs": 155.47
+  },
+  {
+   "id": "tower",
+   "rect": [-1.1, 15.9, 2.9, 20.8],
+   "eave_abs": 155.47
+  },
+  {
+   "id": "lobby",
+   "rect": [-5.4, 15.9, -1.1, 19.6],
+   "eave_abs": 143.15,
+   "roof": "none",
+   "parapet": 0.0
+  }
+ ],
+ "plan": {"W": -8.3, "E": 8.0, "S": -22.0, "SN": -19.1, "NU": -0.8, "NL": 15.9, "NH": 18.7, "UW": -2.7, "US": -2.2, "T0": -1.1, "T1": 2.9, "TN": 20.8},
+ "link": [
+  [-6.9, 15.9],
+  [-6.9, 18.12],
+  [-12.94, 26.08],
+  [-9.99, 28.32],
+  [-3.99, 20.4],
+  [-1.1, 20.4],
+  [-1.1, 15.9]
+ ],
+ "stacks": [
+  [1.1, 11.9, 158.4],
+  [1.6, 4.5, 158.3]
+ ],
+ "rooftop_units": [
+  [3.0, 6.0, 6.9, 7.9, 157.0]
+ ],
+ "scale_figures": [
+  [-3.2, -21.2],
+  [10.5, 13.5],
+  [-9.6, 19.0]
+ ],
+ "top": [-92, -166, 32],
+ "views": {
+  "front": {
+   "eye": [68, -30, 3.0],
+   "at": [8, -1, 7.5],
+   "fov": 0.52
+  },
+  "rear": {
+   "eye": [17, 33, "g"],
+   "at": [3, 15, 6.5],
+   "fov": 1.05
+  },
+  "walkup": {
+   "eye": [-22, 3, "g"],
+   "at": [-8.3, 16.2, 5.2],
+   "fov": 1.0
+  },
+  "closeup": {
+   "eye": [-5.5, -33, 2.2],
+   "at": [0.5, -20, 5.5],
+   "fov": 0.95
+  }
+ },
+ "record_sources": ["USGS 3DEP lidar 2015-04-15 (footprint, roof heights 151.95 / 155.72 / 147.41 m)", "DVRPC 2025 orthophoto", "https://villanovan.com/25762/news/villanova-celebrates-admitted-students-day/", "https://www.hrcg.com/projects/villanova-university-campus-landscape-transformation-phase-4/", "fix8 rebuild: docs/refs/fix8_buildings_ledger.md"]
+}

@@ -1,0 +1,117 @@
+{
+ "slug": "donahue",
+ "id": 24007125,
+ "name": "Donahue Hall",
+ "frame": {"ox": 82.6, "oz": 576.3, "deg": -29.48},
+ "base": -17.3,
+ "lidar": {"source": "USGS 3DEP lidar, flown 2015-04-15", "abs_minus_model": 140.8, "ground_north": 123.5, "ground_south": 123.4, "ground_east": 124.0, "roof": 127.45, "screen": 129.4, "equipment_top": 131.1},
+ "height": 3.95,
+ "family": "brick",
+ "styles": {
+  "cw": {"wall": "panel", "frame": "panel", "trim": "panel", "reveal": "panel", "depth": 0.15, "lift": 0.0, "mull": 2, "trans": 0, "sill": 0.0, "bar": 0.08, "sash": 0.06},
+  "tr": {"like": "cw", "mull": 0, "lift": 0.1, "spandrel": "panel"},
+  "door": {"like": "cw", "mull": 1, "depth": 0.2, "bar": 0.14, "sash": 0.12},
+  "svc": {"like": "cw", "wall": "brick", "reveal": "brick", "glass": "panel", "mull": 0, "depth": 0.15, "sash": 0.0}
+ },
+ "wings": [
+  {
+   "id": "main",
+   "rect": [-23.6, -21.6, 22.6, 22.6],
+   "roof": "none",
+   "eave_abs": 127.45,
+   "wall": "brick",
+   "floor": 0.0
+  }
+ ],
+ "entries_u": [-6.0, 1.0],
+ "screen": [
+  [-21.8, -17.5],
+  [-6.5, -17.5],
+  [-6.5, -8.5],
+  [0.0, -8.5],
+  [0.0, 9.8],
+  [-6.5, 9.8],
+  [-6.5, 18.5],
+  [-21.8, 18.5]
+ ],
+ "screen_abs": 129.4,
+ "rooftop_units": [
+  [-10.5, 0.3, -1.5, 3.8, 130.4],
+  [-12.5, 5.8, -7.0, 8.6, 130.3],
+  [-14.8, -0.8, -11.2, 4.5, 129.4],
+  [-6.5, 4.3, -3.0, 7.8, 129.5],
+  [-19.5, -11.5, -16.5, -5.0, 130.2],
+  [-13.5, -9.5, -10.5, -6.0, 130.0],
+  [-15.5, -16.5, -13.0, -12.5, 130.2],
+  [-12.3, -16.3, -8.0, -13.0, 129.5],
+  [-6.0, -7.0, -2.5, -4.0, 129.5],
+  [-12.0, 13.0, -7.5, 16.0, 129.5],
+  [-19.5, 11.0, -16.0, 13.8, 129.5],
+  [-20.0, -2.0, -17.0, 3.0, 129.2],
+  [-20.0, 5.0, -17.5, 8.5, 129.0],
+  [-20.0, 15.0, -17.0, 17.3, 129.0],
+  [-9.0, -4.5, -6.8, -1.5, 129.2],
+  [-20.0, -16.0, -17.0, -13.0, 129.0]
+ ],
+ "ducts": [
+  [-15.5, 4.5, -14.5, 15.0],
+  [-14.5, 14.0, -12.0, 15.0],
+  [-17.0, 0.0, -14.8, 1.0],
+  [-16.5, -8.5, -13.5, -7.5],
+  [-12.0, -6.0, -11.0, -0.8],
+  [-10.5, -7.5, -6.0, -6.5],
+  [-11.5, -12.5, -10.5, -9.5],
+  [-7.0, 6.5, -6.5, 7.5]
+ ],
+ "surfaces": [
+  {
+   "kind": "concrete",
+   "name": "Donahue Hall north entrance plaza",
+   "poly": [
+    [-7, 20.5],
+    [3, 20.5],
+    [9, 27],
+    [8, 31],
+    [-7, 31]
+   ]
+  },
+  {
+   "kind": "concrete",
+   "name": "Donahue Hall south entrance plaza",
+   "poly": [
+    [-7, -20],
+    [3, -20],
+    [7, -27],
+    [-7, -27]
+   ]
+  }
+ ],
+ "scale_figures": [
+  [3.5, 26.5],
+  [-4.0, -24.5]
+ ],
+ "top": [82.6, 576.3, 42],
+ "views": {
+  "front": {
+   "eye": [22, -40, 3],
+   "at": [-3, -18, 2.8],
+   "fov": 0.9
+  },
+  "rear": {
+   "eye": [-44, 27, 2.5],
+   "at": [-22, 12, 2.5],
+   "fov": 1.0
+  },
+  "walkup": {
+   "eye": [1.5, 38, "g"],
+   "at": [-1.5, 22, 2.8],
+   "fov": 1.05
+  },
+  "closeup": {
+   "eye": [8.5, 29, 1.7],
+   "at": [17, 22.6, 1.9],
+   "fov": 0.85
+  }
+ },
+ "record_sources": ["USGS 3DEP lidar 2015-04-15 (roof 127.45 m, mechanical screen and equipment heights)", "DVRPC 2025 orthophoto", "https://www.google.com/maps/@40.0306033,-75.3420167,3a,90y,315h,95t/data=!3m4!1e1!3m2!1s3ins0AxmsJ__ZEGTxUYc3A!2e0?hl=en", "https://villanovan.com/12477/uncategorized/dining-services-keeps-up-with-trends/", "fix8 rebuild: docs/refs/fix8_buildings_ledger.md"]
+}

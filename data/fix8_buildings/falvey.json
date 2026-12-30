@@ -1,0 +1,164 @@
+{
+ "slug": "falvey",
+ "id": 28355173,
+ "name": "Falvey Library at Vic Maggitti Hall",
+ "frame": {"ox": 215.9, "oz": -57.6, "deg": 35.5},
+ "base": -2.25,
+ "skirt": 3.81,
+ "keep_footprint": true,
+ "footprint": [
+  {"x": 215.92, "z": -57.63},
+  {"x": 228.07, "z": -74.64},
+  {"x": 214.67, "z": -84.21},
+  {"x": 227.15, "z": -101.69},
+  {"x": 301.97, "z": -48.29},
+  {"x": 292.81, "z": -35.47},
+  {"x": 276.45, "z": -47.16},
+  {"x": 260.95, "z": -25.46}
+ ],
+ "height": 25.6,
+ "family": "stone",
+ "styles": {
+  "win": {"wall": "darkstone", "frame": "iron", "trim": "lime", "reveal": "darkstone", "depth": 0.3, "lift": 0.9, "mull": 1, "trans": 2, "sill": 0.12, "bar": 0.07, "sash": 0.07, "proud": 0.06, "surround": 0.18, "lintel": 0.3},
+  "plain": {"wall": "darkstone", "frame": "iron", "trim": "lime", "reveal": "darkstone", "depth": 0.25, "lift": 0.9, "mull": 1, "trans": 1, "sill": 0.12, "bar": 0.07, "sash": 0.07, "proud": 0.06, "lintel": 0.22},
+  "bay": {"wall": "darkstone", "frame": "iron", "trim": "lime", "reveal": "lime", "depth": 0.4, "lift": 0.9, "mull": 3, "trans": 0, "sill": 0, "bar": 0.1, "sash": 0.1, "proud": 0.06, "surround": 0.22, "head": 0.6},
+  "big": {"wall": "darkstone", "frame": "iron", "trim": "lime", "reveal": "lime", "depth": 0.5, "lift": 0.9, "mull": 4, "trans": 0, "sill": 0, "bar": 0.14, "sash": 0.12, "proud": 0.1, "surround": 0.4, "head": 1.0},
+  "lancet": {"wall": "darkstone", "frame": "granite", "trim": "lime", "reveal": "lime", "depth": 0.45, "lift": 0.9, "mull": 0, "trans": 0, "sill": 0.1, "bar": 0.07, "sash": 0.07, "proud": 0.06, "glass": "iron", "surround": 0.25, "head": 1.0},
+  "cream": {"wall": "lime", "frame": "iron", "trim": "lime", "reveal": "lime", "depth": 0.3, "lift": 0.9, "mull": 1, "trans": 2, "sill": 0.1, "bar": 0.07, "sash": 0.07, "proud": 0.06, "spandrel": "lime", "lintel": 0},
+  "glass3": {"wall": "darkstone", "frame": "iron", "trim": "lime", "reveal": "lime", "depth": 0.4, "lift": 0.9, "mull": 2, "trans": 1, "sill": 0.1, "bar": 0.1, "sash": 0.1, "proud": 0.06, "surround": 0.25, "lintel": 0.35},
+  "door": {"wall": "lime", "frame": "iron", "trim": "lime", "reveal": "lime", "depth": 0.3, "lift": 0.9, "mull": 1, "trans": 0, "sill": 0, "bar": 0.12, "sash": 0.1, "proud": 0.06}
+ },
+ "defaults": {"roof": "flat", "wall": "darkstone", "roof_mat": "flat", "coping": "lime", "floor": 0.45, "cover": 0.0},
+ "wings": [
+  {
+   "id": "front",
+   "rect": [15.15, 4.0, 40.15, 11.0],
+   "eave": 8.9,
+   "style": "front",
+   "parapet": 1.1,
+   "roof_mat": "concrete"
+  },
+  {
+   "id": "pavW",
+   "rect": [3.55, 0, 15.15, 9.5],
+   "eave": 14.3,
+   "style": "pav",
+   "parapet": 0.8
+  },
+  {
+   "id": "pavE",
+   "rect": [40.15, 0, 51.75, 9.5],
+   "eave": 14.3,
+   "style": "pav",
+   "parapet": 0.8
+  },
+  {
+   "id": "towW",
+   "rect": [0, 9.5, 8.0, 17.5],
+   "eave": 20.8,
+   "style": "tower",
+   "parapet": 1.3
+  },
+  {
+   "id": "towE",
+   "rect": [47.3, 9.5, 55.3, 17.5],
+   "eave": 20.8,
+   "style": "tower",
+   "parapet": 1.3
+  },
+  {
+   "id": "fillW",
+   "rect": [8.0, 9.5, 15.15, 11.0],
+   "eave": 14.3,
+   "style": "pav",
+   "parapet": 0.8
+  },
+  {
+   "id": "fillE",
+   "rect": [40.15, 9.5, 47.3, 11.0],
+   "eave": 14.3,
+   "style": "pav",
+   "parapet": 0.8
+  },
+  {
+   "id": "core",
+   "rect": [8.0, 11.0, 47.3, 17.5],
+   "eave": 14.0,
+   "style": "core",
+   "parapet": 1.3
+  },
+  {
+   "id": "body",
+   "rect": [0, 17.5, 55.3, 42.4],
+   "eave": 14.0,
+   "style": "body",
+   "parapet": 1.0
+  },
+  {
+   "id": "wingW",
+   "rect": [-16.5, 26.6, 0, 42.4],
+   "eave": 14.0,
+   "style": "body",
+   "parapet": 1.0
+  },
+  {
+   "id": "wingE",
+   "rect": [55.3, 26.6, 75.5, 42.4],
+   "eave": 14.0,
+   "style": "body",
+   "parapet": 1.0
+  }
+ ],
+ "layout": {"c": 27.65, "pitch": 4.0, "hc": 12.5, "f0": 0.45, "fv": 4.0, "tv": 11.0, "t0": 9.5, "t1": 17.5, "tip": 25.6},
+ "scale_figures": [
+  [34.15, -2.6],
+  [19.15, -2.4],
+  [-4.0, 10.2]
+ ],
+ "surfaces": [
+  {
+   "kind": "brickpad",
+   "name": "Vic Maggitti Hall forecourt",
+   "poly": [
+    [15.149999999999999, -8],
+    [40.15, -8],
+    [40.15, 4.0],
+    [15.149999999999999, 4.0]
+   ]
+  },
+  {
+   "kind": "brickpad",
+   "name": "Vic Maggitti Hall west entrance",
+   "poly": [
+    [-8, 9.5],
+    [0, 9.5],
+    [0, 17.5],
+    [-8, 17.5]
+   ]
+  }
+ ],
+ "top": [258, -63, 48],
+ "views": {
+  "front": {
+   "eye": [9, -35, 3.5],
+   "at": [27.5, 4, 11.0],
+   "fov": 0.9
+  },
+  "rear": {
+   "eye": [-34, 16, 4.0],
+   "at": [0, 14, 11.5],
+   "fov": 0.85
+  },
+  "walkup": {
+   "eye": [27.65, -7.5, "g"],
+   "at": [27.65, 4, 4.8],
+   "fov": 0.95
+  },
+  "closeup": {
+   "eye": [-5.5, 13.5, 2.0],
+   "at": [0, 13.5, 4.8],
+   "fov": 1.05
+  }
+ },
+ "record_sources": ["https://www.o-n.com/projects/villanova-universityfalvey-library-at-vicmaggitti-hall/", "https://www.villanova.edu/university/media/press-releases/2026/vmhfacts.html", "https://www.pci.org/PCI/PCI/Project_Resources/Project_Profile/Project_Profile_Details.aspx?ID=279498", "fix8 rebuild: docs/refs/fix8_buildings_ledger.md"]
+}

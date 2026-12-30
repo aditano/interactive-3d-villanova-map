@@ -1,0 +1,161 @@
+{
+ "slug": "connelly",
+ "id": 23547547,
+ "name": "Connelly Center",
+ "frame": {"ox": 280.0, "oz": 27.1, "deg": 26.69},
+ "base": -3.27,
+ "skirt": 4.31,
+ "keep_footprint": true,
+ "footprint": [
+  {"x": 241.63, "z": 29.81},
+  {"x": 227.0, "z": 22.46},
+  {"x": 242.19, "z": -7.78},
+  {"x": 257.13, "z": -0.29},
+  {"x": 259.64, "z": -5.29},
+  {"x": 270.63, "z": 0.23},
+  {"x": 268.06, "z": 5.37},
+  {"x": 295.62, "z": 19.21},
+  {"x": 294.58, "z": 21.3},
+  {"x": 301.47, "z": 24.76},
+  {"x": 309.2, "z": 9.38},
+  {"x": 332.99, "z": 21.35},
+  {"x": 312.52, "z": 62.05},
+  {"x": 288.74, "z": 50.08},
+  {"x": 291.01, "z": 45.56},
+  {"x": 284.58, "z": 42.32},
+  {"x": 284.2, "z": 43.06},
+  {"x": 271.09, "z": 36.48},
+  {"x": 264.54, "z": 49.52},
+  {"x": 249.64, "z": 42.03},
+  {"x": 256.18, "z": 29.02},
+  {"x": 244.88, "z": 23.34},
+  {"x": 241.63, "z": 29.81}
+ ],
+ "lidar": {"source": "USGS 3DEP lidar, flown 2015-04-15", "abs_minus_model": 140.4, "ground_front": 140.4, "ground_rear": 135.5, "eave": 144.5, "ridge": 149.3, "east_roof": 144.5, "link_roof": 143.1, "chimney": 151.5, "note": "The map terrain is levelled here, so heights follow the front plaza exposure."},
+ "height": 9.1,
+ "family": "stone",
+ "styles": {
+  "shop": {"wall": "concrete", "frame": "wood", "trim": "lime", "reveal": "wood", "depth": 0.35, "lift": 0.5, "mull": 2, "trans": 1, "sill": 0.08, "bar": 0.1, "sash": 0.1},
+  "door": {"like": "shop", "wall": "panel", "reveal": "panel", "depth": 0.2, "mull": 3, "trans": 0, "sill": 0},
+  "tall": {"like": "shop", "depth": 0.6, "mull": 3, "trans": 2, "reveal": "concrete"}
+ },
+ "defaults": {"wall": "concrete", "roof": "flat", "roof_mat": "pale", "coping": "zinc"},
+ "wings": [
+  {
+   "id": "bay1",
+   "rect": [-47.400000000000006, -17.0, -33.5, 12.2],
+   "eave": 4.3,
+   "rise": 4.8,
+   "roof": "none",
+   "axis": "v",
+   "style": "bay",
+   "span": [-48.2, -33.5],
+   "roof_v": [-20.2, 14.0]
+  },
+  {
+   "id": "bay2",
+   "rect": [-33.5, -10.6, -18.8, 12.2],
+   "eave": 4.3,
+   "rise": 4.8,
+   "roof": "none",
+   "axis": "v",
+   "style": "bay",
+   "span": [-33.5, -18.8],
+   "roof_v": [-13.0, 14.0]
+  },
+  {
+   "id": "bay3",
+   "rect": [-18.8, -24.0, -4.1, 12.2],
+   "eave": 4.3,
+   "rise": 4.8,
+   "roof": "none",
+   "axis": "v",
+   "style": "bay",
+   "span": [-18.8, -4.1],
+   "roof_v": [-27.6, 14.0]
+  },
+  {
+   "id": "bay4",
+   "rect": [-4.1, -10.0, 9.799999999999999, 12.2],
+   "eave": 4.3,
+   "rise": 4.8,
+   "roof": "none",
+   "axis": "v",
+   "style": "bay",
+   "span": [-4.1, 10.6],
+   "roof_v": [-12.6, 14.0]
+  },
+  {
+   "id": "back",
+   "rect": [-32.5, 12.2, -21, 19.6],
+   "eave": 3.6,
+   "parapet": 0.4,
+   "style": "link"
+  },
+  {
+   "id": "link",
+   "rect": [9.8, -11.6, 18.3, 11.8],
+   "eave": 3.8,
+   "parapet": 0.4,
+   "style": "link"
+  },
+  {
+   "id": "east",
+   "rect": [18.3, -17.0, 44.8, 28.0],
+   "eave": 6.4,
+   "parapet": 0.7,
+   "style": "east"
+  }
+ ],
+ "stacks": [
+  [-40.8, -15.0],
+  [-11.4, -5.0]
+ ],
+ "skylight": [-15.4, -3.2, -7.5, 4.0],
+ "scale_figures": [
+  [-24, -15],
+  [-14, -28.5],
+  [-30, 17]
+ ],
+ "top": [278, 26, 50],
+ "surfaces": [
+  {
+   "kind": "brickpad",
+   "name": "Connelly Center entrance plaza",
+   "poly": [
+    [-58, -30],
+    [-48, -36],
+    [-6, -37],
+    [14, -30],
+    [16, -22],
+    [10, -11],
+    [-47, -11],
+    [-47, 8],
+    [-58, 6]
+   ]
+  }
+ ],
+ "views": {
+  "front": {
+   "eye": [-62, -62, 22],
+   "at": [-8, -6, 3],
+   "fov": 0.85
+  },
+  "rear": {
+   "eye": [22, 48, 5],
+   "at": [-18, 12, 4],
+   "fov": 0.9
+  },
+  "walkup": {
+   "eye": [-26.5, -31, "g"],
+   "at": [-26.2, -11, 4.2],
+   "fov": 0.95
+  },
+  "closeup": {
+   "eye": [-24, -40, "g"],
+   "at": [-11.5, -24, 4.3],
+   "fov": 0.85
+  }
+ },
+ "record_sources": ["USGS 3DEP lidar 2015-04-15 (roof heights)", "DVRPC 2025 orthophoto", "fix8 buildings: docs/refs/fix8_buildings_ledger.md"]
+}

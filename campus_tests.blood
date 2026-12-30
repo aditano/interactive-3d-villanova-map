@@ -510,7 +510,9 @@ test "fix8 rebuilds carry recessed windows and keep SAC courtyards open" {
             }
         }
         // Every rebuilt building has a style record followed by recessed bays.
+        assert bv.wings[0].wall == 11.0
         let rebuilt: u64 = 0
+        let all = mesh_new()
         for k in 0..campus.buildings.len() {
             let .Some(o) = campus.buildings.get_view(k) else { continue }
             if o.wings.len() == 0 { continue }
@@ -521,12 +523,17 @@ test "fix8 rebuilds carry recessed windows and keep SAC courtyards open" {
             let bays: u64 = 0
             let j: u64 = 0
             while j + 11 < p.len() {
-                if p[j] > 12.5 && p[j] < 13.5 { bays += 1 }
+                if (p[j] > 12.5 && p[j] < 13.5) || (p[j] > 22.5 && p[j] < 23.5) { bays += 1 }
                 j += 12
             }
             assert bays > 0
+            let before = all.indices.len()
+            emit_wings(mut all, o, (k + 1).to_f32())
+            assert all.indices.len() - before < 3 * 32000
         }
         assert rebuilt >= 1
+        // The wasm mesh has no phone LOD: keep all rebuilds under ~150k triangles.
+        assert all.indices.len() < 3 * 150000
         let m = mesh_new()
         emit_wings(mut m, bv, (i + 1).to_f32())
         assert m.indices.len() > 3000
