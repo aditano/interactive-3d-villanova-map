@@ -6,6 +6,9 @@ pub struct WalkGraph {
     pub xs: Vec<f32>
     pub zs: Vec<f32>
     pub building_nodes: Vec<u32>
+    pub edges: Vec<GraphEdge>
+    /// Whether each node belongs to the main connected component.
+    pub live: Vec<bool>
 }
 
 pub struct RouteResult {
@@ -37,29 +40,130 @@ pub fn walk_graph_from_data(data: GraphData) -> WalkGraph fails { graph.Error } 
         let b = graph.NodeId { raw: e.b }
         let _ = g.add_edge(a, b, e.cm)?
     }
+    let live: Vec<bool> = Vec.filled<bool>(n, false)
+    if data.building_nodes.len() > 0 {
+        let reach = g.bfs(graph.NodeId { raw: data.building_nodes[0] })?
+        for nid in reach.view_of() {
+            live[nid.index()] = true
+        }
+    }
     WalkGraph {
         g: move g,
+        edges: data.edges.clone(),
+        live: move live,
         xs: move xs,
         zs: move zs,
         building_nodes: data.building_nodes.clone(),
     }
 }
 
+/// Walking speed used for every time estimate (metres per second).
+pub const WALK_SPEED_MPS: f32 = 1.4
+/// Furthest a free start point may be from a path before it counts as off campus.
+pub const MAX_SNAP_M: f32 = 150.0
+
+pub fn walk_minutes(distance_m: f32) -> f32 {
+    distance_m / WALK_SPEED_MPS / 60.0
+}
+
+/// A* over the walk graph with a straight-line heuristic in centimetres.
+pub fn astar_nodes(wg: WalkGraph, start: u32, goal: u32) -> Option<graph.PathU64> fails { graph.Error } {
+    let gx = wg.xs[goal.to_u64()]
+    let gz = wg.zs[goal.to_u64()]
+    let h: Vec<u64> = Vec.with_capacity<u64>(wg.xs.len())
+    loop (i: u64 = 0) {
+        if i >= wg.xs.len() {
+            break
+        }
+        let dx = wg.xs[i] - gx
+        let dz = wg.zs[i] - gz
+        // Slightly under the true length so rounded edge costs stay admissible.
+        h.push((std.f32.sqrt(dx * dx + dz * dz) * 98.0).to_u64())
+        continue(i + 1)
+    }
+    let hv = h.view_of()
+    wg.g.astar_u64(graph.NodeId { raw: start }, graph.NodeId { raw: goal }, { node => hv[node.index()] })?
+}
+
 pub fn route_between_buildings(wg: WalkGraph, from_bi: u64, to_bi: u64) -> Option<RouteResult> fails { graph.Error } {
     if from_bi >= wg.building_nodes.len() || to_bi >= wg.building_nodes.len() {
         return .None
     }
-    let start = graph.NodeId { raw: wg.building_nodes[from_bi] }
-    let goal = graph.NodeId { raw: wg.building_nodes[to_bi] }
-    let path = wg.g.dijkstra_u64_to(start, goal)?
+    let path = astar_nodes(wg, wg.building_nodes[from_bi], wg.building_nodes[to_bi])?
     let .Some(p) = path else { return .None }
+    .Some(route_result(wg, p, .None))
+}
+
+@derive(Copy, Eq, Show)
+pub struct PathSnap {
+    pub at: Pt2
+    pub a: u32
+    pub b: u32
+    pub gap_m: f32
+}
+
+/// Closest point on any reachable edge of the walk graph.
+pub fn snap_to_path(wg: WalkGraph, q: Pt2) -> Option<PathSnap> {
+    let best = PathSnap { at: q, a: 0, b: 0, gap_m: 1.0e12 }
+    for e in wg.edges.view_of() {
+        let ia = e.a.to_u64()
+        let ib = e.b.to_u64()
+        if !wg.live[ia] {
+            continue
+        }
+        let ax = wg.xs[ia]
+        let az = wg.zs[ia]
+        let ex = wg.xs[ib] - ax
+        let ez = wg.zs[ib] - az
+        let l2 = ex * ex + ez * ez
+        if l2 < 1.0e-4 {
+            continue
+        }
+        let t = std.num.clamp(((q.x - ax) * ex + (q.z - az) * ez) / l2, 0.0, 1.0)
+        let px = ax + ex * t
+        let pz = az + ez * t
+        let d = std.f32.sqrt((px - q.x) * (px - q.x) + (pz - q.z) * (pz - q.z))
+        if d < best.gap_m {
+            best = PathSnap { at: Pt2 { x: px, z: pz }, a: e.a, b: e.b, gap_m: d }
+        }
+    }
+    if best.gap_m > MAX_SNAP_M { .None } else { .Some(best) }
+}
+
+pub fn route_from_point(wg: WalkGraph, q: Pt2, to_bi: u64) -> Option<RouteResult> fails { graph.Error } {
+    if to_bi >= wg.building_nodes.len() {
+        return .None
+    }
+    let .Some(snap) = snap_to_path(wg, q) else { return .None }
+    let goal = wg.building_nodes[to_bi]
+    let pa = Pt2 { x: wg.xs[snap.a.to_u64()], z: wg.zs[snap.a.to_u64()] }
+    let pb = Pt2 { x: wg.xs[snap.b.to_u64()], z: wg.zs[snap.b.to_u64()] }
+    let .Some(ra) = astar_nodes(wg, snap.a, goal)? else { return .None }
+    let .Some(rb) = astar_nodes(wg, snap.b, goal)? else { return .None }
+    let ca = ra.cost.to_f32() / 100.0 + segment_len(snap.at, pa)
+    let cb = rb.cost.to_f32() / 100.0 + segment_len(snap.at, pb)
+    if ca <= cb {
+        .Some(route_result(wg, ra, .Some(snap.at)))
+    } else {
+        .Some(route_result(wg, rb, .Some(snap.at)))
+    }
+}
+
+priv fn route_result(wg: WalkGraph, p: graph.PathU64, lead: Option<Pt2>) -> RouteResult {
     let node_indices: Vec<u32> = []
     let raw_pts: Vec<Pt2> = []
+    if lead is .Some(l) {
+        raw_pts.push(l)
+    }
     for nid in p.nodes.view_of() {
         let idx = nid.raw
         node_indices.push(idx)
         let i = idx.to_u64()
-        raw_pts.push(Pt2 { x: wg.xs[i], z: wg.zs[i] })
+        let q = Pt2 { x: wg.xs[i], z: wg.zs[i] }
+        if raw_pts.len() == 1 && segment_len(raw_pts[0], q) < 0.5 {
+            continue
+        }
+        raw_pts.push(q)
     }
     let pts = simplify_path(raw_pts.view_of(), 3.5)
     let (steps, step_sum) = turn_by_turn(pts.view_of())
@@ -67,16 +171,15 @@ pub fn route_between_buildings(wg: WalkGraph, from_bi: u64, to_bi: u64) -> Optio
     // Prefer geometric path length; graph cost is a sanity upper bound.
     let graph_m = p.cost.to_f32() / 100.0
     let use_m = if distance_m > 1.0 { distance_m } else { graph_m }
-    let minutes = use_m / 84.0
-    .Some(RouteResult {
+    RouteResult {
         cost_cm: p.cost,
         node_indices: move node_indices,
         pts: move pts,
         steps: move steps,
         distance_m: use_m,
-        minutes: minutes,
+        minutes: walk_minutes(use_m),
         step_distance_sum_m: step_sum,
-    })
+    }
 }
 
 pub fn path_length_m(pts: [Pt2]) -> f32 {
@@ -279,9 +382,10 @@ priv fn push_leg(mut steps: Vec<str>, mut sum: f32, pts: [Pt2], from: u64, to: u
         steps.push("Head out and continue ${meters} m.")
         return
     }
-    if cross > 0.0 && std.f32.abs(cross) > 4.0 {
+    // +Z points south, so a positive cross product is a right turn.
+    if cross < 0.0 && std.f32.abs(cross) > 4.0 {
         steps.push("Turn left and continue ${meters} m.")
-    } else if cross < 0.0 && std.f32.abs(cross) > 4.0 {
+    } else if cross > 0.0 && std.f32.abs(cross) > 4.0 {
         steps.push("Turn right and continue ${meters} m.")
     } else if dot < 0.0 {
         steps.push("Continue ${meters} m.")

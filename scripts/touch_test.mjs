@@ -1,0 +1,159 @@
+#!/usr/bin/env node
+/** Phone touch checks: only real taps select, and every way out deselects. */
+import fs from "node:fs";
+import { chromium } from "../.tools/node_modules/playwright/index.mjs";
+
+const BASE = process.env.MAP_BASE || "http://127.0.0.1:8790/interactive-3d-villanova-map/";
+const campus = JSON.parse(fs.readFileSync(new URL("../data/campus.min.json", import.meta.url), "utf8"));
+
+const failures = [];
+function check(cond, msg) {
+  console.log(`${cond ? "ok  " : "FAIL"} ${msg}`);
+  if (!cond) failures.push(msg);
+}
+
+// Mendel Science Center sits on the north edge of the open Mendel Field.
+const target = campus.buildings.findIndex((b) => b.name === "Mendel Science Center");
+const B = campus.buildings[target];
+const FIELD = { x: -10, z: -150 };
+
+const browser = await chromium.launch({ args: ["--ignore-gpu-blocklist", "--enable-webgl", "--use-gl=swiftshader", "--enable-unsafe-swiftshader"] });
+try {
+  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+  const page = await ctx.newPage();
+  page.setDefaultTimeout(60000);
+  // manual=1 keeps software rendering out of the way of input timing.
+  await page.goto(`${BASE}?date=2024-06-21&time=13:03&quality=low&manual=1`, { waitUntil: "domcontentloaded" });
+  await page.waitForFunction(() => window.__vuViewProj && window.__vuHeightAt);
+  const cdp = await ctx.newCDPSession(page);
+
+  // Explicit timestamps so a slow host cannot turn a quick gesture into a long press.
+  let clock = Date.now() / 1000;
+  const touch = (type, pts, dtMs = 16) => {
+    clock += dtMs / 1000;
+    return cdp.send("Input.dispatchTouchEvent", {
+      type, timestamp: clock,
+      touchPoints: pts.map((p, i) => ({ x: p.x, y: p.y, id: p.id ?? i })),
+    });
+  };
+  const settle = () => page.waitForTimeout(120);
+  const tap = async (p, hold = 60) => {
+    clock += 1;
+    await touch("touchStart", [p]);
+    await touch("touchEnd", [], hold);
+    await settle();
+  };
+  const drag = async (a, b, steps = 5) => {
+    clock += 1;
+    await touch("touchStart", [a]);
+    for (let i = 1; i <= steps; i++) {
+      const t = i / steps;
+      await touch("touchMove", [{ x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t }]);
+    }
+    await touch("touchEnd", []);
+    await settle();
+  };
+  const selected = () => page.evaluate(() => window.__vuSelectedId ?? -1);
+  const sheetOpen = () => page.evaluate(() => !document.getElementById("panel").classList.contains("collapsed"));
+  const screen = (x, y, z) => page.evaluate(([x, y, z]) => {
+    const m = window.__vuViewProj;
+    const Y = y ?? window.__vuHeightAt(x, z);
+    const w = m[3] * x + m[7] * Y + m[11] * z + m[15];
+    const cx = (m[0] * x + m[4] * Y + m[8] * z + m[12]) / w, cy = (m[1] * x + m[5] * Y + m[9] * z + m[13]) / w;
+    return { x: (cx * 0.5 + 0.5) * innerWidth, y: (0.5 - cy * 0.5) * innerHeight };
+  }, [x, y, z]);
+  const onBuilding = () => screen(B.cx, B.ground[0] + B.height * 0.6, B.cz);
+  const onField = () => screen(FIELD.x, null, FIELD.z);
+  const pose = () => page.evaluate(([x, z]) => window.__vuCameraPose(x, z, 0, 1.0, 220), [B.cx - 20, B.cz + 40]);
+  const reset = async () => {
+    await page.evaluate(() => {
+      window.__vuSelectByName("__none__");
+      const p = document.getElementById("panel");
+      if (!p.classList.contains("collapsed")) document.getElementById("sheet-toggle").click();
+    });
+    await pose();
+    await settle();
+  };
+  const selectByTap = async () => {
+    await reset();
+    await tap(await onBuilding());
+    return (await selected()) === target;
+  };
+
+  await reset();
+  let p = await onBuilding();
+  const before = await page.evaluate(() => window.__vuViewProj.join());
+  await drag(p, { x: p.x + 30, y: p.y + 6 });
+  check(before !== (await page.evaluate(() => window.__vuViewProj.join())), "drag moves the camera");
+  check((await selected()) < 0, `drag starting on a building does not select (selected=${await selected()})`);
+
+  await reset();
+  p = await onBuilding();
+  clock += 1;
+  await touch("touchStart", [p]);
+  await touch("touchMove", [{ x: p.x + 20, y: p.y }]);
+  await touch("touchMove", [p]);
+  await touch("touchEnd", []);
+  await settle();
+  check((await selected()) < 0, "drag out and back does not select");
+
+  await reset();
+  await tap(await onBuilding(), 450);
+  check((await selected()) < 0, "long press does not select");
+
+  await reset();
+  p = await onBuilding();
+  clock += 1;
+  await touch("touchStart", [{ ...p, id: 0 }]);
+  await touch("touchStart", [{ ...p, id: 0 }, { x: p.x + 40, y: p.y, id: 1 }]);
+  await touch("touchEnd", [{ ...p, id: 0 }]);
+  await touch("touchEnd", []);
+  await settle();
+  check((await selected()) < 0, "two-finger touch does not select");
+
+  await reset();
+  p = await onBuilding();
+  clock += 1;
+  await touch("touchStart", [{ ...p, id: 0 }, { x: p.x + 40, y: p.y, id: 1 }]);
+  await touch("touchMove", [{ x: p.x - 10, y: p.y, id: 0 }, { x: p.x + 50, y: p.y, id: 1 }]);
+  await touch("touchEnd", []);
+  await settle();
+  check((await selected()) < 0, "pinch does not select");
+
+  check(await selectByTap(), "tap on a building selects it");
+  check(await sheetOpen(), "tap opens the bottom sheet");
+  // Frame the field in the strip of map left above the open sheet.
+  await page.evaluate(([x, z]) => window.__vuCameraPose(x, z + 60, 0, 1.0, 220), [FIELD.x, FIELD.z]);
+  const field = await onField();
+  const onMap = await page.evaluate(({ x, y }) => document.elementFromPoint(x, y)?.id, field);
+  check(onMap === "view", `empty ground is visible above the sheet (${onMap})`);
+  await tap(field);
+  check((await selected()) < 0, "tap on empty ground deselects");
+  check(!(await sheetOpen()), "deselecting closes the sheet");
+
+  await selectByTap();
+  const close = page.locator("#close-details");
+  if (await close.count()) {
+    const r = await close.boundingBox();
+    await tap({ x: r.x + r.width / 2, y: r.y + r.height / 2 });
+  }
+  check((await selected()) < 0, "close button deselects");
+
+  await selectByTap();
+  await page.keyboard.press("Escape");
+  await settle();
+  check((await selected()) < 0, "Escape deselects");
+
+  await selectByTap();
+  const h = await page.locator("#sheet-toggle").boundingBox();
+  const g = { x: h.x + h.width / 2, y: h.y + h.height / 2 };
+  await drag(g, { x: g.x, y: g.y + 120 });
+  check((await selected()) < 0 && !(await sheetOpen()), "swiping the sheet down deselects");
+} finally {
+  await browser.close();
+}
+if (failures.length) {
+  console.error(`${failures.length} touch check(s) failed`);
+  process.exit(1);
+}
+console.log("touch tests passed");

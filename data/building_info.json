@@ -1,0 +1,855 @@
+{
+ "23131431": {
+  "name": "Stanford Hall",
+  "kind": "Residence hall",
+  "summary": "Villanova's largest and tallest residence hall, housing about 520 students. Named for Rev. Edward V. Stanford, OSA, University president from 1932 to 1944.",
+  "year": "1971",
+  "year_label": "Built",
+  "year_source": "https://exhibits.library.villanova.edu/archive/sesquicentennial-celebration-historical-exhibit/1968-1985/good-counsel-hall-1969",
+  "sources": [
+   "https://www.villanova.edu/university/residence-life/residence-halls/stanford-hall.html"
+  ]
+ },
+ "23131435": {
+  "name": "St. Monica Hall",
+  "kind": "Residence hall",
+  "summary": "Four-story twin of St. Katharine Hall, housing 160 students. Named for the mother of St. Augustine.",
+  "year": "1985",
+  "year_label": "Opened",
+  "year_source": "https://www.villanova.edu/university/residence-life/residence-halls/st-monica-hall.html",
+  "sources": [
+   "https://www.villanova.edu/university/residence-life/residence-halls/st-monica-hall.html"
+  ]
+ },
+ "23529504": {
+  "name": "Bartley Hall",
+  "kind": "School of Business",
+  "summary": "Home of the Villanova School of Business, with the Dean's Office, academic departments, program offices, and classrooms.",
+  "year": "",
+  "year_label": "",
+  "year_source": "",
+  "sources": [
+   "https://www.villanova.edu/university/business/about-vsb/contact.html",
+   "https://www.villanova.edu/content/dam/villanova/conferenceservices/documents/Campus%20Map%20and%20Directions%202024.pdf",
+   "https://findingaids.archives.villanova.edu/repositories/2/resources/88"
+  ]
+ },
+ "23529508": {
+  "name": "Mendel Science Center",
+  "kind": "Science center",
+  "summary": "Science teaching and research center named for Gregor Mendel. It houses the Biology Department and two observatories for astrophysics.",
+  "year": "1960",
+  "year_label": "Built",
+  "year_source": "https://www.villanova.edu/university/events/mendel-medal/legacy.html",
+  "sources": [
+   "https://www.villanova.edu/university/events/mendel-medal/legacy.html",
+   "https://www.villanova.edu/university/liberal-arts-sciences/programs/biology.html",
+   "https://www.villanova.edu/university/liberal-arts-sciences/programs/astrophysics-planetary-science/undergraduate-program.html"
+  ],
+  "aliases": [
+   "Mendel Hall"
+  ]
+ },
+ "23529512": {
+  "name": "Falvey Memorial Library",
+  "kind": "Former library",
+  "summary": "Longtime home of Falvey Library, named for Rev. Daniel P. Falvey, OSA. The library moved to Vic Maggitti Hall in October 2026.",
+  "year": "1968",
+  "year_label": "Dedicated",
+  "year_source": "https://library.villanova.edu/about-falvey/overview/falvey-library-history",
+  "sources": [
+   "https://library.villanova.edu/about-falvey/overview/falvey-library-history",
+   "https://www.villanova.edu/university/media/press-releases/2026/vmh.html"
+  ]
+ },
+ "23529521": {
+  "name": "Old Falvey Library",
+  "kind": "Former library",
+  "summary": "Collegiate Gothic building that served as Villanova's library. It houses the Idea Lab of the Institute for Innovation and Entrepreneurship.",
+  "year": "1949",
+  "year_label": "Opened",
+  "year_source": "https://library.villanova.edu/about-falvey/overview/falvey-library-history",
+  "sources": [
+   "https://library.villanova.edu/about-falvey/overview/falvey-library-history",
+   "https://www.villanova.edu/university/events/planning/venue-vu/area-contacts.html"
+  ],
+  "aliases": [
+   "Old Falvey Hall"
+  ]
+ },
+ "23547093": {
+  "name": "Tolentine Hall",
+  "kind": "Academic & administrative building",
+  "summary": "Home of the Offices of the President and the Provost. Originally College Hall, it was rebuilt within its original walls after a fire.",
+  "year": "1929",
+  "year_label": "Rebuilt",
+  "year_source": "https://exhibits.library.villanova.edu/archive/sesquicentennial-celebration-historical-exhibit/1895-1910/new-college-hall-begun-1900",
+  "sources": [
+   "https://exhibits.library.villanova.edu/archive/sesquicentennial-celebration-historical-exhibit/1895-1910/tolentine-hall-originally-called-college-hall-and-later-mendel-hall",
+   "https://www.villanova.edu/content/dam/villanova/conferenceservices/documents/Campus%20Map%20and%20Directions%202024.pdf"
+  ]
+ },
+ "23547271": {
+  "name": "Dougherty Hall",
+  "kind": "Dining hall",
+  "summary": "Villanova's largest full-service dining hall, serving all-you-care-to-eat meals. Café Nova is on the first floor.",
+  "year": "1955",
+  "year_label": "Dedicated",
+  "year_source": "https://digital.library.villanova.edu/Item/vudl:747641",
+  "sources": [
+   "https://www.villanova.edu/university/dining/where-to-eat/dougherty-hall.html",
+   "https://www.villanova.edu/university/dining/where-to-eat/cafe-nova.html"
+  ]
+ },
+ "23547361": {
+  "name": "Vasey Hall",
+  "kind": "College of Professional Studies",
+  "summary": "Hub and community space for graduate and adult learners, home to the College of Professional Studies. Originally the Commerce and Finance Building.",
+  "year": "1930",
+  "year_label": "Built",
+  "year_source": "https://exhibits.library.villanova.edu/archive/sesquicentennial-celebration-historical-exhibit/1920-1932/vasey-hall-built-1930",
+  "sources": [
+   "https://exhibits.library.villanova.edu/archive/sesquicentennial-celebration-historical-exhibit/1920-1932/vasey-hall-built-1930",
+   "https://www.villanova.edu/university/campus-transformation.html",
+   "https://www.villanova.edu/content/dam/villanova/conferenceservices/documents/Campus%20Map%20and%20Directions%202024.pdf"
+  ]
+ },
+ "23547547": {
+  "name": "Connelly Center",
+  "kind": "Student center",
+  "summary": "Known as the \"campus living room,\" this 67,000-square-foot gathering place has lounges, event rooms, a cinema, and dining.",
+  "year": "1980",
+  "year_label": "Dedicated",
+  "year_source": "https://exhibits.library.villanova.edu/archive/sesquicentennial-celebration-historical-exhibit/1968-1985/connelly-center-designed-architects-vincent-g-kling-and-partners",
+  "sources": [
+   "https://www.villanova.edu/university/auxiliary/connelly-center.html"
+  ]
+ },
+ "23547566": {
+  "name": "Alumni Hall",
+  "kind": "Residence hall",
+  "summary": "Residence hall for about 110 students. Its east wing is the oldest structure on campus.",
+  "year": "1848",
+  "year_label": "Built",
+  "year_source": "https://www.villanova.edu/university/residence-life/residence-halls/alumni-hall.html",
+  "sources": [
+   "https://www.villanova.edu/university/residence-life/residence-halls/alumni-hall.html"
+  ]
+ },
+ "23557508": {
+  "name": "Fedigan Hall",
+  "kind": "Residence hall",
+  "summary": "Three-story residence hall for about 116 students, next to Tolentine Hall. Named for former president Rev. John J. Fedigan, OSA.",
+  "year": "1929",
+  "year_label": "Built",
+  "year_source": "https://www.villanova.edu/university/residence-life/residence-halls/fedigan-hall.html",
+  "sources": [
+   "https://www.villanova.edu/university/residence-life/residence-halls/fedigan-hall.html"
+  ]
+ },
+ "23557515": {
+  "name": "St. Katharine Hall",
+  "kind": "Residence hall",
+  "summary": "Four-story twin of St. Monica Hall, housing 160 students. Named for Mother Katharine Mary Drexel.",
+  "year": "1985",
+  "year_label": "Opened",
+  "year_source": "https://www.villanova.edu/university/residence-life/residence-halls/katharine-hall.html",
+  "sources": [
+   "https://www.villanova.edu/university/residence-life/residence-halls/katharine-hall.html"
+  ]
+ },
+ "23764444": {
+  "name": "St. Clare Hall",
+  "kind": "Student apartments",
+  "summary": "West Campus apartment building for upperclassmen, with four residents per apartment. Named for Saint Clare of the Cross of Montefalco.",
+  "year": "2000",
+  "year_label": "Built",
+  "year_source": "https://blog.library.villanova.edu/2015/08/20/class-of-2019-how-theyve-experienced-our-world/",
+  "sources": [
+   "https://www.villanova.edu/university/residence-life/residence-halls/st-clare-hall.html"
+  ]
+ },
+ "24007121": {
+  "name": "McGuire Hall",
+  "kind": "Residence hall",
+  "summary": "Three-story twin of Caughlin Hall, housing 120 students. Named for Rev. Francis X. McGuire, OSA, president from 1944 to 1954.",
+  "year": "1988",
+  "year_label": "Opened",
+  "year_source": "https://www.villanova.edu/university/residence-life/residence-halls/mcguire-hall.html",
+  "sources": [
+   "https://www.villanova.edu/university/residence-life/residence-halls/mcguire-hall.html"
+  ]
+ },
+ "24007125": {
+  "name": "Donahue Hall",
+  "kind": "Dining hall",
+  "summary": "South Campus dining hall, home to The Court at Donahue and the Donahue Market convenience store.",
+  "year": "",
+  "year_label": "",
+  "year_source": "",
+  "sources": [
+   "https://www.villanova.edu/university/dining/where-to-eat/donahue-court.html",
+   "https://www.villanova.edu/university/dining/where-to-eat/donahue-market.html",
+   "https://www.villanova.edu/university/dining/where-to-eat.html"
+  ]
+ },
+ "24007126": {
+  "name": "Good Counsel Hall",
+  "kind": "Residence hall",
+  "summary": "Residence hall for 240 students, originally built to house women after Villanova became coeducational in 1968.",
+  "year": "1969",
+  "year_label": "Built",
+  "year_source": "https://www.villanova.edu/university/residence-life/residence-halls/good-counsel-hall.html",
+  "sources": [
+   "https://www.villanova.edu/university/residence-life/residence-halls/good-counsel-hall.html"
+  ]
+ },
+ "26314841": {
+  "name": "Drosdick Hall",
+  "kind": "College of Engineering",
+  "summary": "Home of the College of Engineering. A 2024 expansion more than doubled the building's size and brought all engineering departments together.",
+  "year": "1998",
+  "year_label": "Dedicated",
+  "year_source": "https://www.villanova.edu/content/dam/villanova/provost/Catalogs/2019-21-ug-coursecatalog.pdf",
+  "sources": [
+   "https://www.villanova.edu/university/strategic-plan/ceer-expansion.html",
+   "https://www.villanova.edu/university/media/press-releases/2024/drosdick-opening.html"
+  ],
+  "aliases": [
+   "Center for Engineering Education and Research",
+   "CEER"
+  ]
+ },
+ "26314863": {
+  "name": "John Barry Hall",
+  "kind": "Naval ROTC building",
+  "summary": "Villanova's Naval ROTC building. It also contains a prayer and meditation room.",
+  "year": "1947",
+  "year_label": "Cornerstone laid",
+  "year_source": "https://exhibits.library.villanova.edu/archive/sesquicentennial-celebration-historical-exhibit/1945-1950/laying-cornerstone-20-september-1947",
+  "sources": [
+   "https://www.villanova.edu/university/mission-ministry/prayer-worship/sacred-spaces.html"
+  ]
+ },
+ "26944735": {
+  "name": "Health Services Building",
+  "kind": "Student health center",
+  "summary": "Houses the Student Health Center and the University Counseling Center at the main campus entrance on Ithan Avenue.",
+  "year": "2002",
+  "year_label": "Built",
+  "year_source": "https://blog.library.villanova.edu/2015/08/20/class-of-2019-how-theyve-experienced-our-world/",
+  "sources": [
+   "https://www.villanova.edu/university/health-services/health-center.html",
+   "https://www.villanova.edu/university/contact-us.html"
+  ]
+ },
+ "26944736": {
+  "name": "Sullivan Hall",
+  "kind": "Residence hall",
+  "summary": "Residence hall for about 400 students that forms part of \"the Quad\" with Sheehan Hall. Named for Rev. Mortimer A. Sullivan, OSA.",
+  "year": "1954",
+  "year_label": "Built",
+  "year_source": "https://www.villanova.edu/university/residence-life/residence-halls/sullivan-hall.html",
+  "sources": [
+   "https://www.villanova.edu/university/residence-life/residence-halls/sullivan-hall.html"
+  ]
+ },
+ "26944737": {
+  "name": "Sheehan Hall",
+  "kind": "Residence hall",
+  "summary": "Residence hall for about 400 students that forms part of \"the Quad\" with Sullivan Hall. Named for Rev. John T. Sheehan.",
+  "year": "1957",
+  "year_label": "Built",
+  "year_source": "https://www.villanova.edu/university/residence-life/residence-halls/sheehan-hall.html",
+  "sources": [
+   "https://www.villanova.edu/university/residence-life/residence-halls/sheehan-hall.html"
+  ]
+ },
+ "27030845": {
+  "name": "Austin Hall",
+  "kind": "Residence hall",
+  "summary": "Residence hall for about 90 students, with the Office of Undergraduate Admission on the ground floor. Its east wing held the library until 1949.",
+  "year": "1924",
+  "year_label": "Completed",
+  "year_source": "https://exhibits.library.villanova.edu/archive/sesquicentennial-celebration-historical-exhibit/1920-1932/austin-hall",
+  "sources": [
+   "https://www.villanova.edu/university/residence-life/residence-halls/austin-hall.html"
+  ]
+ },
+ "27030931": {
+  "name": "Moriarty Hall",
+  "kind": "Residence hall",
+  "summary": "Residence hall for 46 students on Lancaster Avenue, across from St. Thomas of Villanova Church. Named for former president Rev. Patrick Moriarty, OSA.",
+  "year": "",
+  "year_label": "",
+  "year_source": "",
+  "sources": [
+   "https://www.villanova.edu/university/residence-life/residence-halls/moriarty-hall.html"
+  ],
+  "aliases": [
+   "Moriarity Hall"
+  ]
+ },
+ "27896183": {
+  "name": "Jackson Hall",
+  "kind": "Student apartments",
+  "summary": "West Campus apartment building for upperclassmen, with four residents per apartment. Named for Rev. Owen Raymond Jackson, OSA, co-founder of the Center for Peace and Justice.",
+  "year": "2000",
+  "year_label": "Built",
+  "year_source": "https://blog.library.villanova.edu/2015/08/20/class-of-2019-how-theyve-experienced-our-world/",
+  "sources": [
+   "https://www.villanova.edu/university/residence-life/residence-halls/jackson-hall.html"
+  ]
+ },
+ "27896227": {
+  "name": "Picotte Hall at Dundale",
+  "kind": "Administrative building",
+  "summary": "Former Dundale mansion on West Campus. It houses the Office of the Vice President and General Counsel and a first-floor event space.",
+  "year": "1890",
+  "year_label": "Designed",
+  "year_source": "https://exhibits.library.villanova.edu/archive/sesquicentennial-celebration-historical-exhibit/1985-1992/dundale-1979-part-former-morris-estate",
+  "sources": [
+   "https://www.villanova.edu/villanova/generalcounsel.html",
+   "https://www.villanova.edu/university/events/planning/venue-vu/area-contacts.html",
+   "https://radnorhistory.org/survey/survey.php"
+  ]
+ },
+ "27896232": {
+  "name": "Rudolph Hall",
+  "kind": "Student apartments",
+  "summary": "West Campus apartment building for upperclassmen, with four residents per apartment. Named for Jane Rudolph, who sold the Belle-Air estate to the Augustinians in 1841.",
+  "year": "1994",
+  "year_label": "Dedicated",
+  "year_source": "https://digital.library.villanova.edu/Item/vudl:655514",
+  "sources": [
+   "https://www.villanova.edu/university/residence-life/residence-halls/rudolph-hall.html"
+  ]
+ },
+ "27896234": {
+  "name": "Welsh Hall",
+  "kind": "Student apartments",
+  "summary": "West Campus apartment building for upperclassmen, with four residents per apartment. Named for Rev. Robert J. Welsh, OSA, University president from 1967 to 1971.",
+  "year": "1994",
+  "year_label": "Dedicated",
+  "year_source": "https://digital.library.villanova.edu/Item/vudl:655514",
+  "sources": [
+   "https://www.villanova.edu/university/residence-life/residence-halls/welsh-hall.html"
+  ]
+ },
+ "27925432": {
+  "name": "Simpson Hall",
+  "kind": "Residence hall",
+  "summary": "Villanova's smallest residence hall, a former private home housing about 30 students. Named for benefactor William Simpson.",
+  "year": "",
+  "year_label": "",
+  "year_source": "",
+  "sources": [
+   "https://www.villanova.edu/university/residence-life/residence-halls/simpson-hall.html"
+  ]
+ },
+ "27925454": {
+  "name": "Caughlin Hall",
+  "kind": "Residence hall",
+  "summary": "Three-story twin of McGuire Hall, housing 120 students in double rooms.",
+  "year": "1988",
+  "year_label": "Opened",
+  "year_source": "https://www.villanova.edu/university/residence-life/residence-halls/caughlin-hall.html",
+  "sources": [
+   "https://www.villanova.edu/university/residence-life/residence-halls/caughlin-hall.html"
+  ]
+ },
+ "27925504": {
+  "name": "Finneran Pavilion",
+  "kind": "Basketball arena",
+  "summary": "Home of Villanova men's and women's basketball, seating 6,501. The arena reopened in 2018 after a $65 million renovation.",
+  "year": "1986",
+  "year_label": "Opened",
+  "year_source": "https://villanova.com/sports/2024/8/5/finneran-pavilion.aspx",
+  "sources": [
+   "https://villanova.com/sports/2024/8/5/finneran-pavilion.aspx"
+  ]
+ },
+ "28355173": {
+  "name": "Vic Maggitti Hall",
+  "kind": "Library",
+  "summary": "150,000-square-foot home of Falvey Library, combining library resources, study spaces, and academic support services.",
+  "year": "2026",
+  "year_label": "Opened",
+  "year_source": "https://www.villanova.edu/university/media/press-releases/2026/vmh.html",
+  "sources": [
+   "https://www.villanova.edu/university/media/press-releases/2026/vmh.html",
+   "https://www.villanova.edu/university/strategic-plan/vic-maggitti-hall.html"
+  ]
+ },
+ "28355186": {
+  "name": "Gallen Hall",
+  "kind": "Student apartments",
+  "summary": "West Campus apartment building for upperclassmen, with four residents per apartment. Named for Rev. Lawrence Gallen, OSA, biologist and former vice president for academic affairs.",
+  "year": "2000",
+  "year_label": "Built",
+  "year_source": "https://blog.library.villanova.edu/2015/08/20/class-of-2019-how-theyve-experienced-our-world/",
+  "sources": [
+   "https://www.villanova.edu/university/residence-life/residence-halls/gallen-hall.html"
+  ]
+ },
+ "28457376": {
+  "name": "St. Thomas of Villanova Monastery",
+  "kind": "Monastery",
+  "summary": "Home to more than 60 Augustinian friars. Its Augustinian Heritage Room traces the history of the order in the United States.",
+  "year": "1934",
+  "year_label": "Completed",
+  "year_source": "https://exhibits.library.villanova.edu/archive/sesquicentennial-celebration-historical-exhibit/1920-1932/saint-thomas-villanova-monastery",
+  "sources": [
+   "https://www.villanova.edu/university/mission-ministry/prayer-worship/sacred-spaces.html"
+  ]
+ },
+ "28800392": {
+  "name": "Moulden Hall",
+  "kind": "Student apartments",
+  "summary": "West Campus apartment building for upperclassmen. Named for William and Julia Moulden, an African-American couple who helped build the first chapel.",
+  "year": "1994",
+  "year_label": "Dedicated",
+  "year_source": "https://digital.library.villanova.edu/Item/vudl:655514",
+  "sources": [
+   "https://www.villanova.edu/university/residence-life/residence-halls/moulden-hall.html"
+  ]
+ },
+ "28800398": {
+  "name": "Klekotka Hall",
+  "kind": "Student apartments",
+  "summary": "West Campus apartment building for upperclassmen, with four residents per apartment. Named for Rev. John A. Klekotka, OSA, president from 1959 to 1965.",
+  "year": "1994",
+  "year_label": "Dedicated",
+  "year_source": "https://digital.library.villanova.edu/Item/vudl:655514",
+  "sources": [
+   "https://www.villanova.edu/university/residence-life/residence-halls/klekotka-hall.html"
+  ]
+ },
+ "28800407": {
+  "name": "Farley Hall",
+  "kind": "Student apartments",
+  "summary": "West Campus apartment building for upperclassmen with a basement fitness center. Named for Marguerite M. Farley, a former chair of Communication.",
+  "year": "2000",
+  "year_label": "Built",
+  "year_source": "https://blog.library.villanova.edu/2015/08/20/class-of-2019-how-theyve-experienced-our-world/",
+  "sources": [
+   "https://www.villanova.edu/university/residence-life/residence-halls/farley-hall.html"
+  ]
+ },
+ "28807365": {
+  "name": "Farrell Hall",
+  "kind": "Administrative building",
+  "summary": "Administrative building that formerly housed the Department of Public Safety, which is now in Garey Hall.",
+  "year": "",
+  "year_label": "",
+  "year_source": "",
+  "sources": [
+   "https://www.villanova.edu/university/public-safety/reports-policies/annual-security-fire-safety-report-2024.html",
+   "https://www.villanova.edu/content/dam/villanova/hr/documents/quick_resource_guide.pdf",
+   "https://www.villanova.edu/university/public-safety/about.html"
+  ]
+ },
+ "28807367": {
+  "name": "Geraghty Hall",
+  "kind": "Administrative building",
+  "summary": "Administrative building named for Augustinian provincial Rev. Martin J. Geraghty, OSA. It has housed the offices of Villanova Magazine.",
+  "year": "",
+  "year_label": "",
+  "year_source": "",
+  "sources": [
+   "https://www.villanova.edu/university/public-safety/reports-policies/annual-security-fire-safety-report-2024.html",
+   "https://blog.library.villanova.edu/2016/02/10/the-830-things-to-know-before-you-go-210-2/",
+   "https://www.villanova.edu/vu/magazine/about.html"
+  ]
+ },
+ "28807377": {
+  "name": "Stone Hall",
+  "kind": "Administrative building",
+  "summary": "Home of the Environmental Health & Safety office, which promotes a healthy and safe campus environment.",
+  "year": "",
+  "year_label": "",
+  "year_source": "",
+  "sources": [
+   "https://www.villanova.edu/villanova/fmo/ehs.html"
+  ]
+ },
+ "28807390": {
+  "name": "Griffin Hall",
+  "kind": "Administrative building",
+  "summary": "Former Alumni House, renamed in honor of Rev. James H. Griffin, OSA, president from 1926 to 1932. It has housed University Communication offices.",
+  "year": "",
+  "year_label": "",
+  "year_source": "",
+  "sources": [
+   "https://www.villanova.edu/content/dam/villanova/ucomm/documents/VM_Spring2012.pdf",
+   "https://www.villanova.edu/university/public-safety/reports-policies/annual-security-fire-safety-report-2024.html"
+  ],
+  "aliases": [
+   "Alumni House"
+  ]
+ },
+ "28807398": {
+  "name": "Technology Services Building",
+  "kind": "Administrative building",
+  "summary": "Now called Kintsuba Hall. This building on Lancaster Avenue houses the Bursar's Office and the Office of Financial Assistance.",
+  "year": "",
+  "year_label": "",
+  "year_source": "",
+  "sources": [
+   "https://www.villanova.edu/university/financial-affairs/bursar.html",
+   "https://www.villanova.edu/university/office-of-financial-assistance.html"
+  ]
+ },
+ "28807481": {
+  "name": "Delurey Hall",
+  "kind": "Residence hall",
+  "summary": "Residence hall for 80 students next to Drosdick Hall. Named for Rev. Lawrence A. Delurey, OSA, president from 1895 to 1910.",
+  "year": "",
+  "year_label": "",
+  "year_source": "",
+  "sources": [
+   "https://www.villanova.edu/university/residence-life/residence-halls/delurey-hall.html"
+  ]
+ },
+ "28807482": {
+  "name": "Military Sciences Building",
+  "kind": "Campus building",
+  "summary": "Campus building that has served as the office of Villanova's Military Science (Army ROTC) program.",
+  "year": "",
+  "year_label": "",
+  "year_source": "",
+  "sources": [
+   "https://www.villanova.edu/content/dam/villanova/artsci/ous/clashandbook/2018-2019%20Enchiridion.pdf",
+   "https://www.villanova.edu/content/dam/villanova/conferenceservices/documents/Campus%20Map%20and%20Directions%202024.pdf"
+  ]
+ },
+ "28807485": {
+  "name": "O'Dwyer Hall",
+  "kind": "Residence hall",
+  "summary": "Residence hall for 50 to 70 students on the southwestern edge of campus. Named for Rev. John P. O'Dwyer, Villanova's first president.",
+  "year": "",
+  "year_label": "",
+  "year_source": "",
+  "sources": [
+   "https://www.villanova.edu/university/residence-life/residence-halls/odwyer-hall.html"
+  ]
+ },
+ "28807527": {
+  "name": "Middleton Hall",
+  "kind": "Administrative building",
+  "summary": "Houses Villanova's Research Administration offices. Named for Rev. Thomas C. Middleton, OSA, the college's first librarian.",
+  "year": "",
+  "year_label": "",
+  "year_source": "",
+  "sources": [
+   "https://www.villanova.edu/university/research-scholarship/research-administration.html",
+   "https://library.villanova.edu/about-falvey/overview/falvey-library-history"
+  ]
+ },
+ "29007841": {
+  "name": "Facilities Management Building",
+  "kind": "Facilities building",
+  "summary": "Building for Facilities Management, the office responsible for maintaining, repairing, and building University facilities and grounds.",
+  "year": "",
+  "year_label": "",
+  "year_source": "",
+  "sources": [
+   "https://www.villanova.edu/content/dam/villanova/conferenceservices/documents/Campus%20Map%20and%20Directions%202024.pdf",
+   "https://www.villanova.edu/villanova/fmo.html"
+  ]
+ },
+ "29007904": {
+  "name": "Faris Structural Engineering Teaching and Research Laboratory",
+  "kind": "Engineering laboratory",
+  "summary": "Civil and Environmental Engineering lab for full-scale and component testing of structures and infrastructure elements.",
+  "year": "2005",
+  "year_label": "Built",
+  "year_source": "https://blog.library.villanova.edu/2015/08/20/class-of-2019-how-theyve-experienced-our-world/",
+  "sources": [
+   "https://www.villanova.edu/villanova/engineering/research/SETRL/setrl2.html",
+   "https://www.villanova.edu/university/engineering/academic-programs/civil-environmental/research-facilities.html"
+  ]
+ },
+ "29007920": {
+  "name": "Steam Plant",
+  "kind": "Utility plant",
+  "summary": "Operates around the clock to supply campus with steam for heating, air conditioning, hot water, and cooking.",
+  "year": "",
+  "year_label": "",
+  "year_source": "",
+  "sources": [
+   "https://www.villanova.edu/villanova/fmo/maintenance/Steam_Plant.html"
+  ]
+ },
+ "29008082": {
+  "name": "Garey Hall",
+  "kind": "Administrative building",
+  "summary": "Former home of the School of Law. It now houses Public Safety, the Career Center, and Parking and Transportation.",
+  "year": "1957",
+  "year_label": "Dedicated",
+  "year_source": "https://findingaids.archives.villanova.edu/repositories/6/resources/116",
+  "sources": [
+   "https://exhibits.library.villanova.edu/archive/sesquicentennial-celebration-historical-exhibit/1950-1960/garey-hall",
+   "https://www.villanova.edu/university/public-safety/about.html",
+   "https://villanova.edu/university/professional-studies/villanova-cps-experience/advising/academic_support_professional_education/campus_services_pe.html",
+   "https://www.villanova.edu/university/contact-us.html"
+  ]
+ },
+ "29008367": {
+  "name": "Corr Hall",
+  "kind": "Residence hall",
+  "summary": "Former Augustinian seminary that now houses about 50 students in single rooms, along with UNITAS offices and Corr Hall Chapel.",
+  "year": "1914",
+  "year_label": "Completed",
+  "year_source": "https://exhibits.library.villanova.edu/archive/sesquicentennial-celebration-historical-exhibit/1910-1920/corr-hall",
+  "sources": [
+   "https://www.villanova.edu/university/residence-life/residence-halls/corr-hall.html",
+   "https://www.villanova.edu/university/mission-ministry/prayer-worship/sacred-spaces.html"
+  ]
+ },
+ "29009045": {
+  "name": "St. Rita Hall",
+  "kind": "Mission and Ministry",
+  "summary": "Home of Villanova's Mission and Ministry division, with a multifaith prayer room. It has served as a seminary, convent, and residence hall.",
+  "year": "1912",
+  "year_label": "Built",
+  "year_source": "https://villanova.edu/university/mission-ministry/catholic-augustinian/st-ritas.html",
+  "sources": [
+   "https://villanova.edu/university/mission-ministry/catholic-augustinian/st-ritas.html",
+   "https://www.villanova.edu/university/mission-ministry/prayer-worship/sacred-spaces.html"
+  ]
+ },
+ "34362790": {
+  "name": "Burns Hall",
+  "kind": "Augustinian residence",
+  "summary": "Former Morris estate house on West Campus, acquired in 1978. Home of the Augustinian Fray Luis de Leon Community.",
+  "year": "",
+  "year_label": "",
+  "year_source": "",
+  "sources": [
+   "https://archphila.org/religious/religious-communities-of-men/",
+   "https://exhibits.library.villanova.edu/archive/sesquicentennial-celebration-historical-exhibit/1968-1985/burns-hall"
+  ]
+ },
+ "40532668": {
+  "name": "Greenhouse",
+  "kind": "Greenhouse",
+  "summary": "Climate-controlled greenhouse with 2,950 square feet of growing space for research and teaching.",
+  "year": "",
+  "year_label": "",
+  "year_source": "",
+  "sources": [
+   "https://www.villanova.edu/university/liberal-arts-sciences/scholarship/research/facilities.html"
+  ]
+ },
+ "232184250": {
+  "name": "North Campus Parking Garage",
+  "kind": "Parking garage",
+  "summary": "Parking garage off Spring Mill Road, built as part of the law school project next door.",
+  "year": "",
+  "year_label": "",
+  "year_source": "",
+  "sources": [
+   "https://www.villanova.edu/content/dam/villanova/conferenceservices/documents/Campus%20Map%20and%20Directions%202024.pdf",
+   "https://villanovan.com/12745/uncategorized/law-school-construction-completes-stage-one/"
+  ]
+ },
+ "574627788": {
+  "name": "White Hall",
+  "kind": "Engineering building",
+  "summary": "Built to house the Department of Chemical Engineering. Renamed in 1997 for Dr. Robert E. White, who led the department.",
+  "year": "1974",
+  "year_label": "Built",
+  "year_source": "https://exhibits.library.villanova.edu/archive/sesquicentennial-celebration-historical-exhibit/1968-1985/architect-howell-lewis-shay-jr",
+  "sources": [
+   "https://www.villanova.edu/university/engineering/about-us/alumni/awards-reception.html",
+   "https://exhibits.library.villanova.edu/archive/sesquicentennial-celebration-historical-exhibit/1968-1985/chemical-engineering-annex-1974"
+  ]
+ },
+ "574627789": {
+  "name": "Chemical Engineering Building",
+  "kind": "Engineering building",
+  "summary": "Chemical engineering building designed by Henry D. Dagit & Sons during Villanova's post-World War II expansion.",
+  "year": "",
+  "year_label": "",
+  "year_source": "",
+  "sources": [
+   "https://exhibits.library.villanova.edu/archive/sesquicentennial-celebration-historical-exhibit/1945-1950/chemical-engineering-building-1947",
+   "https://exhibits.library.villanova.edu/archive/sesquicentennial-celebration-historical-exhibit/1945-1950"
+  ]
+ },
+ "575589669": {
+  "name": "John F. Scarpa Hall",
+  "kind": "School of Law",
+  "summary": "Home of the Charles Widger School of Law, with classrooms, the law library, research centers, and the Commons.",
+  "year": "2009",
+  "year_label": "Completed",
+  "year_source": "https://www.villanova.edu/university/sustainability/around-campus/buildings/leed-certified.html",
+  "sources": [
+   "https://www.villanova.edu/university/law/admissions/visit-us.html",
+   "https://www.villanova.edu/university/law/about/contact-us.html"
+  ],
+  "aliases": [
+   "Charles Widger School of Law",
+   "Law School"
+  ]
+ },
+ "575589677": {
+  "name": "Davis Center for Athletics and Fitness",
+  "kind": "Athletics & fitness center",
+  "summary": "Houses basketball offices and practice courts on its lower floors and a fitness center open to the Villanova community on the third.",
+  "year": "2007",
+  "year_label": "Opened",
+  "year_source": "https://villanova.com/news/2007/11/8/villanova_opens_davis_center_for_athletics_and_fitness.aspx",
+  "sources": [
+   "https://villanova.com/sports/2024/7/16/davis-center-for-athletics-and-fitness.aspx",
+   "https://www.villanova.edu/university/fitness-recreation/facilities.html"
+  ]
+ },
+ "575589678": {
+  "name": "Jake Nevin Field House",
+  "kind": "Field house",
+  "summary": "Center of Villanova athletics, with athletic offices and the home court for volleyball. Renamed in 1985 for longtime trainer Jake Nevin.",
+  "year": "1932",
+  "year_label": "Completed",
+  "year_source": "https://exhibits.library.villanova.edu/archive/sesquicentennial-celebration-historical-exhibit/1920-1932/swimming-pool-villanova-field-house",
+  "sources": [
+   "https://www.villanova.edu/university/fitness-recreation/facilities.html"
+  ]
+ },
+ "575589679": {
+  "name": "Andrew J. Talley Athletic Center",
+  "kind": "Athletics center",
+  "summary": "Addition to Jake Nevin Field House with sports medicine and strength training facilities. Named for longtime football coach Andy Talley.",
+  "year": "2016",
+  "year_label": "Completed",
+  "year_source": "https://www.villanova.edu/university/sustainability/around-campus/buildings/leed-certified.html",
+  "sources": [
+   "https://villanova.com/sports/2024/7/16/andrew-j-talley-athletic-center.aspx"
+  ]
+ },
+ "575589689": {
+  "name": "Driscoll Hall",
+  "kind": "College of Nursing",
+  "summary": "LEED Gold-certified home of the M. Louise Fitzpatrick College of Nursing, with clinical and teaching resources and a chapel.",
+  "year": "2008",
+  "year_label": "Completed",
+  "year_source": "https://www.villanova.edu/university/sustainability/around-campus/buildings/leed-certified.html",
+  "sources": [
+   "https://www.villanova.edu/university/nursing.html",
+   "https://www.villanova.edu/university/sustainability/around-campus/buildings/leed-certified.html",
+   "https://www.villanova.edu/university/mission-ministry/prayer-worship/sacred-spaces.html"
+  ]
+ },
+ "700139005": {
+  "name": "Ithan Garage",
+  "kind": "Parking garage",
+  "summary": "Villanova's primary student and visitor parking garage, off Ithan Avenue.",
+  "year": "",
+  "year_label": "",
+  "year_source": "",
+  "sources": [
+   "https://www.villanova.edu/content/dam/villanova/conferenceservices/documents/Campus%20Map%20and%20Directions%202024.pdf"
+  ]
+ },
+ "705828150": {
+  "name": "Villanova Station",
+  "kind": "Train station",
+  "summary": "SEPTA Regional Rail station on the Paoli/Thorndale Line, located on the Villanova campus.",
+  "year": "",
+  "year_label": "",
+  "year_source": "",
+  "sources": [
+   "https://en.wikipedia.org/wiki/Villanova_station"
+  ]
+ },
+ "837494917": {
+  "name": "St. Thomas of Villanova Church",
+  "kind": "Church",
+  "summary": "Gothic Revival church that serves as the parish church for Villanova University and the surrounding community.",
+  "year": "1887",
+  "year_label": "Completed",
+  "year_source": "https://exhibits.library.villanova.edu/archive/sesquicentennial-celebration-historical-exhibit/1895-1910/panorama-fedigans-folly-c1902",
+  "sources": [
+   "https://www.villanova.edu/university/mission-ministry/prayer-worship/sacred-spaces.html",
+   "https://www.stthomasofvillanova.org/learn-more-about-our-parish-history.html"
+  ]
+ },
+ "864843280": {
+  "name": "John and Joan Mullen Center for the Performing Arts",
+  "kind": "Performing arts center",
+  "summary": "85,000-square-foot center for the performing arts, with the 400-seat Topper Theatre, the Court Theatre, studios, and classrooms.",
+  "year": "2020",
+  "year_label": "Completed",
+  "year_source": "https://www.villanova.edu/university/campus-transformation/past-projects.html",
+  "sources": [
+   "https://www.villanova.edu/university/mullencenter/about.html"
+  ]
+ },
+ "988376608": {
+  "name": "Galberry Hall",
+  "kind": "Administrative building",
+  "summary": "Home of the Office of Conference Services, near Villanova Stadium.",
+  "year": "",
+  "year_label": "",
+  "year_source": "",
+  "sources": [
+   "https://www.villanova.edu/university/conference-services/contact-us.html",
+   "https://www.villanova.edu/content/dam/villanova/conferenceservices/documents/Campus%20Map%20and%20Directions%202024.pdf"
+  ],
+  "aliases": [
+   "Villanova University Conference Services"
+  ]
+ },
+ "27925494": {
+  "name": "Villanova Stadium",
+  "kind": "Stadium",
+  "summary": "12,500-seat stadium that hosts Villanova football, lacrosse, and track and field.",
+  "year": "1927",
+  "year_label": "Built",
+  "year_source": "https://villanova.com/sports/2024/7/16/villanova-stadium.aspx",
+  "sources": [
+   "https://villanova.com/sports/2024/7/16/villanova-stadium.aspx",
+   "https://www.villanova.edu/university/fitness-recreation/facilities.html"
+  ]
+ },
+ "707826025": {
+  "name": "The Commons (McGuinn, Trinity, Canon)",
+  "kind": "Residence halls",
+  "summary": "McGuinn Hall, Trinity Hall and Canon Hall at The Commons, with furnished apartments, suites and singles along Lancaster Avenue.",
+  "year": "2019",
+  "year_label": "Opened",
+  "year_source": "https://www.villanova.edu/university/residence-life/residence-halls/commons.html",
+  "sources": [
+   "https://www.villanova.edu/university/residence-life/residence-halls/commons.html",
+   "https://www.villanova.edu/university/campus-transformation/past-projects.html",
+   "https://www.villanova.edu/university/public-safety/reports-policies/annual-security-fire-safety-report-2024.html"
+  ],
+  "aliases": [
+   "McGuinn Hall",
+   "Trinity Hall",
+   "Canon Hall",
+   "Arch Hall"
+  ]
+ },
+ "691286056": {
+  "name": "The Commons (Dobbin, Hovnanian, Friar)",
+  "kind": "Residence halls",
+  "summary": "Dobbin Hall, Hovnanian Hall and Friar Hall at The Commons, with furnished apartments, suites and singles along Lancaster Avenue.",
+  "year": "2019",
+  "year_label": "Opened",
+  "year_source": "https://www.villanova.edu/university/residence-life/residence-halls/commons.html",
+  "sources": [
+   "https://www.villanova.edu/university/residence-life/residence-halls/commons.html",
+   "https://www.villanova.edu/university/campus-transformation/past-projects.html",
+   "https://www.villanova.edu/university/public-safety/reports-policies/annual-security-fire-safety-report-2024.html"
+  ],
+  "aliases": [
+   "Dobbin Hall",
+   "Hovnanian Hall",
+   "Friar Hall",
+   "Chapter Hall",
+   "Cupola Hall"
+  ]
+ }
+}

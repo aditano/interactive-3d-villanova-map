@@ -4,7 +4,7 @@ import {
   callSetSearch,
   callSetCategory,
   copyMesh,
-  copyRouteMesh,
+  readRoutePoints,
   readJson,
   readViewProj,
   readCameraEye,
@@ -14,7 +14,9 @@ import {
 } from "./glue.js";
 import { createRenderer } from "./gl.js";
 import { createCampusLife } from "./sim.js";
-import { drapeRoute, prepareMesh, prepareTerrain, sampleTerrain } from "./terrain.js";
+import { prepareMesh, prepareTerrain, sampleTerrain } from "./terrain.js";
+import { addSites, createSiteLevels, gradeSites, siteTrees } from "./site.js";
+import { createTapTracker, formatRoute, geoToWorld, groundHit, isOnCampus, routeRibbon } from "./nav.js";
 
 const NY_TZ = "America/New_York";
 
@@ -117,7 +119,7 @@ function labelPriority(name) {
   if (/bartley/.test(s)) return 6;
   if (/mendel/.test(s)) return 7;
   if (/drosdick|scarpa|law/.test(s)) return 8;
-  if (/stanford|monastery|mullen/.test(s)) return 9;
+  if (/stanford|monastery|mullen|^the commons/.test(s)) return 9;
   return 40;
 }
 
@@ -127,6 +129,7 @@ function shortLabel(name) {
   if (!n) return "";
   const rules = [
     [/st\.?\s*thomas of villanova church/i, "Church"],
+    [/^the commons/i, "Commons"],
     [/vic maggitti/i, "Maggitti"],
     [/falvey memorial library/i, "Falvey"],
     [/old falvey/i, "Old Falvey"],
@@ -236,15 +239,17 @@ async function main() {
       return null;
     }
   };
-  const [rawTerrain, rawProps, treeData] = await Promise.all(
-    ["terrain.json", "props.json", "trees.min.json"].map(loadJson),
+  const [rawTerrain, rawProps, treeData, buildingInfo, sites] = await Promise.all(
+    ["terrain.json", "props.json", "trees.min.json", "building_info.json", "sites.json"].map(loadJson),
   );
-  const terrain = prepareTerrain(rawTerrain, footprints);
+  const terrain = gradeSites(prepareTerrain(rawTerrain, footprints), footprints);
   const heightAt = (x, z) => sampleTerrain(terrain, x, z);
+  const levels = createSiteLevels(terrain, footprints);
   const baseOf = (b) => footprints[b.i]?.ground?.[0] ?? heightAt(b.cx_cm / 100, b.cz_cm / 100);
   const copied = copyMesh(exp, handle);
   renderer.setTerrain(terrain);
-  renderer.setMesh(prepareMesh(copied.vertices, copied.indices, terrain, footprints, renderer.quality === "full" ? 14 : renderer.quality === "low" ? 200 : 28));
+  const mesh = prepareMesh(copied.vertices, copied.indices, terrain, footprints, renderer.quality === "full" ? 14 : renderer.quality === "low" ? 200 : 28);
+  renderer.setMesh(addSites(mesh, sites, terrain, levels, renderer.quality === "full" && !phone));
   await texReady;
   let dirty = true;
   let camKey = "";
@@ -284,7 +289,7 @@ async function main() {
   });
   syncFxUi();
 
-  const life = createCampusLife(campusData, rawProps || {}, phone || renderer.quality === "low", heightAt);
+  const life = createCampusLife(campusData, rawProps || {}, phone || renderer.quality === "low", heightAt, levels.profile);
   renderer.setProps(life.fixed);
   let hourNow = 12;
   let simEnabled = true;
@@ -313,14 +318,16 @@ async function main() {
   let lastSimNow = 0;
 
   // Instanced trees (non-pickable; routes draw over them).
-  if (treeData?.trees) renderer.setTrees(treeData.trees);
+  if (treeData?.trees) renderer.setTrees(siteTrees(treeData.trees, sites));
 
   let buildings = readJson(exp, handle, exp.vm_buildings_json) || [];
   let selected = -1;
   let routeFrom = -1;
   let routeTo = -1;
   let hasRoute = false;
-  let pointers = new Map();
+  // Go flow: null, or { to, step: "ask" | "locating" | "pick", note }.
+  let go = null;
+  let routeStart = null;
   let sheetCollapsed = true;
 
   const search = $("search");
@@ -494,16 +501,35 @@ async function main() {
     );
   }
 
+  function openSheet() {
+    if (isPhone() && sheetCollapsed) {
+      sheetCollapsed = false;
+      syncPanelMode();
+    }
+  }
+
   function selectBuilding(i) {
+    go = null;
+    // Open first so the camera frames the building above the sheet.
+    openSheet();
     exp.vm_select(handle, i | 0);
     selected = asI32(exp.vm_selected(handle));
     publishCamera();
     updateDetails();
     renderList();
-    if (isPhone() && sheetCollapsed) {
-      sheetCollapsed = false;
+  }
+
+  function deselect() {
+    go = null;
+    exp.vm_select(handle, -1);
+    selected = -1;
+    if (isPhone() && !hasRoute) {
+      sheetCollapsed = true;
       syncPanelMode();
     }
+    publishCamera();
+    updateDetails();
+    renderList();
   }
 
   /** Test/debug: focus a building by name substring without DOM clicks. */
@@ -513,6 +539,7 @@ async function main() {
       // Clear selection (hero screenshots need materials without amber wash).
       if (typeof exp.vm_select === "function") exp.vm_select(handle, -1);
       selected = -1;
+      go = null;
       publishCamera();
       renderList();
       syncPanelOrder();
@@ -566,38 +593,65 @@ async function main() {
     }
   }
 
+  function sourceLink(url, label) {
+    return `<a href="${escapeHtml(url)}" target="_blank" rel="noopener noreferrer">${escapeHtml(label || sourceDomain(url))}</a>`;
+  }
+
   function updateDetails() {
     const info = readJson(exp, handle, exp.vm_selected_json);
+    panel?.classList.toggle("is-going", !!go);
     if (!info) {
-      details.innerHTML = `<p class="muted">Click a building for details.</p>`;
+      details.innerHTML = `<p class="muted">Tap a building for details.</p>`;
       syncPanelOrder();
       return;
     }
-    const sources = (info.sources || [])
+    if (go) {
+      renderGo(info);
+      syncPanelOrder();
+      return;
+    }
+    const extra = buildingInfo?.[String(info.id)] || {};
+    const seen = new Set();
+    const sources = [...(extra.sources || []), ...(info.sources || [])]
       .filter((s) => s && !/^OpenStreetMap\b/i.test(s) && !/^way\//i.test(s))
-      .map((s) => {
-        if (/^https?:\/\//i.test(s)) {
-          const domain = escapeHtml(sourceDomain(s));
-          const href = escapeHtml(s);
-          return `<li><a href="${href}" target="_blank" rel="noopener noreferrer">${domain}</a></li>`;
-        }
-        return `<li>${escapeHtml(s)}</li>`;
+      .filter((s) => {
+        const key = /^https?:\/\//i.test(s) ? sourceDomain(s) : s;
+        if (seen.has(key)) return false;
+        seen.add(key);
+        return true;
       })
+      .map((s) => `<li>${/^https?:\/\//i.test(s) ? sourceLink(s) : escapeHtml(s)}</li>`)
       .join("");
-    const metaBits = [info.category].filter(Boolean);
-    // Actions sit under the title so phone sheets keep Route from/to in the hit area.
+    const kind = extra.kind || info.category || "";
+    const summary = extra.summary || info.desc || info.inside || "";
+    // Only sourced years are shown.
+    const year = extra.year && /^https?:\/\//i.test(extra.year_source || "")
+      ? `<p class="detail-year" id="detail-year">${escapeHtml(extra.year_label || "Built")} ${escapeHtml(extra.year)} · ${sourceLink(extra.year_source)}</p>`
+      : "";
     details.innerHTML = `
-      <h2 id="title">${escapeHtml(info.name)}</h2>
-      ${metaBits.length ? `<p class="meta">${escapeHtml(metaBits.join(" · "))}</p>` : ""}
+      <div class="detail-head">
+        <div>
+          <h2 id="title">${escapeHtml(info.name)}</h2>
+          ${kind ? `<p class="meta" id="detail-kind">${escapeHtml(kind)}</p>` : ""}
+        </div>
+        <button type="button" id="close-details" class="icon-btn" aria-label="Close building details" title="Close">×</button>
+      </div>
+      ${summary ? `<p id="detail-summary">${escapeHtml(summary)}</p>` : ""}
+      ${year}
       <div class="detail-actions">
+        <button type="button" id="go" class="primary">Go</button>
         <button type="button" id="use-from">Route from</button>
         <button type="button" id="use-to">Route to</button>
       </div>
-      ${info.inside ? `<p><strong>Inside:</strong> ${escapeHtml(info.inside)}</p>` : ""}
-      ${info.desc ? `<p>${escapeHtml(info.desc)}</p>` : ""}
       ${sources ? `<ul class="sources">${sources}</ul>` : ""}`;
     syncPanelOrder();
+    $("close-details").addEventListener("click", deselect);
+    $("go").addEventListener("click", () => {
+      go = { to: info.i, step: "ask", note: "" };
+      updateDetails();
+    });
     $("use-from")?.addEventListener("click", () => {
+      routeStart = null;
       fromSel.value = String(info.i);
       maybeRoute();
     });
@@ -615,6 +669,120 @@ async function main() {
     }
   }
 
+  // --- Go: choose a start, then route to the selected building ---
+  function renderGo(info) {
+    const picking = go.step === "pick";
+    details.innerHTML = `
+      <div class="detail-head">
+        <div>
+          <h2 id="title">Where are you?</h2>
+          <p class="meta">Walking to ${escapeHtml(info.name)}</p>
+        </div>
+        <button type="button" id="go-back" class="icon-btn" aria-label="Cancel directions" title="Cancel">×</button>
+      </div>
+      ${go.note ? `<p class="go-note" id="go-note" role="status">${escapeHtml(go.note)}</p>` : ""}
+      ${picking ? `
+        <label class="field"><span>Search for a building, or tap one or any spot on the map</span>
+          <input id="go-search" type="search" placeholder="Start building" autocomplete="off" /></label>
+        <div id="go-results" class="go-results"></div>` : `
+        <div class="detail-actions go-choices">
+          <button type="button" id="go-locate" class="primary" ${go.step === "locating" ? "disabled" : ""}>${go.step === "locating" ? "Finding you…" : "Use my location"}</button>
+          <button type="button" id="go-pick">Pick a building or spot</button>
+        </div>`}`;
+    $("go-back").addEventListener("click", cancelGo);
+    $("go-locate")?.addEventListener("click", locateStart);
+    $("go-pick")?.addEventListener("click", () => startPicking(""));
+    const input = $("go-search");
+    if (input) {
+      const fill = () => {
+        const q = input.value.trim().toLowerCase();
+        const box = $("go-results");
+        box.innerHTML = "";
+        const hits = sortBuildings(buildings)
+          .filter((b) => b.i !== go.to && `${b.name}; ${footprints[b.i]?.aliases || ""}`.toLowerCase().includes(q))
+          .slice(0, 6);
+        if (!hits.length) box.innerHTML = `<p class="muted">No building matches. Tap a spot on the map.</p>`;
+        for (const b of hits) {
+          const el = document.createElement("button");
+          el.type = "button";
+          el.className = "b-item";
+          el.textContent = b.name;
+          el.addEventListener("click", () => goFromBuilding(b.i));
+          box.appendChild(el);
+        }
+      };
+      input.addEventListener("input", fill);
+      input.addEventListener("keydown", (e) => {
+        if (e.key === "Enter") $("go-results").querySelector("button")?.click();
+      });
+      fill();
+      if (!isPhone()) input.focus({ preventScroll: true });
+    }
+    const scroll = document.querySelector(".panel-scroll");
+    if (scroll) scroll.scrollTop = 0;
+  }
+
+  function cancelGo() {
+    go = null;
+    updateDetails();
+  }
+
+  function startPicking(note) {
+    go = { ...go, step: "pick", note };
+    updateDetails();
+  }
+
+  function locateStart() {
+    const ask = (go = { ...go, step: "locating", note: "" });
+    updateDetails();
+    const fail = (note) => { if (go === ask) startPicking(note); };
+    if (!navigator.geolocation) {
+      fail("Location isn't available here. Pick where you're starting.");
+      return;
+    }
+    navigator.geolocation.getCurrentPosition((pos) => {
+      if (go !== ask) return;
+      const { x, z } = geoToWorld(campusData.meta, pos.coords.latitude, pos.coords.longitude);
+      if (!isOnCampus(footprints, x, z)) {
+        fail("You seem to be off campus. Pick where you're starting.");
+        return;
+      }
+      goFromPoint(x, z, "My location");
+    }, (err) => {
+      fail(err?.code === 1
+        ? "Location permission was denied. Pick where you're starting."
+        : "Couldn't get your location. Pick where you're starting.");
+    }, { enableHighAccuracy: true, timeout: 10000, maximumAge: 30000 });
+  }
+
+  function goFromBuilding(i) {
+    if (i === go.to) {
+      startPicking("That's your destination. Pick a different start.");
+      return;
+    }
+    const to = go.to;
+    go = null;
+    routeStart = null;
+    fromSel.value = String(i);
+    toSel.value = String(to);
+    maybeRoute();
+  }
+
+  function goFromPoint(x, z, label) {
+    const to = go.to;
+    openSheet();
+    const rc = asI32(exp.vm_route_from_point(handle, x, z, to));
+    if (rc <= 0) {
+      startPicking("No path near that spot. Pick somewhere closer to campus.");
+      return;
+    }
+    go = null;
+    routeStart = { x, z, label };
+    fromSel.value = "-1";
+    toSel.value = String(to);
+    maybeRoute();
+  }
+
   function syncRouteIdle() {
     const section = $("route-section");
     if (!section) return;
@@ -622,27 +790,39 @@ async function main() {
   }
 
   function scrollRouteIntoView() {
-    const section = $("route-section");
-    section?.scrollIntoView({ block: "nearest", behavior: "smooth" });
-    routeBox?.scrollIntoView({ block: "nearest", behavior: "smooth" });
+    const scroll = document.querySelector(".panel-scroll");
+    if (scroll) scroll.scrollTop = 0;
+  }
+
+  function clearRoute() {
+    routeStart = null;
+    fromSel.value = "-1";
+    toSel.value = "-1";
+    maybeRoute();
   }
 
   function maybeRoute() {
     routeFrom = Number(fromSel.value);
     routeTo = Number(toSel.value);
-    if (routeFrom < 0 || routeTo < 0 || routeFrom === routeTo) {
+    if (routeFrom >= 0) routeStart = null;
+    if ((routeFrom < 0 && !routeStart) || routeTo < 0 || routeFrom === routeTo) {
       exp.vm_clear_route(handle);
       renderer.setRoute(new Float32Array());
       invalidate();
       routeBox.innerHTML = "";
       hasRoute = false;
+      window.__vuRoute = null;
       syncRouteIdle();
       updateDetails();
       return;
     }
-    const rc = asI32(exp.vm_route(handle, routeFrom, routeTo));
-    const routeMesh = copyRouteMesh(exp, handle);
-    renderer.setRoute(drapeRoute(routeMesh.vertices, routeMesh.indices, terrain));
+    go = null;
+    openSheet();
+    const rc = asI32(routeStart
+      ? exp.vm_route_from_point(handle, routeStart.x, routeStart.z, routeTo)
+      : exp.vm_route(handle, routeFrom, routeTo));
+    const pts = rc > 0 ? readRoutePoints(exp, handle) : [];
+    renderer.setRoute(routeRibbon(pts, heightAt, levels.profile));
     invalidate();
     const info = readRouteInfo(exp, handle);
     const steps = readJson(exp, handle, exp.vm_route_steps_json) || [];
@@ -653,19 +833,26 @@ async function main() {
       hasRoute = true;
       syncRouteIdle();
       renderList();
+      const fromName = routeStart ? routeStart.label : footprints[routeFrom]?.name || "";
+      const toName = footprints[routeTo]?.name || "";
+      window.__vuRoute = { from: fromName, to: toName, distanceM: info.distanceM, minutes: info.minutes, pts };
       routeBox.innerHTML = `
-        <h3>Walking route</h3>
-        <p>${info.distanceM.toFixed(0)} m · ~${Math.max(1, Math.round(info.minutes))} min</p>
+        <div class="detail-head">
+          <div>
+            <h3>Walking route</h3>
+            <p class="route-summary" id="route-summary">${formatRoute(info.distanceM).text}</p>
+            <p class="muted">${escapeHtml(fromName)} → ${escapeHtml(toName)}</p>
+          </div>
+          <button type="button" id="route-clear" class="ghost">Clear</button>
+        </div>
         <ol>${steps.map((s) => `<li>${escapeHtml(s)}</li>`).join("")}</ol>`;
+      $("route-clear").addEventListener("click", clearRoute);
       updateDetails();
-      if (isPhone() && sheetCollapsed) {
-        sheetCollapsed = false;
-        syncPanelMode();
-      }
       requestAnimationFrame(() => scrollRouteIntoView());
       publishCamera();
     } else {
       hasRoute = false;
+      window.__vuRoute = null;
       syncRouteIdle();
       routeBox.innerHTML = `<p class="muted">No walking path found between those buildings.</p>`;
       updateDetails();
@@ -733,16 +920,70 @@ async function main() {
   });
   fromSel.addEventListener("change", maybeRoute);
   toSel.addEventListener("change", maybeRoute);
-  $("clear-route")?.addEventListener("click", () => {
-    fromSel.value = "-1";
-    toSel.value = "-1";
-    maybeRoute();
-  });
+  $("clear-route")?.addEventListener("click", clearRoute);
+  let swipedAt = -1e9;
   sheetToggle?.addEventListener("click", () => {
-    if (!isPhone()) return;
+    if (!isPhone() || performance.now() - swipedAt < 400) return;
     sheetCollapsed = !sheetCollapsed;
     syncPanelMode();
   });
+  search.addEventListener("focus", openSheet);
+
+  window.addEventListener("keydown", (e) => {
+    if (e.key !== "Escape") return;
+    if (go) cancelGo();
+    else if (selected >= 0) deselect();
+  });
+
+  // Swipe the sheet down by its handle, or by its body when scrolled to the top.
+  let swipe = null;
+  const sheetScroll = document.querySelector(".panel-scroll");
+  function swipeStart(x, y, target) {
+    swipe = null;
+    if (!isPhone() || target.closest?.("input, select")) return;
+    const onHandle = !!target.closest?.("#sheet-toggle");
+    if (!onHandle && (sheetCollapsed || sheetScroll.scrollTop > 0)) return;
+    swipe = { x, y, onHandle, dy: 0 };
+  }
+  function swipeMove(x, y) {
+    if (!swipe) return false;
+    swipe.dy = y - swipe.y;
+    if (Math.abs(x - swipe.x) > Math.max(30, Math.abs(swipe.dy))) { swipeEnd(true); return false; }
+    if (swipe.dy < -10 && !swipe.onHandle) { swipeEnd(true); return false; }
+    if (!sheetCollapsed) panel.style.translate = swipe.dy > 0 ? `0 ${swipe.dy}px` : "";
+    return swipe.dy > 6;
+  }
+  function swipeEnd(cancelled) {
+    if (!swipe) return;
+    const { dy } = swipe;
+    swipe = null;
+    panel.style.translate = "";
+    if (cancelled || Math.abs(dy) < 50) return;
+    swipedAt = performance.now();
+    if (dy > 0 && !sheetCollapsed) {
+      sheetCollapsed = true;
+      syncPanelMode();
+      if (selected >= 0) deselect();
+    } else if (dy < 0) {
+      openSheet();
+    }
+  }
+  panel.addEventListener("touchstart", (e) => {
+    if (e.touches.length === 1) swipeStart(e.touches[0].clientX, e.touches[0].clientY, e.target);
+    else swipeEnd(true);
+  }, { passive: true });
+  panel.addEventListener("touchmove", (e) => {
+    if (swipeMove(e.touches[0].clientX, e.touches[0].clientY) && e.cancelable) e.preventDefault();
+  }, { passive: false });
+  panel.addEventListener("touchend", () => swipeEnd(false));
+  panel.addEventListener("touchcancel", () => swipeEnd(true));
+  sheetToggle?.addEventListener("pointerdown", (e) => {
+    if (e.pointerType !== "mouse") return;
+    swipeStart(e.clientX, e.clientY, e.target);
+    try { sheetToggle.setPointerCapture(e.pointerId); } catch { /* synthetic event */ }
+  });
+  sheetToggle?.addEventListener("pointermove", (e) => { if (e.pointerType === "mouse") swipeMove(e.clientX, e.clientY); });
+  sheetToggle?.addEventListener("pointerup", (e) => { if (e.pointerType === "mouse") swipeEnd(false); });
 
   function cssSize() {
     const rect = canvas.getBoundingClientRect();
@@ -765,52 +1006,72 @@ async function main() {
     return { x: e.clientX - rect.left, y: e.clientY - rect.top };
   }
 
-  // Declared early so pointer handlers can defer to two-finger touch logic.
+  // One-finger drag orbits; only a clean tap selects (see createTapTracker).
+  const taps = createTapTracker();
+  const fingers = new Set();
   let pinchDist = 0;
   let pinchPanning = false;
 
-  canvas.addEventListener("pointerdown", (e) => {
-    // Multi-touch pinch/pan is handled by touch listeners; skip extra fingers.
-    if (e.pointerType === "touch" && (pointers.size >= 1 || pinchPanning)) {
+  function handleTap(p) {
+    const hit = asI32(exp.vm_pick(handle, p.x, p.y));
+    if (go?.step === "pick") {
+      if (hit >= 0) { goFromBuilding(hit); return; }
+      const { w, h } = cssSize();
+      const g = groundHit(currentCamera(), p.x, p.y, w, h, heightAt);
+      if (g) goFromPoint(g.x, g.z, "Chosen spot");
       return;
     }
-    canvas.setPointerCapture(e.pointerId);
-    pointers.set(e.pointerId, pointerPos(e));
+    if (hit >= 0) selectBuilding(hit);
+    else if (selected >= 0) deselect();
+  }
+
+  canvas.addEventListener("pointerdown", (e) => {
+    const touch = e.pointerType !== "mouse";
     const p = pointerPos(e);
-    const buttons = e.buttons >>> 0;
-    const mods = e.shiftKey ? 1 : 0;
-    exp.vm_pointer(handle, 0, p.x, p.y, buttons, mods);
+    if (touch) {
+      if (e.isPrimary && !pinchPanning) { fingers.clear(); taps.cancel(); }
+      fingers.add(e.pointerId);
+    } else {
+      taps.cancel();
+    }
+    // Multi-touch pinch/pan is handled by touch listeners.
+    if (pinchPanning || fingers.size > 1) { taps.spoil(); return; }
+    taps.down(e.pointerId, p.x, p.y, e.timeStamp, { touch });
+    const pan = e.shiftKey || (e.buttons & 2) !== 0;
+    if (pan || (e.buttons & 4) !== 0) taps.spoil();
+    try { canvas.setPointerCapture(e.pointerId); } catch { /* synthetic event */ }
+    exp.vm_pointer(handle, 0, p.x, p.y, e.buttons >>> 0, e.shiftKey ? 1 : 0);
   });
   canvas.addEventListener("pointermove", (e) => {
-    if (!pointers.has(e.pointerId) || pinchPanning) return;
+    if (!taps.owns(e.pointerId) || pinchPanning) return;
     const p = pointerPos(e);
+    taps.move(e.pointerId, p.x, p.y);
     exp.vm_pointer(handle, 1, p.x, p.y, e.buttons >>> 0, e.shiftKey ? 1 : 0);
     publishCamera();
   });
   canvas.addEventListener("pointerup", (e) => {
-    if (!pointers.has(e.pointerId)) {
-      pointers.delete(e.pointerId);
-      return;
-    }
+    fingers.delete(e.pointerId);
+    if (!taps.owns(e.pointerId)) return;
     const p = pointerPos(e);
-    exp.vm_pointer(handle, 2, p.x, p.y, 0, 0);
-    pointers.delete(e.pointerId);
-    selected = asI32(exp.vm_selected(handle));
+    const isTap = taps.up(e.pointerId, p.x, p.y, e.timeStamp);
+    if (!pinchPanning) exp.vm_pointer(handle, 5, p.x, p.y, 0, 0);
+    if (isTap && !pinchPanning && fingers.size === 0) handleTap(p);
     publishCamera();
-    updateDetails();
-    renderList();
   });
   canvas.addEventListener("pointercancel", (e) => {
-    pointers.delete(e.pointerId);
-    if (!pinchPanning) exp.vm_pointer(handle, 2, 0, 0, 0, 0);
+    fingers.delete(e.pointerId);
+    if (!taps.owns(e.pointerId)) return;
+    taps.cancel();
+    if (!pinchPanning) exp.vm_pointer(handle, 5, 0, 0, 0, 0);
   });
   canvas.addEventListener("wheel", (e) => {
     e.preventDefault();
+    taps.spoil();
     exp.vm_pointer(handle, 3, 0, e.deltaY, 0, 0);
     publishCamera();
   }, { passive: false });
 
-  // Two-finger pinch zoom + pan (touch). One-finger orbit uses pointer events.
+  // Two-finger pinch zoom + pan (touch).
   function touchMidCanvas(touches) {
     const rect = canvas.getBoundingClientRect();
     const a = touches[0];
@@ -822,39 +1083,35 @@ async function main() {
     };
   }
   canvas.addEventListener("touchstart", (e) => {
+    if (e.touches.length > 1) taps.spoil();
     if (e.touches.length === 2) {
       const m = touchMidCanvas(e.touches);
       pinchDist = m.dist;
-      // Begin pan mode (mods bit0); release any one-finger drag first.
-      exp.vm_pointer(handle, 2, m.x, m.y, 0, 0);
-      publishCamera();
+      // Begin pan mode (mods bit0); cancel any one-finger drag first.
+      exp.vm_pointer(handle, 5, m.x, m.y, 0, 0);
       exp.vm_pointer(handle, 0, m.x, m.y, 1, 1);
       pinchPanning = true;
     }
   }, { passive: true });
   canvas.addEventListener("touchmove", (e) => {
     if (e.touches.length !== 2) return;
+    taps.spoil();
     const m = touchMidCanvas(e.touches);
-    if (pinchDist > 0) {
-      exp.vm_pointer(handle, 3, 0, (pinchDist - m.dist) * 2, 0, 0);
-      publishCamera();
-    }
-    if (pinchPanning) {
-      exp.vm_pointer(handle, 1, m.x, m.y, 1, 1);
-      publishCamera();
-    }
+    if (pinchDist > 0) exp.vm_pointer(handle, 3, 0, (pinchDist - m.dist) * 2, 0, 0);
+    if (pinchPanning) exp.vm_pointer(handle, 1, m.x, m.y, 1, 1);
+    publishCamera();
     pinchDist = m.dist;
   }, { passive: true });
-  canvas.addEventListener("touchend", (e) => {
+  function endPinch(e) {
     if (pinchPanning && e.touches.length < 2) {
-      const rect = canvas.getBoundingClientRect();
-      exp.vm_pointer(handle, 2, 0, 0, 0, 0);
+      exp.vm_pointer(handle, 5, 0, 0, 0, 0);
       publishCamera();
       pinchPanning = false;
       pinchDist = 0;
-      void rect;
     }
-  });
+  }
+  canvas.addEventListener("touchend", endPinch);
+  canvas.addEventListener("touchcancel", endPinch);
 
   window.addEventListener("resize", () => {
     syncViewport();
@@ -995,6 +1252,10 @@ async function main() {
 
   /** Camera from Blood, raised onto the terrain under its target. */
   function currentCamera() {
+    if (window.__vuFreeCamera) {
+      const { w, h } = cssSize();
+      return renderer.camera(...window.__vuFreeCamera, w / Math.max(1, h));
+    }
     const vp = readViewProj(exp, handle);
     const eye = readCameraEye(exp, handle);
     if (!vp || !eye) return null;
@@ -1044,6 +1305,9 @@ async function main() {
   };
   window.__vuAdvance = (dt) => { life.tick(dt, hourNow); window.__vuSimDebug = life.debugActors(hourNow); };
   window.__vuHeightAt = heightAt;
+  window.__vuWalkHeightAt = levels.walkAt;
+  // Capture hook: free camera [eye, target, fov] in absolute coordinates.
+  window.__vuFreeCamera = null;
 
   let lastSunSync = 0;
   function frame(now) {

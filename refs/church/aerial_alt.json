@@ -1,0 +1,15 @@
+{
+ "frame": [
+  0,
+  0,
+  13.56
+ ],
+ "u0": -60,
+ "u1": 60,
+ "v0": -125,
+ "v1": 30,
+ "px_per_m": 5,
+ "source": "DVRPC 2025 Orthoimagery (Nearmap, 1 ft) via PASDA",
+ "url": "https://imagery.pasda.psu.edu/arcgis/rest/services/pasda/DVRPC2025/MapServer/export?bbox=-8387296.058438523,4870990.169651514,-8387086.430068003,4871233.495292809&bboxSR=3857&imageSR=3857&size=1070,1242&format=jpg&transparent=false&f=image",
+ "date": "2025 (late winter/early spring)"
+}

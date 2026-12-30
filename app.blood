@@ -4,7 +4,6 @@ namespace villanova_map
 pub struct App {
     pub campus: Campus
     pub mesh: Mesh
-    pub route_mesh: Mesh
     pub walk: WalkGraph
     pub aabbs: Vec<BuildingAabb>
     pub camera: Camera
@@ -24,8 +23,11 @@ pub struct App {
     pub last_x: f32
     pub last_y: f32
     pub dragging: bool
+    pub down_x: f32
+    pub down_y: f32
+    /// Furthest the pointer strayed from the press point during this gesture.
+    pub drag_travel: f32
     pub mesh_dirty: bool
-    pub route_dirty: bool
     /// 0 = no inset, 1 = right panel, 2 = bottom sheet.
     pub panel_mode: u32
     /// Terrain height the renderer adds to the camera.
@@ -39,7 +41,6 @@ pub fn app_from_campus(move campus: Campus) -> App fails { graph.Error } {
     App {
         campus: move campus,
         mesh: move mesh,
-        route_mesh: mesh_new(),
         walk: move walk,
         aabbs: move aabbs,
         camera: camera_default(),
@@ -59,8 +60,10 @@ pub fn app_from_campus(move campus: Campus) -> App fails { graph.Error } {
         last_x: 0.0,
         last_y: 0.0,
         dragging: false,
+        down_x: 0.0,
+        down_y: 0.0,
+        drag_travel: 0.0,
         mesh_dirty: true,
-        route_dirty: false,
         panel_mode: 1,
         camera_lift: 0.0,
     }
@@ -83,13 +86,29 @@ pub fn app_aspect(a: App) -> f32 {
     a.width / a.height
 }
 
-/// buttons: bit0=left, bit1=middle, bit2=right; mods unused for now.
+/// A press that strays this far (CSS px) is a drag and never selects.
+pub const TAP_SLOP_PX: f32 = 8.0
+
+priv fn app_track_travel(mut a: App, x: f32, y: f32) {
+    let dx = x - a.down_x
+    let dy = y - a.down_y
+    let d = std.f32.sqrt(dx * dx + dy * dy)
+    if d > a.drag_travel {
+        a.drag_travel = d
+    }
+}
+
+/// kind: 0 down, 1 move, 2 up, 3 wheel, 4 click, 5 cancel.
+/// buttons: bit1=right; mods bit0=pan.
 pub fn app_pointer(mut a: App, kind: u32, x: f32, y: f32, buttons: u32, mods: u32) {
     match kind {
         0 => {
             a.dragging = true
             a.last_x = x
             a.last_y = y
+            a.down_x = x
+            a.down_y = y
+            a.drag_travel = 0.0
             if (buttons & 2) != 0 || (mods & 1) != 0 {
                 a.drag_mode = 2 // pan
             } else {
@@ -102,6 +121,7 @@ pub fn app_pointer(mut a: App, kind: u32, x: f32, y: f32, buttons: u32, mods: u3
                 let dy = y - a.last_y
                 a.last_x = x
                 a.last_y = y
+                app_track_travel(mut a, x, y)
                 if a.drag_mode == 2 {
                     camera_pan(mut a.camera, dx, dy)
                 } else {
@@ -110,10 +130,9 @@ pub fn app_pointer(mut a: App, kind: u32, x: f32, y: f32, buttons: u32, mods: u3
             }
         }
         2 => {
+            app_track_travel(mut a, x, y)
             if a.dragging && a.drag_mode == 1 {
-                let dx = x - a.last_x
-                let dy = y - a.last_y
-                if std.f32.abs(dx) < 4.0 && std.f32.abs(dy) < 4.0 {
+                if a.drag_travel < TAP_SLOP_PX {
                     app_click(mut a, x, y)
                 }
             }
@@ -127,16 +146,25 @@ pub fn app_pointer(mut a: App, kind: u32, x: f32, y: f32, buttons: u32, mods: u3
         4 => {
             app_click(mut a, x, y)
         }
+        5 => {
+            a.dragging = false
+            a.drag_mode = 0
+        }
         _ => {}
     }
 }
 
-priv fn app_click(mut a: App, x: f32, y: f32) {
+/// Building under a screen point without changing selection or camera.
+pub fn app_pick(a: App, x: f32, y: f32) -> Option<u32> {
     let aspect = app_aspect(a)
     let cam = a.camera
     cam.target_y += a.camera_lift
     let ray = camera_ray(cam, aspect, x, y, a.width, a.height)
-    let hit = pick_building(a.aabbs.view_of(), ray)
+    pick_footprint(a.campus, a.aabbs.view_of(), ray)
+}
+
+priv fn app_click(mut a: App, x: f32, y: f32) {
+    let hit = app_pick(a, x, y)
     match hit {
         .Some(idx) => {
             a.selected = idx.to_i32()
@@ -177,12 +205,25 @@ pub fn app_set_route_endpoints(mut a: App, from_i: i32, to_i: i32) fails { graph
     a.has_route = false
     a.route_pts.clear()
     a.route_steps.clear()
-    a.route_mesh = mesh_new()
     if from_i < 0 || to_i < 0 {
-        a.route_dirty = true
         return
     }
     let route = route_between_buildings(a.walk, from_i.to_u64(), to_i.to_u64())?
+    app_apply_route(mut a, route, to_i)
+}
+
+/// Route from an arbitrary point (GPS fix or tapped spot) to a building.
+pub fn app_route_from_point(mut a: App, x: f32, z: f32, to_i: i32) fails { graph.Error } {
+    app_clear_route(mut a)
+    if to_i < 0 {
+        return
+    }
+    a.route_to = to_i
+    let route = route_from_point(a.walk, Pt2 { x: x, z: z }, to_i.to_u64())?
+    app_apply_route(mut a, route, to_i)
+}
+
+priv fn app_apply_route(mut a: App, route: Option<RouteResult>, to_i: i32) {
     match route {
         .Some(r) => {
             a.has_route = true
@@ -190,16 +231,11 @@ pub fn app_set_route_endpoints(mut a: App, from_i: i32, to_i: i32) fails { graph
             a.route_minutes = r.minutes
             a.route_pts = r.pts.clone()
             a.route_steps = r.steps.clone()
-            let rm = mesh_new()
-            emit_route(mut rm, a.route_pts.view_of(), 1.6)
-            a.route_mesh = move rm
-            a.route_dirty = true
             a.selected = to_i
             app_fit_route(mut a)
         }
         .None => {
             a.has_route = false
-            a.route_dirty = true
         }
     }
 }
@@ -243,11 +279,11 @@ priv fn app_fit_route(mut a: App) {
         }
     }
     // Padding so markers aren't on the clip edge.
-    min_x -= 35.0
-    max_x += 35.0
-    min_z -= 35.0
-    max_z += 35.0
-    camera_fit_bounds(mut a.camera, min_x, max_x, min_z, max_z, a.panel_mode)
+    min_x -= 25.0
+    max_x += 25.0
+    min_z -= 25.0
+    max_z += 25.0
+    camera_fit_bounds_aspect(mut a.camera, min_x, max_x, min_z, max_z, a.panel_mode, app_aspect(a))
 }
 
 pub fn app_clear_route(mut a: App) {
@@ -256,8 +292,6 @@ pub fn app_clear_route(mut a: App) {
     a.has_route = false
     a.route_pts.clear()
     a.route_steps.clear()
-    a.route_mesh = mesh_new()
-    a.route_dirty = true
 }
 
 /// Whether a building passes the current search + category filter.
@@ -273,7 +307,7 @@ pub fn building_matches(a: App, index: u64) -> bool {
     if a.category != "All" && bv.category != a.category {
         return false
     }
-    if !a.search.is_empty() && !name_contains_ci(bv.name, a.search) {
+    if !a.search.is_empty() && !name_contains_ci(bv.name, a.search) && !name_contains_ci(bv.aliases, a.search) {
         return false
     }
     true

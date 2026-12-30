@@ -137,21 +137,14 @@ export function copyMesh(exp, handle) {
   }
 }
 
-export function copyRouteMesh(exp, handle) {
-  const vc = asU32(exp.vm_route_vertex_count(handle));
-  const ic = asU32(exp.vm_route_index_count(handle));
-  if (!vc || !ic) return { vertices: new Float32Array(), indices: new Uint32Array() };
-  const vBlock = allocF32(exp, vc * 10);
-  const iBlock = allocU32(exp, ic);
+export function readRoutePoints(exp, handle) {
+  const block = allocF32(exp, 8192);
   try {
-    const nv = asU32(exp.vm_copy_route_vertices(handle, vBlock.ptr, vBlock.count));
-    const ni = asU32(exp.vm_copy_route_indices(handle, iBlock.ptr, iBlock.count));
-    const vertices = new Float32Array(exp.memory.buffer.slice(vBlock.ptr, vBlock.ptr + nv * 10 * 4));
-    const indices = new Uint32Array(exp.memory.buffer.slice(iBlock.ptr, iBlock.ptr + ni * 4));
-    return { vertices, indices };
+    const n = Math.min(4096, asU32(exp.vm_route_points(handle, block.ptr, block.count)));
+    const a = new Float32Array(exp.memory.buffer, block.ptr, n * 2);
+    return Array.from({ length: n }, (_, i) => ({ x: a[i * 2], z: a[i * 2 + 1] }));
   } finally {
-    free(exp, vBlock);
-    free(exp, iBlock);
+    free(exp, block);
   }
 }
 

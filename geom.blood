@@ -1,7 +1,6 @@
 /// Extrude campus footprints into triangle meshes (Blood-side geometry).
 /// Vertex packing (10 floats): pos(3), nrm(3), u/v/mat(3), pick(1).
 /// For textured surfaces: u,v = meters along surface; mat = material id (>=0).
-/// For solid colors (routes): u,v = r,g and mat = -(1.0 + b) so mat < -1.
 namespace villanova_map
 
 @derive(Copy, Eq, Show)
@@ -12,11 +11,11 @@ pub struct Vertex {
     pub nx: f32
     pub ny: f32
     pub nz: f32
-    /// UV.u (meters) or solid red when mat < -1.
+    /// UV.u (meters).
     pub r: f32
-    /// UV.v (meters) or solid green when mat < -1.
+    /// UV.v (meters).
     pub g: f32
-    /// Material id (>=0) or -(1+blue) for solid colors.
+    /// Material id.
     pub b: f32
     /// Packed building index + 1 (0 = non-pickable ground/road).
     pub pick: f32
@@ -34,14 +33,6 @@ pub fn mesh_new() -> Mesh {
 pub fn mesh_clear(mut m: Mesh) {
     m.vertices.clear()
     m.indices.clear()
-}
-
-/// Solid colour for route geometry.
-@derive(Copy, Eq, Show)
-pub struct FamilyColor {
-    pub r: f32
-    pub g: f32
-    pub b: f32
 }
 
 // Material ids (must match web/gl.js).
@@ -89,6 +80,8 @@ pub const MAT_LIME: f32 = 40.0
 pub const MAT_GRANITE: f32 = 41.0
 pub const MAT_COPPER: f32 = 42.0
 pub const MAT_RECESS: f32 = 43.0
+/// Four-lane arterial with lane and edge lines.
+pub const MAT_ARTERIAL: f32 = 44.0
 /// Added to a wall material: the wall is one quad (u 0..len, v 0..height)
 /// and the shader lays out windows on it.
 pub const WIN: f32 = 100.0
@@ -123,10 +116,6 @@ pub fn wall_mat_for(b: Building) -> f32 {
     }
     MAT_STONE
 }
-priv fn solid_mat(col: FamilyColor) -> f32 {
-    -(1.0 + std.num.clamp(col.b, 0.0, 1.0))
-}
-
 priv fn push_v(mut m: Mesh, move v: Vertex) -> u32 {
     let i = m.vertices.len().to_u32()
     m.vertices.push(move v)
@@ -508,12 +497,12 @@ pub fn extrude_building(mut m: Mesh, b: Building, building_index: u64) {
     let pitched = b.roofs.len() >= 6
     let eave = if pitched { h - 1.2 } else { h }
     let drop = if b.ground.len() > 1 { std.num.max(b.ground[1], 0.6) } else { 0.6 }
-    let walls = if b.category == "Parking" { wall + WIN_GARAGE } else { wall + WIN }
+    let walls = if b.category == "Parking" { wall + WIN_GARAGE } else if wall == MAT_GLASS { wall } else { wall + WIN }
     emit_walls(mut m, ring, -drop, 0.0, wall, pick)
     emit_walls(mut m, ring, 0.0, eave - 0.45, walls, pick)
     emit_walls(mut m, ring, eave - 0.45, eave, MAT_TRIM, pick)
     let roof = if name_contains_ci(b.name, "Alumni Hall") { MAT_TERRACOTTA } else { MAT_SLATE }
-    let deck = if pitched { roof } else { if b.family == "arena" { MAT_METAL } else { MAT_FLAT } }
+    let deck = if pitched { roof } else { if b.family == "arena" { MAT_METAL } else if wall == MAT_GLASS { MAT_GLASS } else { MAT_FLAT } }
     let _ = emit_capped_poly(mut m, ring, eave, deck, pick)
     if pitched {
         let slope = if name_contains_ci(b.name, "Dougherty") { 0.45 } else { 0.75 }
@@ -606,7 +595,7 @@ priv fn emit_ribbon_segs(mut m: Mesh, pts: [Pt2], half_w: f32, mat: f32) {
     }
 }
 
-priv fn emit_surface(mut m: Mesh, s: Surface) {
+pub fn emit_surface(mut m: Mesh, s: Surface) {
     let ring = s.footprint.view_of()
     if s.kind == "brickring" {
         emit_path_ribbon(mut m, ring, 2.0, MAT_BRICKPATH)
@@ -617,14 +606,12 @@ priv fn emit_surface(mut m: Mesh, s: Surface) {
         return
     }
     if s.kind == "concrete" {
-        let _ = emit_capped_poly(mut m, ring, 0.0, MAT_CONCRETE, 0.0)
+        // MAT_CONCRETE is a wall material; flat paving must use a ground one.
+        let _ = emit_capped_poly(mut m, ring, 0.0, MAT_PLAZA, 0.0)
         return
     }
     if s.kind == "drive" {
-        // Asphalt drive without parking-stall UVs (Drosdick front, photo-matched).
         let _ = emit_capped_poly(mut m, ring, 0.0, MAT_ASPHALT, 0.0)
-        // Thin granite curb rim.
-        emit_path_ribbon(mut m, ring, 0.35, MAT_CURB)
         return
     }
     if s.kind == "water" || s.rect.len() < 6 {
@@ -697,7 +684,8 @@ pub fn build_campus_mesh(c: Campus) -> Mesh {
     }
     for r in c.roads.view_of() {
         if r.cls != "service" && r.cls != "residential" && r.cls != "unclassified" {
-            emit_ribbon_segs(mut m, r.pts.view_of(), road_half(r), MAT_ROAD)
+            let mat = if (r.cls == "trunk" || r.cls == "primary") && road_half(r) >= 6.5 { MAT_ARTERIAL } else { MAT_ROAD }
+            emit_ribbon_segs(mut m, r.pts.view_of(), road_half(r), mat)
         }
     }
     for r in c.rail.view_of() {
@@ -711,7 +699,6 @@ pub fn build_campus_mesh(c: Campus) -> Mesh {
     emit_oreo(mut m, 200.09, 17.0)
     emit_flagpole(mut m, -47.6, -203.7)
     emit_fountain(mut m, 61.8, -90.6)
-    emit_lancaster_bridge(mut m)
 
     for i in 0..c.buildings.len() {
         let b = c.buildings.get_view(i)
@@ -737,86 +724,4 @@ pub fn build_campus_mesh(c: Campus) -> Mesh {
 
 priv fn pt_in_map(p: Pt2) -> bool {
     p.x >= -900.0 && p.x <= 1100.0 && p.z >= -1100.0 && p.z <= 900.0
-}
-priv fn emit_ribbon_seg_solid(mut m: Mesh, a: Pt2, b: Pt2, half_w: f32, y: f32, col: FamilyColor) {
-    if !pt_in_map(a) && !pt_in_map(b) {
-        return
-    }
-    let dx = b.x - a.x
-    let dz = b.z - a.z
-    let len = std.f32.sqrt(dx * dx + dz * dz)
-    if len < 0.05 {
-        return
-    }
-    let px = -dz / len * half_w
-    let pz = dx / len * half_w
-    let mat = solid_mat(col)
-    let i0 = push_v(mut m, vtx(a.x - px, y, a.z - pz, 0.0, 1.0, 0.0, col.r, col.g, mat, 0.0))
-    let i1 = push_v(mut m, vtx(a.x + px, y, a.z + pz, 0.0, 1.0, 0.0, col.r, col.g, mat, 0.0))
-    let i2 = push_v(mut m, vtx(b.x + px, y, b.z + pz, 0.0, 1.0, 0.0, col.r, col.g, mat, 0.0))
-    let i3 = push_v(mut m, vtx(b.x - px, y, b.z - pz, 0.0, 1.0, 0.0, col.r, col.g, mat, 0.0))
-    quad(mut m, i0, i1, i2, i3)
-}
-priv fn emit_path_ribbon_solid(mut m: Mesh, pts: [Pt2], half_w: f32, y: f32, col: FamilyColor) {
-    if pts.len() < 2 {
-        return
-    }
-    loop (i: u64 = 0) {
-        if i + 1 >= pts.len() {
-            break
-        }
-        emit_ribbon_seg_solid(mut m, pts[i], pts[i + 1], half_w, y, col)
-        continue(i + 1)
-    }
-}
-pub fn emit_route(mut m: Mesh, pts: [Pt2], half_w: f32) {
-    if pts.len() < 2 {
-        return
-    }
-    emit_path_ribbon_solid(mut m, pts, half_w * 1.65, 0.4, FamilyColor { r: 0.2, g: 0.45, b: 0.55 })
-    emit_path_ribbon_solid(mut m, pts, half_w, 0.58, FamilyColor { r: 0.12, g: 0.72, b: 0.78 })
-    let start = pts[0]
-    let end = pts[pts.len() - 1]
-    emit_route_marker(mut m, start.x, start.z, FamilyColor { r: 0.15, g: 0.55, b: 0.4 })
-    emit_route_marker(mut m, end.x, end.z, FamilyColor { r: 0.1, g: 0.45, b: 0.7 })
-}
-
-priv fn emit_route_marker(mut m: Mesh, x: f32, z: f32, col: FamilyColor) {
-    let ring: Vec<Pt2> = [
-        Pt2 { x: x - 3.2, z: z - 3.2 },
-        Pt2 { x: x + 3.2, z: z - 3.2 },
-        Pt2 { x: x + 3.2, z: z + 3.2 },
-        Pt2 { x: x - 3.2, z: z + 3.2 },
-    ]
-    let _ = emit_capped_poly_solid(mut m, ring.view_of(), 0.7, col, 0.0)
-    emit_walls_solid(mut m, ring.view_of(), 0.0, 4.5, col, 0.0)
-}
-
-priv fn emit_walls_solid(mut m: Mesh, ring: [Pt2], y0: f32, y1: f32, col: FamilyColor, pick: f32) {
-    let cleaned = clean_ring(ring)
-    if cleaned.len() < 3 {
-        return
-    }
-    let n = cleaned.len()
-    let mat = solid_mat(col)
-    loop (i: u64 = 0) {
-        if i >= n {
-            break
-        }
-        let a = cleaned[i]
-        let b = cleaned[(i + 1) % n]
-        let ex = b.x - a.x
-        let ez = b.z - a.z
-        let nx = ez
-        let nz = -ex
-        let len = std.f32.sqrt(nx * nx + nz * nz)
-        let nnx: f32 = if len > 1.0e-5 { nx / len } else { 0.0 }
-        let nnz: f32 = if len > 1.0e-5 { nz / len } else { 1.0 }
-        let i0 = push_v(mut m, vtx(a.x, y0, a.z, nnx, 0.0, nnz, col.r, col.g, mat, pick))
-        let i1 = push_v(mut m, vtx(b.x, y0, b.z, nnx, 0.0, nnz, col.r, col.g, mat, pick))
-        let i2 = push_v(mut m, vtx(b.x, y1, b.z, nnx, 0.0, nnz, col.r, col.g, mat, pick))
-        let i3 = push_v(mut m, vtx(a.x, y1, a.z, nnx, 0.0, nnz, col.r, col.g, mat, pick))
-        quad(mut m, i0, i1, i2, i3)
-        continue(i + 1)
-    }
 }

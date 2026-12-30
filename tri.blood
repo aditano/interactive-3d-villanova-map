@@ -275,54 +275,6 @@ pub fn emit_capped_poly(
     footprint_area
 }
 
-/// Flat polygon with solid vertex color (routes / markers). mat = -(1+blue).
-pub fn emit_capped_poly_solid(
-    mut m: Mesh,
-    ring: [Pt2],
-    y: f32,
-    col: FamilyColor,
-    pick: f32,
-) -> f32 {
-    let cleaned = clean_ring(ring)
-    if cleaned.len() < 3 {
-        return 0.0
-    }
-    let footprint_area = std.f32.abs(ring_area_xz(cleaned.view_of()))
-    let (tris, tri_area) = triangulate_ring(cleaned.view_of())
-    if tris.len() < 3 {
-        return 0.0
-    }
-    let mat = -(1.0 + std.num.clamp(col.b, 0.0, 1.0))
-    let base = m.vertices.len().to_u32()
-    loop (i: u64 = 0) {
-        if i >= cleaned.len() {
-            break
-        }
-        let p = cleaned[i]
-        let _ = push_vertex(mut m, Vertex {
-            x: p.x, y: y, z: p.z,
-            nx: 0.0, ny: 1.0, nz: 0.0,
-            r: col.r, g: col.g, b: mat,
-            pick: pick,
-        })
-        continue(i + 1)
-    }
-    loop (t: u64 = 0) {
-        if t + 2 >= tris.len() {
-            break
-        }
-        let a = base + tris[t]
-        let b = base + tris[t + 1]
-        let c = base + tris[t + 2]
-        m.indices.push(a)
-        m.indices.push(b)
-        m.indices.push(c)
-        continue(t + 3)
-    }
-    let _ = tri_area
-    footprint_area
-}
-
 pub fn push_vertex(mut m: Mesh, move v: Vertex) -> u32 {
     let i = m.vertices.len().to_u32()
     m.vertices.push(move v)

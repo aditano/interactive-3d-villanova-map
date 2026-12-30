@@ -20,12 +20,8 @@ const ARTERIALS = [
   "North Spring Mill Road",
 ];
 
-/** Villanova Pedestrian Bridge over Lancaster Ave (main campus ↔ Commons). */
-const BRIDGE = {
-  north: { x: 286.0, z: 208.0 },
-  south: { x: 288.0, z: 248.0 },
-  mid: { x: 287.0, z: 226.0 },
-};
+/** Mid-span of the pedestrian bridge over Lancaster Ave (OSM way/691286372). */
+const BRIDGE = { x: -26.6, z: 113.9 };
 
 function keyOf(x, z) {
   return `${Math.round(x * 2) / 2},${Math.round(z * 2) / 2}`;
@@ -121,7 +117,7 @@ function buildRoadGraph(roads) {
   return { nodes, adj };
 }
 
-/** Walk graph from campus bake, plus the Lancaster ped bridge. */
+/** Walk graph from the campus bake, which includes the Lancaster bridge. */
 function buildWalkGraph(campus) {
   const g = campus.graph;
   if (!g?.nodes?.length || !g?.edges?.length) {
@@ -137,30 +133,6 @@ function buildWalkGraph(campus) {
     adj[b].push([a, w]);
   };
   for (const e of g.edges) link(e.a, e.b, (e.cm || 100) / 100);
-
-  // Bridge was missing as an elevated OSM way; stitch north↔south across Lancaster.
-  const addBridgeNode = (p) => {
-    let best = 0;
-    let bestD = Infinity;
-    for (let i = 0; i < nodes.length; i++) {
-      const d = dist(nodes[i], p);
-      if (d < bestD) {
-        bestD = d;
-        best = i;
-      }
-    }
-    if (bestD < 8) return best;
-    const id = nodes.length;
-    nodes.push({ x: p.x, z: p.z });
-    adj.push([]);
-    link(id, best, bestD);
-    return id;
-  };
-  const nId = addBridgeNode(BRIDGE.north);
-  const mId = addBridgeNode(BRIDGE.mid);
-  const sId = addBridgeNode(BRIDGE.south);
-  link(nId, mId, dist(BRIDGE.north, BRIDGE.mid));
-  link(mId, sId, dist(BRIDGE.mid, BRIDGE.south));
 
   return { nodes, adj, buildingNodes: g.building_nodes || [] };
 }
@@ -200,6 +172,7 @@ function nearestNode(graph, x, z) {
   let best = 0;
   let bestD = Infinity;
   for (let i = 0; i < graph.nodes.length; i++) {
+    if (!graph.adj[i].length) continue;
     const d = Math.hypot(graph.nodes[i].x - x, graph.nodes[i].z - z);
     if (d < bestD) {
       bestD = d;
@@ -284,7 +257,7 @@ function shuttleRunning(hour, weekday = 3) {
 export const ACTOR_STRIDE = 12;
 export const KIND = {
   car: 0, bus: 1, ped: 2, bench: 3, sign: 4,
-  light: 5, bin: 6, bike: 7, table: 8, chair: 9, bollard: 10, planter: 11,
+  light: 5, bin: 6, bike: 7, table: 8, chair: 9, planter: 10,
 };
 
 const CAR_COLORS = [
@@ -326,18 +299,60 @@ function lanePose(path, s, dir, off, span = 3) {
   return { x: p.x - Math.cos(yaw) * off, z: p.z + Math.sin(yaw) * off, yaw };
 }
 
-/** Even lamp placement along long paths/roads when OSM has no street_lamp nodes. */
-function lampsAlong(paths, spacing, cap) {
+function inRing(x, z, ring) {
+  let inside = false;
+  for (let i = 0, j = ring.length - 2; i < ring.length; j = i, i += 2) {
+    const ax = ring[i], az = ring[i + 1], bx = ring[j], bz = ring[j + 1];
+    if (az > z !== bz > z && x < ((bx - ax) * (z - az)) / (bz - az) + ax) inside = !inside;
+  }
+  return inside;
+}
+
+/** Half width of a road as drawn by road_half in geom.blood. */
+export const roadHalf = (r) => Math.max(2, Math.min(7, (r.w || 4) * 0.5));
+
+function segDist(x, z, a, b) {
+  const dx = b.x - a.x, dz = b.z - a.z;
+  const t = Math.max(0, Math.min(1, ((x - a.x) * dx + (z - a.z) * dz) / (dx * dx + dz * dz || 1)));
+  return Math.hypot(x - a.x - dx * t, z - a.z - dz * t);
+}
+
+/** Returns a test for whether a point lies on (or within `margin` of) any road. */
+export function roadMask(roads, margin = 0) {
+  const CELL = 32, cells = new Map();
+  for (const r of roads || []) {
+    const h = roadHalf(r) + margin;
+    for (let i = 1; i < (r.pts || []).length; i++) {
+      const a = r.pts[i - 1], b = r.pts[i];
+      for (let cx = Math.floor((Math.min(a.x, b.x) - h) / CELL); cx <= Math.floor((Math.max(a.x, b.x) + h) / CELL); cx++) {
+        for (let cz = Math.floor((Math.min(a.z, b.z) - h) / CELL); cz <= Math.floor((Math.max(a.z, b.z) + h) / CELL); cz++) {
+          const k = cx * 4096 + cz;
+          if (!cells.has(k)) cells.set(k, []);
+          cells.get(k).push([a, b, h]);
+        }
+      }
+    }
+  }
+  return (x, z) => (cells.get(Math.floor(x / CELL) * 4096 + Math.floor(z / CELL)) || []).some(([a, b, h]) => segDist(x, z, a, b) < h);
+}
+
+const flatRing = (fp) => (fp || []).flatMap((p) => [p.x, p.z]);
+
+/** Lamps beside a path or road, alternating sides, clear of roads and buildings. */
+function lampsAlong(ways, spacing, cap, blocked) {
   const out = [];
-  for (const p of paths) {
-    const pts = p.pts || p;
+  for (const { pts, half } of ways) {
     if (!pts || pts.length < 2) continue;
-    const path = makePath(pts.map((q) => ({ x: q.x, z: q.z })));
+    const path = makePath(pts);
     if (path.len < spacing * 1.2) continue;
-    for (let s = spacing * 0.5; s < path.len && out.length < cap; s += spacing) {
-      const q = at(path, s);
-      const yaw = q.yaw + Math.PI / 2;
-      out.push({ x: q.x - Math.cos(yaw) * 1.6, z: q.z + Math.sin(yaw) * 1.6, yaw: q.yaw });
+    let side = 1;
+    for (let s = spacing * 0.5; s < path.len && out.length < cap; s += spacing, side = -side) {
+      for (const k of [side, -side]) {
+        const q = lanePose(path, s, 1, k * (half + 1.0), 1);
+        if (blocked(q.x, q.z) || out.some((o) => dist(o, q) < spacing * 0.5)) continue;
+        out.push(q);
+        break;
+      }
     }
   }
   return out;
@@ -348,7 +363,7 @@ function projectAmenities(raw) {
   return raw || {};
 }
 
-export function createCampusLife(campus, props, phone, heightAt = () => 0) {
+export function createCampusLife(campus, props, phone, heightAt = () => 0, walkProfile = null) {
   const roadGraph = buildRoadGraph(campus.roads || []);
   const walkGraph = buildWalkGraph(campus);
   const loopPts = [];
@@ -372,7 +387,7 @@ export function createCampusLife(campus, props, phone, heightAt = () => 0) {
     const w = (campus.roads || []).find((r) => r.name === name)?.w || 8;
     for (const pts of stitchNamed(campus.roads || [], name)) {
       lanes.push({
-        ...makePath(pts), named: true, name,
+        ...makePath(pts), named: true, name, half: roadHalf({ w }),
         speed: w > 12 ? 13 : 10, off: w > 12 ? 2.2 : 2.0, wide: w > 12,
       });
     }
@@ -457,7 +472,16 @@ export function createCampusLife(campus, props, phone, heightAt = () => 0) {
     if (a === b) return null;
     const pts = dijkstra(walkGraph, a, b);
     if (!pts || pts.length < 2 || polylineLength(pts) < 25) return null;
-    return makePath(pts);
+    if (!walkProfile) return makePath(pts);
+    // Subdivide so heights follow the bridge deck and plaza steps.
+    const dense = [pts[0]];
+    for (let i = 1; i < pts.length; i++) {
+      const a = pts[i - 1], b = pts[i], n = Math.max(1, Math.ceil(dist(a, b) / 3));
+      for (let k = 1; k <= n; k++) dense.push({ x: a.x + ((b.x - a.x) * k) / n, z: a.z + ((b.z - a.z) * k) / n });
+    }
+    const path = makePath(dense);
+    path.ys = walkProfile(dense);
+    return path;
   };
 
   const seed = (i) => {
@@ -493,8 +517,15 @@ export function createCampusLife(campus, props, phone, heightAt = () => 0) {
     });
   }
 
-  const push = (out, x, z, yaw, c, kind, vx = 0, vz = 0, phase = 0, scale = 1) =>
-    out.push(x, heightAt(x, z), z, yaw, c[0], c[1], c[2], kind, vx, vz, phase, scale);
+  const push = (out, x, z, yaw, c, kind, vx = 0, vz = 0, phase = 0, scale = 1, y = heightAt(x, z)) =>
+    out.push(x, y, z, yaw, c[0], c[1], c[2], kind, vx, vz, phase, scale);
+  const walkY = (path, s, p) => {
+    if (!path.ys) return heightAt(p.x, p.z);
+    let lo = 0, hi = path.cum.length - 1;
+    while (hi - lo > 1) { const m = (lo + hi) >> 1; if (path.cum[m] <= s) lo = m; else hi = m; }
+    const t = Math.max(0, Math.min(1, (s - path.cum[lo]) / Math.max(1e-4, path.cum[hi] - path.cum[lo])));
+    return path.ys[lo] + (path.ys[hi] - path.ys[lo]) * t;
+  };
 
   const fixed = [];
   const amen = projectAmenities(props);
@@ -523,43 +554,46 @@ export function createCampusLife(campus, props, phone, heightAt = () => 0) {
     push(fixed, x, z, yaw, [0.36, 0.25, 0.17], KIND.bench);
   }
 
+  // Photo-placed furniture at the traced sites goes first so caps never drop it.
+  for (const [x, z, yaw, c] of props.site_cars || []) push(fixed, x, z, yaw, CAR_COLORS[c % 8], KIND.car);
+  for (const [x, z] of props.site_bins || []) push(fixed, x, z, 0, [0.12, 0.12, 0.14], KIND.bin);
+  for (const [x, z, yaw] of props.site_racks || []) push(fixed, x, z, yaw, [0.15, 0.15, 0.18], KIND.bike);
+  for (const [x, z] of props.planters || []) push(fixed, x, z, 0, [0.45, 0.45, 0.42], KIND.planter);
+
+  // Street lamps: photo-placed first, then even spacing beside paths and roads (OSM has none).
+  const onRoad = roadMask(campus.roads, 0.6);
+  const keepOut = [...(props.site_zones || []), ...buildings.map((b) => flatRing(b.footprint)),
+    ...(campus.surfaces || []).filter((s) => s.kind === "lot" || s.kind === "water").map((s) => flatRing(s.footprint))];
+  const blocked = (x, z) => onRoad(x, z) || keepOut.some((r) => inRing(x, z, r));
+  const lamps = [
+    ...(props.lamps || []).map(([x, z]) => ({ x, z, yaw: 0 })),
+    ...lampsAlong((campus.paths || []).filter((p) => (p.w || 1.8) >= 1.8 && polylineLength(p.pts || []) > 40)
+      .map((p) => ({ pts: p.pts, half: (p.w || 1.8) * 0.5 + 0.2 })), phone ? 36 : 28, phone ? 60 : 220, blocked),
+    ...lampsAlong(arterial, phone ? 40 : 32, phone ? 40 : 120, blocked),
+  ];
+  for (const lamp of lamps) push(fixed, lamp.x, lamp.z, lamp.yaw || 0, [0.08, 0.08, 0.1], KIND.light);
+  // Lamps have their own budget, so they never crowd out parked cars or chairs.
+  const roomLeft = () => fixed.length / ACTOR_STRIDE - lamps.length < propCap;
+
+  // Adirondack / movable seating (props.chairs from bake; photos when OSM empty).
+  const seating = props.chairs || [];
+  for (const [x, z] of seating) {
+    if (!roomLeft()) break;
+    push(fixed, x, z, (x + z) * 0.01, [0.15, 0.35, 0.55], KIND.chair);
+  }
+
   const parked = props.cars || [];
   const stride = Math.max(1, parked.length / parkCap);
-  for (let f = 0; f < parked.length && fixed.length / ACTOR_STRIDE < propCap; f += stride) {
+  for (let f = 0; f < parked.length && roomLeft(); f += stride) {
     const [x, z, yaw, c] = parked[Math.floor(f)];
     push(fixed, x, z, yaw, CAR_COLORS[c % 8], KIND.car);
   }
   for (const m of stopMarks) push(fixed, m.x, m.z, m.yaw, [0.05, 0.16, 0.42], KIND.sign);
 
-  // OSM amenity nodes (bins, bike racks, picnic tables) + photo-placed seating.
+  // OSM amenity nodes.
   for (const [x, z] of props.bins || []) push(fixed, x, z, 0, [0.12, 0.12, 0.14], KIND.bin, 0, 0, 0, 1);
   for (const [x, z] of props.bike_racks || []) push(fixed, x, z, 0, [0.15, 0.15, 0.18], KIND.bike);
   for (const [x, z] of props.picnic_tables || []) push(fixed, x, z, 0.2, [0.42, 0.3, 0.18], KIND.table);
-
-  // Adirondack / movable seating (props.chairs from bake; photos when OSM empty).
-  const seating = props.chairs || [];
-  for (const [x, z] of seating) {
-    if (fixed.length / ACTOR_STRIDE >= propCap) break;
-    push(fixed, x, z, (x + z) * 0.01, [0.15, 0.35, 0.55], KIND.chair);
-  }
-
-  // Street lamps: photo-placed first, then even spacing along paths/roads (OSM empty).
-  const lampSrc = props.lamps || [];
-  const photoLamps = lampSrc.map((row) => ({ x: row[0], z: row[1], yaw: row[2] || 0 }));
-  const proceduralLamps = [
-    ...photoLamps,
-    ...lampsAlong((campus.paths || []).filter((p) => (p.w || 1.8) >= 1.8 && polylineLength(p.pts || []) > 40), phone ? 36 : 28, phone ? 60 : 220),
-    ...lampsAlong(arterial.map((l) => l.pts), phone ? 40 : 32, phone ? 40 : 120),
-  ];
-  for (const lamp of proceduralLamps) {
-    if (fixed.length / ACTOR_STRIDE >= propCap) break;
-    push(fixed, lamp.x, lamp.z, lamp.yaw || 0, [0.08, 0.08, 0.1], KIND.light);
-  }
-
-  for (const [x, z] of props.bollards || []) push(fixed, x, z, 0, [0.55, 0.55, 0.52], KIND.bollard);
-  for (const [x, z] of props.planters || []) {
-    push(fixed, x, z, 0, [0.45, 0.45, 0.42], KIND.planter);
-  }
 
   const fixedBuf = new Float32Array(fixed);
 
@@ -599,9 +633,8 @@ export function createCampusLife(campus, props, phone, heightAt = () => 0) {
     loop: loop.pts,
     fixed: fixedBuf,
     bridge: BRIDGE,
-    lampNote: lampSrc.length
-      ? "OSM street_lamp nodes"
-      : "No OSM street_lamp nodes in bbox; lamps placed evenly along main paths/roads (~28–36 m) plus photo-placed posts at Drosdick and the church approach.",
+    lamps,
+    lampNote: "No OSM street_lamp nodes in bbox; lamps placed beside main paths/roads (~28–36 m) plus photo-placed posts at Drosdick and the church approach.",
     setEnabled(on) { enabled = !!on; },
     isEnabled() { return enabled; },
     setWeekday(d) { weekday = d; },
@@ -705,7 +738,7 @@ export function createCampusLife(campus, props, phone, heightAt = () => 0) {
       for (let i = 0; i < n; i++) {
         const ped = peds[i];
         const p = lanePose(ped.walk, ped.s, ped.dir, ped.off, 1);
-        push(out, p.x, p.z, p.yaw, ped.color, KIND.ped, 0, 0, simTime * 7 + i);
+        push(out, p.x, p.z, p.yaw, ped.color, KIND.ped, 0, 0, simTime * 7 + i, 1, walkY(ped.walk, ped.s, p));
       }
       const dens = trafficFactor(hour, "East Lancaster Avenue");
       let lancShown = 0;

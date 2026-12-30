@@ -113,30 +113,53 @@ pub fn camera_focus_building(mut c: Camera, x: f32, z: f32, height: f32, panel_m
     camera_focus_clear_of_panel(mut c, x, z, dist, panel_mode)
 }
 
-/// Fit an XZ bounding box (route + buildings) into the clear viewport.
-pub fn camera_fit_bounds(mut c: Camera, min_x: f32, max_x: f32, min_z: f32, max_z: f32, panel_mode: u32) {
-    let cx = 0.5 * (min_x + max_x)
-    let cz = 0.5 * (min_z + max_z)
-    let dx = max_x - min_x
-    let dz = max_z - min_z
-    let span = if dx > dz { dx } else { dz }
-    let dist = std.num.clamp(span * 1.85 + 110.0, 180.0, 980.0)
-    camera_focus_clear_of_panel(mut c, cx, cz, dist, panel_mode)
-}
-
 /// Unproject a screen point (origin top-left, y down) to a world ray.
+/// Built from the camera basis: `Mat4.transform_point3` skips the perspective
+/// divide, which used to send every ray toward the world origin.
 pub fn camera_ray(c: Camera, aspect: f32, sx: f32, sy: f32, width: f32, height: f32) -> math.Ray {
     let ndc_x = (sx / width) * 2.0 - 1.0
     let ndc_y = 1.0 - (sy / height) * 2.0
-    let inv = camera_view_proj(c, aspect).try_inverse()
-    let m = match inv {
-        .Some(mat) => mat,
-        .None => math.Mat4.IDENTITY,
+    let half = c.fov_y * 0.5
+    let t = std.f32.sin(half) / std.f32.cos(half)
+    let cp = std.f32.cos(c.pitch)
+    let sp = std.f32.sin(c.pitch)
+    let cy = std.f32.cos(c.yaw)
+    let sy_ = std.f32.sin(c.yaw)
+    let rx = ndc_x * t * aspect
+    let uy = ndc_y * t
+    // forward = -(cp*sy, sp, cp*cy); right = (cy, 0, -sy); up = (-sp*sy, cp, -sp*cy)
+    let dx = -cp * sy_ + rx * cy - uy * sp * sy_
+    let dy = -sp + uy * cp
+    let dz = -cp * cy - rx * sy_ - uy * sp * cy
+    math.Ray.new(camera_eye(c), math.Vec3.new(dx, dy, dz).normalize_or_zero())
+}
+
+/// Fit an XZ box for any aspect ratio, so portrait phones keep both ends in view.
+pub fn camera_fit_bounds_aspect(mut c: Camera, min_x: f32, max_x: f32, min_z: f32, max_z: f32, panel_mode: u32, aspect: f32) {
+    let cx = 0.5 * (min_x + max_x)
+    let cz = 0.5 * (min_z + max_z)
+    let cy = std.f32.abs(std.f32.cos(c.yaw))
+    let sy = std.f32.abs(std.f32.sin(c.yaw))
+    let dx = max_x - min_x
+    let dz = max_z - min_z
+    let across = dx * cy + dz * sy
+    let along = dx * sy + dz * cy
+    if c.pitch < 0.8 { c.pitch = 0.95 }
+    let half = c.fov_y * 0.5
+    let t = std.f32.sin(half) / std.f32.cos(half)
+    let free_w = if panel_mode == 1 { 0.72 } else { 0.9 }
+    let free_h = if panel_mode == 2 { 0.42 } else { 0.8 }
+    let a = if aspect > 0.2 { aspect } else { 0.2 }
+    let need_w = 0.5 * across / (t * a * free_w)
+    let need_h = 0.5 * along * std.f32.sin(c.pitch) / (t * free_h)
+    let need = if need_w > need_h { need_w } else { need_h }
+    camera_focus_clear_of_panel(mut c, cx, cz, std.num.clamp(need + along * 0.15, 140.0, 1300.0), panel_mode)
+    if panel_mode == 2 {
+        // Centre the route in the strip of map between the top bar and the sheet.
+        let shift = c.distance * 0.36 * t / std.f32.sin(c.pitch) * 1.1
+        c.target_x = cx + shift * std.f32.sin(c.yaw)
+        c.target_z = cz + shift * std.f32.cos(c.yaw)
     }
-    let near_p = m.transform_point3(math.Vec3.new(ndc_x, ndc_y, 0.0))
-    let far_p = m.transform_point3(math.Vec3.new(ndc_x, ndc_y, 1.0))
-    let dir = math.Vec3.sub(far_p, near_p).normalize_or_zero()
-    math.Ray.new(near_p, dir)
 }
 
 /// Intersect a ray with the y=0 ground plane.

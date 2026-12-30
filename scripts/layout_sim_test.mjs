@@ -3,6 +3,9 @@
 import fs from "node:fs";
 import { chromium } from "../.tools/node_modules/playwright/index.mjs";
 import { createCampusLife, ACTOR_STRIDE, KIND } from "../web/sim.js";
+import { prepareTerrain, prepareMesh, sampleTerrain } from "../web/terrain.js";
+import { addSites, createSiteLevels, gradeSites, inRing } from "../web/site.js";
+import { createTapTracker, formatRoute, geoToWorld, isOnCampus } from "../web/nav.js";
 
 const BASE = process.env.MAP_BASE || "http://127.0.0.1:8790/interactive-3d-villanova-map/";
 
@@ -135,6 +138,85 @@ function simLogic() {
   console.log("simulation logic ok");
 }
 simLogic();
+
+function siteLogic() {
+  const load = (n) => JSON.parse(fs.readFileSync(new URL(`../data/${n}`, import.meta.url), "utf8"));
+  const campus = load("campus.min.json"), props = load("props.json"), sites = load("sites.json");
+  const grid = gradeSites(prepareTerrain(load("terrain.json"), campus.buildings), campus.buildings);
+  const heightAt = (x, z) => sampleTerrain(grid, x, z);
+  const levels = createSiteLevels(grid, campus.buildings);
+
+  // Independent check that no lamp stands on a road surface.
+  const clearance = (x, z) => {
+    let best = Infinity;
+    for (const r of campus.roads) {
+      const half = Math.max(2, Math.min(7, r.w / 2));
+      for (let i = 1; i < r.pts.length; i++) {
+        const a = r.pts[i - 1], b = r.pts[i], dx = b.x - a.x, dz = b.z - a.z;
+        const t = Math.max(0, Math.min(1, ((x - a.x) * dx + (z - a.z) * dz) / (dx * dx + dz * dz || 1)));
+        best = Math.min(best, Math.hypot(x - a.x - dx * t, z - a.z - dz * t) - half);
+      }
+    }
+    return best;
+  };
+  for (const phone of [false, true]) {
+    const life = createCampusLife(campus, props, phone, heightAt, levels.profile);
+    const lamps = [];
+    for (let i = 0; i < life.fixed.length; i += ACTOR_STRIDE) if (life.fixed[i + 7] === KIND.light) lamps.push([life.fixed[i], life.fixed[i + 2]]);
+    assert(lamps.length > 40, `lamps placed (${lamps.length})`);
+    let parked = 0, chairs = 0;
+    for (let i = 0; i < life.fixed.length; i += ACTOR_STRIDE) {
+      if (life.fixed[i + 7] === KIND.car) parked++;
+      if (life.fixed[i + 7] === KIND.chair) chairs++;
+    }
+    assert(parked > 60 && chairs > 0, `lamps leave room for cars (${parked}) and chairs (${chairs})`);
+    for (const [x, z] of lamps) {
+      assert(clearance(x, z) > 0.3, `lamp at ${x},${z} stands on a road`);
+      for (const s of sites.sites) {
+        const [ox, oz, c, sn] = s.frame, u = (x - ox) * c + (z - oz) * sn, v = (x - ox) * sn - (z - oz) * c;
+        assert(!s.road.some((r) => inRing(u, v, r)), `lamp at ${x},${z} stands on ${s.name} paving`);
+      }
+    }
+  }
+
+  // Walkers along the deck ride it; walkers crossing beneath stay down.
+  const a = (13.56 * Math.PI) / 180, c = Math.cos(a), s = Math.sin(a);
+  const W = (u, v) => ({ x: u * c + v * s, z: u * s - v * c });
+  const over = levels.profile([W(0.8, -108), W(0.85, -116), W(0.9, -124)]);
+  assert(over[1] - levels.road > 5.5, "deck clears Lancaster Avenue");
+  const under = levels.profile([W(-4, -107.5), W(0.8, -107.5), W(4, -107.4)]);
+  const p = W(0.8, -107.5);
+  assert(Math.abs(under[1] - heightAt(p.x, p.z)) < 0.5, "sidewalk under the bridge stays on the ground");
+
+  const mesh = addSites(prepareMesh(new Float32Array(0), new Uint32Array(0), grid, campus.buildings), sites, grid, levels);
+  assert(mesh.ground.length > 0 && mesh.indices.length > 0, "site geometry built");
+  assert(mesh.vertices.every(Number.isFinite) && mesh.ground.every(Number.isFinite), "site geometry is finite");
+  console.log("site logic ok");
+}
+siteLogic();
+
+function navLogic() {
+  const campus = JSON.parse(fs.readFileSync(new URL("../data/campus.min.json", import.meta.url), "utf8"));
+  const tap = (fn) => { const t = createTapTracker(); t.down(1, 100, 100, 0); return fn(t); };
+  assert(tap((t) => t.up(1, 104, 103, 120)), "short still press is a tap");
+  assert(!tap((t) => t.up(1, 109, 100, 120)), "9 px of travel is not a tap");
+  assert(!tap((t) => { t.move(1, 130, 100); return t.up(1, 100, 100, 120); }), "drag out and back is not a tap");
+  assert(!tap((t) => t.up(1, 100, 100, 350)), "long press is not a tap");
+  assert(!tap((t) => { t.down(2, 200, 200, 10); return t.up(1, 100, 100, 120); }), "two fingers are not a tap");
+  assert(!tap((t) => { t.spoil(); return t.up(1, 100, 100, 120); }), "pinch or pan spoils a tap");
+  assert(formatRoute(420).minutes === 5 && formatRoute(420).text.startsWith("420 m"), "walking time at 1.4 m/s");
+  const o = geoToWorld(campus.meta, campus.meta.origin_lat, campus.meta.origin_lon);
+  assert(Math.hypot(o.x, o.z) < 0.01 && isOnCampus(campus.buildings, o.x, o.z), "origin is on campus");
+  const far = geoToWorld(campus.meta, 39.95, -75.16);
+  assert(!isOnCampus(campus.buildings, far.x, far.z), "Philadelphia is off campus");
+  const info = JSON.parse(fs.readFileSync(new URL("../data/building_info.json", import.meta.url), "utf8"));
+  for (const [id, e] of Object.entries(info)) {
+    assert(e.kind && e.summary, `building ${id} has kind and summary`);
+    assert(!e.year || /^https?:\/\//.test(e.year_source || ""), `building ${id} year has a source`);
+  }
+  console.log("navigation logic ok");
+}
+navLogic();
 
 const browser = await chromium.launch({
   args: ["--ignore-gpu-blocklist", "--enable-webgl", "--use-gl=swiftshader"],

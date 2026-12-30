@@ -1,4 +1,4 @@
-/// Building picking via AABB ray tests against campus footprints.
+/// Building picking: AABB broad phase, then ray tests against extruded footprints.
 namespace villanova_map
 
 @derive(Copy, Eq, Show)
@@ -53,19 +53,88 @@ priv fn footprint_aabb(ring: [Pt2], h: f32, index: u32) -> BuildingAabb {
     }
 }
 
-pub fn pick_building(boxes: [BuildingAabb], ray: math.Ray) -> Option<u32> {
+pub fn point_in_footprint(x: f32, z: f32, ring: [Pt2]) -> bool {
+    let inside = false
+    let n = ring.len()
+    if n < 3 {
+        return false
+    }
+    loop (i: u64 = 0) {
+        if i >= n {
+            break
+        }
+        let j = if i + 1 < n { i + 1 } else { 0 }
+        let x1 = ring[i].x
+        let z1 = ring[i].z
+        let x2 = ring[j].x
+        let z2 = ring[j].z
+        if (z1 > z) != (z2 > z) {
+            let denom = z2 - z1
+            let safe = if std.f32.abs(denom) < 1.0e-8 { 1.0e-8 } else { denom }
+            let xint = (x2 - x1) * (z - z1) / safe + x1
+            if x < xint {
+                inside = !inside
+            }
+        }
+        continue(i + 1)
+    }
+    inside
+}
+
+/// Distance along `ray` to the prism extruded from `ring`, or a negative value.
+pub fn ray_prism_t(ring: [Pt2], y0: f32, y1: f32, ray: math.Ray) -> f32 {
+    let o = ray.origin
+    let d = ray.dir
+    let best: f32 = 1.0e12
+    if d.y < -1.0e-6 {
+        let t = (y1 - o.y) / d.y
+        if t >= 0.0 && point_in_footprint(o.x + d.x * t, o.z + d.z * t, ring) {
+            best = t
+        }
+    }
+    let n = ring.len()
+    loop (i: u64 = 0) {
+        if i >= n {
+            break
+        }
+        let a = ring[i]
+        let b = ring[if i + 1 < n { i + 1 } else { 0 }]
+        let ex = b.x - a.x
+        let ez = b.z - a.z
+        let den = d.x * ez - d.z * ex
+        if std.f32.abs(den) > 1.0e-9 {
+            let wx = a.x - o.x
+            let wz = a.z - o.z
+            let t = (wx * ez - wz * ex) / den
+            let u = (wx * d.z - wz * d.x) / den
+            if t >= 0.0 && t < best && u >= 0.0 && u <= 1.0 {
+                let y = o.y + d.y * t
+                if y >= y0 && y <= y1 {
+                    best = t
+                }
+            }
+        }
+        continue(i + 1)
+    }
+    if best < 1.0e11 { best } else { -1.0 }
+}
+
+/// Nearest building whose actual footprint prism the ray hits.
+pub fn pick_footprint(c: Campus, boxes: [BuildingAabb], ray: math.Ray) -> Option<u32> {
     let best_t: f32 = 1.0e12
     let best: Option<u32> = .None
     for b in boxes {
         let aabb = math.Aabb {
-            min: math.Vec3.new(b.min_x, b.min_y, b.min_z),
-            max: math.Vec3.new(b.max_x, b.max_y, b.max_z),
+            min: math.Vec3.new(b.min_x - 0.5, b.min_y - 0.5, b.min_z - 0.5),
+            max: math.Vec3.new(b.max_x + 0.5, b.max_y + 0.5, b.max_z + 0.5),
         }
-        let hit = ray.intersect_aabb(aabb)
-        if hit is .Some(t) {
-            if t >= 0.0 && t < best_t {
-                best_t = t
-                best = .Some(b.index)
+        if ray.intersect_aabb(aabb) is .Some(t0) {
+            if t0 < best_t {
+                let t = ray_prism_t(c.buildings[b.index.to_u64()].footprint.view_of(), b.min_y, b.max_y, ray)
+                if t >= 0.0 && t < best_t {
+                    best_t = t
+                    best = .Some(b.index)
+                }
             }
         }
     }

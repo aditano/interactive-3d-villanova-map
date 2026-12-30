@@ -840,3 +840,77 @@ body[data-tod="dusk"] .tod-live.is-live {
   .panel:not(.collapsed) { max-height: 44%; }
   .panel.collapsed { max-height: 68px; }
 }
+
+/* Building sheet and Go navigation. */
+.detail-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+.detail-head > div { min-width: 0; }
+.icon-btn {
+  flex: 0 0 auto;
+  width: 36px;
+  height: 36px;
+  border: 1px solid var(--line);
+  border-radius: 50%;
+  background: #fff;
+  color: var(--navy);
+  font: 600 1.25rem/1 var(--font);
+  cursor: pointer;
+}
+.details .meta { margin: 0.15rem 0 0.3rem; font-weight: 600; }
+.detail-year { color: var(--muted); }
+.detail-year a { color: var(--navy); }
+.detail-actions .primary {
+  background: var(--navy);
+  border-color: var(--navy);
+  color: #fff;
+  padding-inline: 1.4rem;
+}
+.detail-actions button:disabled { opacity: 0.6; cursor: progress; }
+.go-choices { flex-direction: column; }
+.go-choices button { min-height: 44px; font-size: 0.9rem; }
+.go-note {
+  background: rgba(196, 163, 90, 0.2);
+  border-radius: 8px;
+  padding: 0.4rem 0.55rem;
+}
+.go-results { display: grid; gap: 0.1rem; margin-top: 0.3rem; }
+.go-results .b-item { min-height: 2.5rem; }
+.stage:has(.is-going) #view { cursor: crosshair; }
+.panel.is-going .route-controls, .panel.is-going #building-list { display: none; }
+
+.route-controls { display: flex; flex-direction: column; gap: 0.4rem; }
+
+.route-controls:not(.idle) #route { order: -1; }
+.route-controls:not(.idle) > h3 { display: none; }
+#route p { margin: 0.2rem 0; }
+.route-summary { font-size: 1.1rem; font-weight: 700; color: var(--navy-deep); }
+#route-clear { flex: 0 0 auto; }
+.sheet-handle { touch-action: none; }
+
+@media (max-width: 820px), (max-height: 500px) {
+  /* Keep search and category in one compact row so details get the room. */
+  .panel:not(.collapsed) .panel-body {
+    display: grid;
+    grid-template-columns: 1fr minmax(0, 38%);
+    grid-template-rows: auto minmax(0, 1fr);
+    gap: 0.35rem;
+  }
+  .panel:not(.collapsed) .panel-body > .field > span {
+    position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%);
+  }
+  .panel:not(.collapsed) .panel-scroll { grid-column: 1 / -1; overscroll-behavior: contain; }
+  .panel.is-going:not(.collapsed) .panel-body { grid-template-rows: minmax(0, 1fr); }
+  .panel.is-going .panel-body > .field { display: none; }
+  .panel:not(.collapsed) .details p { font-size: 0.84rem; margin: 0.25rem 0; }
+  .panel:not(.collapsed) .details h2 { font-size: 1.1rem; }
+  .panel:not(.collapsed) .sheet-handle { min-height: 28px; }
+}
+
+/* The open bottom sheet covers this corner; attribution returns when it closes. */
+@media (max-width: 820px) and (orientation: portrait) {
+  .shell:has(.panel:not(.collapsed)) .foot { display: none; }
+}
