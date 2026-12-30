@@ -1,0 +1,293 @@
+/// Detailed facade and roof parts for multi-wing buildings baked by
+/// scripts/bake_fix8_buildings.py. Windows sit in real openings cut into the
+/// wall plane, with reveals, mullions, transoms and projecting sills.
+namespace villanova_map
+
+@derive(Copy)
+priv struct WStyle {
+    wall: f32
+    glass: f32
+    frame: f32
+    trim: f32
+    reveal: f32
+    depth: f32
+    /// Height of the opening above the bottom of its bay cell.
+    lift: f32
+    mull: f32
+    trans: f32
+    /// Width of a raised surround; 0 for none.
+    surround: f32
+    /// Arch head height: > 0 pointed, < 0 round, 0 flat.
+    head: f32
+    sill: f32
+    lintel: f32
+    /// Spandrel material filling the cell below the opening; < 0 keeps wall.
+    spandrel: f32
+    bar: f32
+    /// How far the surround and lintel stand proud of the wall.
+    proud: f32
+    /// Width of the sash frame inside the opening.
+    sash: f32
+}
+
+priv fn wstyle_default() -> WStyle {
+    WStyle { wall: 1.0, glass: 12.0, frame: 32.0, trim: 40.0, reveal: 1.0, depth: 0.25, lift: 0.9, mull: 1.0, trans: 1.0, surround: 0.0, head: 0.0, sill: 0.1, lintel: 0.0, spandrel: -1.0, bar: 0.08, proud: 0.06, sash: 0.07 }
+}
+
+priv fn drect(mut m: Mesh, f: Fr, w: Face, s0: f32, s1: f32, y0: f32, y1: f32, o: f32, mat: f32) {
+    if s1 - s0 > 0.005 && y1 - y0 > 0.005 {
+        frect(mut m, f, w, s0, s1, y0, y1, o, mat)
+    }
+}
+
+/// Quad on a facade whose normal points toward `toward`.
+priv fn dquad(mut m: Mesh, f: Fr, a: P3, b: P3, c: P3, d: P3, toward: P3, mat: f32) {
+    let cu = (a.u + c.u) * 0.5
+    let cv = (a.v + c.v) * 0.5
+    let cy = (a.y + c.y) * 0.5
+    fquad(mut m, f, a, b, c, d, p3(cu * 2.0 - toward.u, cv * 2.0 - toward.v, cy * 2.0 - toward.y), mat)
+}
+
+/// Solid block on a facade with every exposed face, including the underside.
+priv fn dbox(mut m: Mesh, f: Fr, w: Face, s0: f32, s1: f32, y0: f32, y1: f32, o0: f32, o1: f32, mat: f32) {
+    let mid = fp(w, (s0 + s1) * 0.5, (y0 + y1) * 0.5, (o0 + o1) * 0.5)
+    frect(mut m, f, w, s0, s1, y0, y1, o1, mat)
+    fquad(mut m, f, fp(w, s0, y1, o0), fp(w, s1, y1, o0), fp(w, s1, y1, o1), fp(w, s0, y1, o1), mid, mat)
+    fquad(mut m, f, fp(w, s0, y0, o0), fp(w, s1, y0, o0), fp(w, s1, y0, o1), fp(w, s0, y0, o1), mid, mat)
+    fquad(mut m, f, fp(w, s0, y0, o0), fp(w, s0, y1, o0), fp(w, s0, y1, o1), fp(w, s0, y0, o1), mid, mat)
+    fquad(mut m, f, fp(w, s1, y0, o0), fp(w, s1, y1, o0), fp(w, s1, y1, o1), fp(w, s1, y0, o1), mid, mat)
+}
+
+/// Mullion or transom bar: front and the two long sides.
+priv fn dbar(mut m: Mesh, f: Fr, w: Face, s0: f32, s1: f32, y0: f32, y1: f32, o0: f32, o1: f32, mat: f32) {
+    let mid = fp(w, (s0 + s1) * 0.5, (y0 + y1) * 0.5, (o0 + o1) * 0.5)
+    frect(mut m, f, w, s0, s1, y0, y1, o1, mat)
+    if y1 - y0 > s1 - s0 {
+        fquad(mut m, f, fp(w, s0, y0, o0), fp(w, s0, y1, o0), fp(w, s0, y1, o1), fp(w, s0, y0, o1), mid, mat)
+        fquad(mut m, f, fp(w, s1, y0, o0), fp(w, s1, y1, o0), fp(w, s1, y1, o1), fp(w, s1, y0, o1), mid, mat)
+    } else {
+        fquad(mut m, f, fp(w, s0, y1, o0), fp(w, s1, y1, o0), fp(w, s1, y1, o1), fp(w, s0, y1, o1), mid, mat)
+        fquad(mut m, f, fp(w, s0, y0, o0), fp(w, s1, y0, o0), fp(w, s1, y0, o1), fp(w, s0, y0, o1), mid, mat)
+    }
+}
+
+priv fn arch_t(t: f32, pointed: bool) -> f32 {
+    if pointed { t } else { std.f32.sin(t * 1.5707963) }
+}
+
+/// One recessed opening [a, b] x [c, d] inside a wall cell.
+priv fn dwindow(mut m: Mesh, f: Fr, w: Face, st: WStyle, a: f32, b: f32, c: f32, d: f32) {
+    let g = -st.depth
+    let sc = (a + b) * 0.5
+    let k = (b - a) * 0.5
+    let head = std.num.min(std.f32.abs(st.head), (d - c) * 0.8)
+    let pointed = st.head > 0.0
+    let sh = d - head
+    let inside = fp(w, sc, (c + sh) * 0.5, g * 0.5)
+    // Reveals.
+    dquad(mut m, f, fp(w, a, c, 0.0), fp(w, a, sh, 0.0), fp(w, a, sh, g), fp(w, a, c, g), inside, st.reveal)
+    dquad(mut m, f, fp(w, b, c, 0.0), fp(w, b, sh, 0.0), fp(w, b, sh, g), fp(w, b, c, g), inside, st.reveal)
+    dquad(mut m, f, fp(w, a, c, 0.0), fp(w, b, c, 0.0), fp(w, b, c, g), fp(w, a, c, g), inside, if st.sill > 0.0 { st.trim } else { st.reveal })
+    frect(mut m, f, w, a, b, c, sh, g, st.glass)
+    let back = fp(w, sc, c, g - 5.0)
+    if head > 0.01 {
+        let segs: f32 = 6.0
+        let pw = k
+        let py = sh
+        let i: f32 = 1.0
+        let hub = fp(w, sc, sh - 0.5, g * 0.5)
+        while i < segs + 0.5 {
+            let t = arch_t(i / segs, pointed)
+            let nw = k * arch_w(t, pointed)
+            let ny = sh + head * t
+            fquad(mut m, f, fp(w, sc - pw, py, g), fp(w, sc + pw, py, g), fp(w, sc + nw, ny, g), fp(w, sc - nw, ny, g), back, st.glass)
+            // Wall filling the spandrels beside the arch, and the soffit.
+            fquad(mut m, f, fp(w, a, py, 0.0), fp(w, sc - pw, py, 0.0), fp(w, sc - nw, ny, 0.0), fp(w, a, ny, 0.0), back, st.wall)
+            fquad(mut m, f, fp(w, sc + pw, py, 0.0), fp(w, b, py, 0.0), fp(w, b, ny, 0.0), fp(w, sc + nw, ny, 0.0), back, st.wall)
+            dquad(mut m, f, fp(w, sc - pw, py, 0.0), fp(w, sc - nw, ny, 0.0), fp(w, sc - nw, ny, g), fp(w, sc - pw, py, g), hub, st.reveal)
+            dquad(mut m, f, fp(w, sc + pw, py, 0.0), fp(w, sc + nw, ny, 0.0), fp(w, sc + nw, ny, g), fp(w, sc + pw, py, g), hub, st.reveal)
+            if st.surround > 0.0 {
+                let e = st.surround
+                let o = st.proud
+                let t0 = if i < 1.5 { 0.0 } else { arch_t((i - 1.0) / segs, pointed) }
+                let e0 = pw + e * (1.0 - t0 * 0.6)
+                let e1 = nw + e * (1.0 - t * 0.6)
+                let y0 = py + e * t0
+                let y1 = ny + e * t
+                fquad(mut m, f, fp(w, sc - pw, py, o), fp(w, sc - e0, y0, o), fp(w, sc - e1, y1, o), fp(w, sc - nw, ny, o), back, st.trim)
+                fquad(mut m, f, fp(w, sc + pw, py, o), fp(w, sc + e0, y0, o), fp(w, sc + e1, y1, o), fp(w, sc + nw, ny, o), back, st.trim)
+                dquad(mut m, f, fp(w, sc - pw, py, 0.0), fp(w, sc - nw, ny, 0.0), fp(w, sc - nw, ny, o), fp(w, sc - pw, py, o), hub, st.trim)
+                dquad(mut m, f, fp(w, sc + pw, py, 0.0), fp(w, sc + nw, ny, 0.0), fp(w, sc + nw, ny, o), fp(w, sc + pw, py, o), hub, st.trim)
+                let out0 = fp(w, sc - e1 * 3.0, y1 + head * 2.0, o * 0.5)
+                let out1 = fp(w, sc + e1 * 3.0, y1 + head * 2.0, o * 0.5)
+                dquad(mut m, f, fp(w, sc - e0, y0, 0.0), fp(w, sc - e1, y1, 0.0), fp(w, sc - e1, y1, o), fp(w, sc - e0, y0, o), out0, st.trim)
+                dquad(mut m, f, fp(w, sc + e0, y0, 0.0), fp(w, sc + e1, y1, 0.0), fp(w, sc + e1, y1, o), fp(w, sc + e0, y0, o), out1, st.trim)
+            }
+            pw = nw
+            py = ny
+            i += 1.0
+        }
+    } else {
+        dquad(mut m, f, fp(w, a, d, 0.0), fp(w, b, d, 0.0), fp(w, b, d, g), fp(w, a, d, g), inside, st.reveal)
+    }
+    // Sash frame, mullions and transoms.
+    let fo = g + std.num.min(0.07, st.depth * 0.5)
+    let hb = st.bar * 0.5
+    if st.sash > 0.0 {
+        dbar(mut m, f, w, a, a + st.sash, c, sh, g, fo, st.frame)
+        dbar(mut m, f, w, b - st.sash, b, c, sh, g, fo, st.frame)
+        dbar(mut m, f, w, a + st.sash, b - st.sash, c, c + st.sash, g, fo, st.frame)
+        dbar(mut m, f, w, a + st.sash, b - st.sash, sh - st.sash, sh, g, fo, st.frame)
+    }
+    let j: f32 = 1.0
+    while j < st.mull + 0.5 {
+        let s = a + (b - a) * j / (st.mull + 1.0)
+        let ty = sh
+        if head > 0.01 {
+            let r = std.f32.abs(s - sc) / k
+            ty = sh + head * (if pointed { std.f32.sqrt(std.num.max(4.0 - (r + 1.0) * (r + 1.0), 0.0)) / 1.7320508 } else { std.f32.sqrt(std.num.max(1.0 - r * r, 0.0)) })
+        }
+        dbar(mut m, f, w, s - hb, s + hb, c, ty, g, fo + 0.02, st.frame)
+        j += 1.0
+    }
+    j = 1.0
+    while j < st.trans + 0.5 {
+        let y = c + (sh - c) * j / (st.trans + 1.0)
+        dbar(mut m, f, w, a, b, y - hb, y + hb, g, fo + 0.01, st.frame)
+        j += 1.0
+    }
+    // Trim.
+    let e = st.surround
+    if e > 0.0 {
+        dbox(mut m, f, w, a - e, a, c, sh, 0.0, st.proud, st.trim)
+        dbox(mut m, f, w, b, b + e, c, sh, 0.0, st.proud, st.trim)
+        if head <= 0.01 && st.lintel <= 0.0 {
+            dbox(mut m, f, w, a - e, b + e, d, d + e, 0.0, st.proud, st.trim)
+        }
+    }
+    if st.lintel > 0.0 && head <= 0.01 {
+        dbox(mut m, f, w, a - e - 0.08, b + e + 0.08, d, d + st.lintel, 0.0, std.num.max(st.proud, 0.05), st.trim)
+    }
+    if st.sill > 0.0 {
+        dbox(mut m, f, w, a - e - 0.08, b + e + 0.08, c - 0.14, c, 0.0, st.sill, st.trim)
+    }
+}
+
+/// Grid of bay cells, each a piece of wall with one recessed opening.
+priv fn dbays(mut m: Mesh, f: Fr, w: Face, st: WStyle, s0: f32, pitch: f32, cols: f32, y0: f32, fh: f32, rows: f32, wid: f32, h: f32) {
+    let r: f32 = 0.0
+    while r < rows - 0.5 {
+        let cy = y0 + r * fh
+        let c = cy + st.lift
+        let d = c + h
+        let q: f32 = 0.0
+        while q < cols - 0.5 {
+            let cs = s0 + q * pitch
+            let a = cs + (pitch - wid) * 0.5
+            let b = a + wid
+            drect(mut m, f, w, cs, a, cy, cy + fh, 0.0, st.wall)
+            drect(mut m, f, w, b, cs + pitch, cy, cy + fh, 0.0, st.wall)
+            drect(mut m, f, w, a, b, cy, c, 0.0, if st.spandrel >= 0.0 { st.spandrel } else { st.wall })
+            drect(mut m, f, w, a, b, d, cy + fh, 0.0, if st.spandrel >= 0.0 { st.spandrel } else { st.wall })
+            dwindow(mut m, f, w, st, a, b, c, d)
+            q += 1.0
+        }
+        r += 1.0
+    }
+}
+
+/// Free-standing box with an underside.
+priv fn dsolid(mut m: Mesh, f: Fr, u0: f32, v0: f32, u1: f32, v1: f32, y0: f32, y1: f32, wall: f32, roof: f32) {
+    fbox(mut m, f, u0, v0, u1, v1, y0, y1, wall, roof)
+    let mid = p3((u0 + u1) * 0.5, (v0 + v1) * 0.5, (y0 + y1) * 0.5)
+    fquad(mut m, f, p3(u0, v0, y0), p3(u1, v0, y0), p3(u1, v1, y0), p3(u0, v1, y0), mid, wall)
+}
+
+/// Hipped roof truncated by a flat deck (mansard, monitor, skylight).
+priv fn dhipdeck(mut m: Mesh, f: Fr, u0: f32, v0: f32, u1: f32, v1: f32, y0: f32, y1: f32, iu: f32, iv: f32, roof: f32, deck: f32) {
+    let mid = p3((u0 + u1) * 0.5, (v0 + v1) * 0.5, y0 - 1.0)
+    let a = p3(u0, v0, y0)
+    let b = p3(u1, v0, y0)
+    let c = p3(u1, v1, y0)
+    let d = p3(u0, v1, y0)
+    let a2 = p3(u0 + iu, v0 + iv, y1)
+    let b2 = p3(u1 - iu, v0 + iv, y1)
+    let c2 = p3(u1 - iu, v1 - iv, y1)
+    let d2 = p3(u0 + iu, v1 - iv, y1)
+    fquad(mut m, f, a, b, b2, a2, mid, roof)
+    fquad(mut m, f, b, c, c2, b2, mid, roof)
+    fquad(mut m, f, c, d, d2, c2, mid, roof)
+    fquad(mut m, f, d, a, a2, d2, mid, roof)
+    fquad(mut m, f, a2, b2, c2, d2, mid, deck)
+}
+
+/// Rotated n-sided prism or frustum with separate cap material.
+priv fn dprism(mut m: Mesh, f: Fr, u: f32, v: f32, r0: f32, r1: f32, y0: f32, y1: f32, n: f32, rot: f32, mat: f32, cap: f32) {
+    let step = 6.2831853 / n
+    let off = rot * 0.017453293
+    let mid = p3(u, v, (y0 + y1) * 0.5)
+    let low = p3(u, v, y0 - 2.0)
+    let i: f32 = 0.0
+    while i < n - 0.5 {
+        let a0 = off + i * step
+        let a1 = a0 + step
+        let c0 = std.f32.cos(a0)
+        let s0 = std.f32.sin(a0)
+        let c1 = std.f32.cos(a1)
+        let s1 = std.f32.sin(a1)
+        let a = p3(u + c0 * r0, v + s0 * r0, y0)
+        let b = p3(u + c1 * r0, v + s1 * r0, y0)
+        if r1 <= 0.001 {
+            ftri(mut m, f, a, b, p3(u, v, y1), p3(u, v, y0), mat)
+        } else {
+            let c = p3(u + c1 * r1, v + s1 * r1, y1)
+            let d = p3(u + c0 * r1, v + s0 * r1, y1)
+            fquad(mut m, f, a, b, c, d, mid, mat)
+            if cap >= 0.0 {
+                ftri(mut m, f, d, c, p3(u, v, y1), low, cap)
+            }
+        }
+        i += 1.0
+    }
+}
+
+/// Flight of steps descending outward from a landing at offset `o0`.
+priv fn dsteps(mut m: Mesh, f: Fr, w: Face, s0: f32, s1: f32, y0: f32, y1: f32, o0: f32, run: f32, n: f32, mat: f32) {
+    let rise = (y1 - y0) / n
+    let i: f32 = 0.0
+    while i < n - 0.5 {
+        let top = y1 - i * rise
+        let oa = if i < 0.5 { -0.3 } else { o0 + (i - 1.0) * run }
+        let ob = o0 + i * run
+        let mid = fp(w, (s0 + s1) * 0.5, y0 - 0.5, (oa + ob) * 0.5)
+        frect(mut m, f, w, s0, s1, y0 - 1.0, top, ob, mat)
+        fquad(mut m, f, fp(w, s0, top, oa), fp(w, s1, top, oa), fp(w, s1, top, ob), fp(w, s0, top, ob), mid, mat)
+        fquad(mut m, f, fp(w, s0, y0 - 1.0, oa), fp(w, s0, y0 - 1.0, ob), fp(w, s0, top, ob), fp(w, s0, top, oa), mid, mat)
+        fquad(mut m, f, fp(w, s1, y0 - 1.0, oa), fp(w, s1, y0 - 1.0, ob), fp(w, s1, top, ob), fp(w, s1, top, oa), mid, mat)
+        i += 1.0
+    }
+}
+
+/// Sloped coping or raking cornice with real thickness.
+priv fn drake(mut m: Mesh, f: Fr, w: Face, s0: f32, y0: f32, s1: f32, y1: f32, t: f32, o0: f32, o1: f32, mat: f32) {
+    let ds = s1 - s0
+    let dy = y1 - y0
+    let l = std.f32.sqrt(ds * ds + dy * dy)
+    let ps = -dy / l * t * 0.5
+    let py = ds / l * t * 0.5
+    let mid = fp(w, (s0 + s1) * 0.5, (y0 + y1) * 0.5, (o0 + o1) * 0.5)
+    fquad(mut m, f, fp(w, s0 + ps, y0 + py, o1), fp(w, s1 + ps, y1 + py, o1), fp(w, s1 - ps, y1 - py, o1), fp(w, s0 - ps, y0 - py, o1), mid, mat)
+    fquad(mut m, f, fp(w, s0 + ps, y0 + py, o0), fp(w, s1 + ps, y1 + py, o0), fp(w, s1 + ps, y1 + py, o1), fp(w, s0 + ps, y0 + py, o1), mid, mat)
+    fquad(mut m, f, fp(w, s0 - ps, y0 - py, o0), fp(w, s1 - ps, y1 - py, o0), fp(w, s1 - ps, y1 - py, o1), fp(w, s0 - ps, y0 - py, o1), mid, mat)
+    fquad(mut m, f, fp(w, s0 + ps, y0 + py, o0), fp(w, s0 - ps, y0 - py, o0), fp(w, s0 - ps, y0 - py, o1), fp(w, s0 + ps, y0 + py, o1), mid, mat)
+    fquad(mut m, f, fp(w, s1 + ps, y1 + py, o0), fp(w, s1 - ps, y1 - py, o0), fp(w, s1 - ps, y1 - py, o1), fp(w, s1 + ps, y1 + py, o1), mid, mat)
+    fquad(mut m, f, fp(w, s0 + ps, y0 + py, o0), fp(w, s1 + ps, y1 + py, o0), fp(w, s1 - ps, y1 - py, o0), fp(w, s0 - ps, y0 - py, o0), mid, mat)
+}
+
+/// Sub-frame placed at (u, v) in `f` and turned by `deg`.
+priv fn dframe(f: Fr, u: f32, v: f32, deg: f32) -> Fr {
+    let a = deg * 0.017453293
+    let c = std.f32.cos(a)
+    let s = std.f32.sin(a)
+    Fr { ox: wx(f, u, v), oz: wz(f, u, v), c: f.c * c - f.s * s, s: f.s * c + f.c * s, pick: f.pick }
+}
