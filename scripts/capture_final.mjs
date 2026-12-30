@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
  * Deterministic capture of the style_, hero_, sim_ and fx_ sets.
- * Usage: node scripts/capture_final.mjs [style|hero|sim|fx|video ...]
+ * Usage: node scripts/capture_final.mjs [style|hero|sim|fx|orbit|depart ...]
  * Reference photos for the side-by-side composites are read from REF_DIR.
  */
 import fs from "node:fs";
@@ -123,28 +123,30 @@ async function fx(b) {
     await shot(p, `fx_after_${name}`, STILL);
   }
   await setToggle(p, "rain-toggle", true);
-  await look(p, [40, 6, 40], [-5, 10, 10], 0.9);
+  await look(p, [24, 4, 62], [8, 8, 18], 0.9);
   await shot(p, "fx_after_rain", STILL);
   await p.close();
 }
 
-async function video(b) {
-  const p = await open(b, { time: GOLDEN, w: 800, h: 450 });
-  const orbit = (t) => pose(p, [0, 12, 0, -0.2 + t * 1.5, 0.22, 150]);
+async function orbitVideo(b) {
+  const p = await open(b, { time: GOLDEN, w: 640, h: 360 });
+  const orbit = (t) => pose(p, [0, 12, 0, -0.2 + t * 1.2, 0.22, 150]);
   await orbit(0);
   await p.evaluate(() => window.__vuStep(0.05, { still: true }));
-  await record(p, "fx_golden_orbit", 80, 16, orbit);
+  await record(p, "fx_golden_orbit", 48, 12, orbit);
   await p.close();
+}
 
-  const s = await open(b, { time: "12:21", w: 800, h: 450 });
+async function simVideo(b) {
+  const s = await open(b, { time: "12:21", w: 640, h: 360 });
   const { bus } = await debug(s);
-  await advance(s, 4.5);
+  await advance(s, 5);
   await look(s, rel(bus, 30, 14, 12), rel(bus, 12, 0, 1), 0.9);
-  await record(s, "sim_shuttle_departs", 80, 16, () => {});
+  await record(s, "sim_shuttle_departs", 40, 10, () => {});
   await s.close();
 }
 
-const sets = { style, hero, sim, fx, video };
+const sets = { style, hero, sim, fx, orbit: orbitVideo, depart: simVideo };
 const want = process.argv.slice(2);
 const browser = await launch();
 try {

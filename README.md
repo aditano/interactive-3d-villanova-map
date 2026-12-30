@@ -26,7 +26,6 @@ WebAssembly builds need `wasm-ld` (LLVM LLD) and a wasm32-capable Clang.
 | Building AABB picking | Canvas event coordinates |
 | Pedestrian graph + Dijkstra walking routes + turn text | Search/category/details/route panels |
 | Search / category filter state | DOM bindings |
-
 | Hand-modelled landmarks (`hero.blood`) | Terrain draping, lighting, post-processing |
 | Sun position | Campus simulation (`web/sim.js`) |
 
