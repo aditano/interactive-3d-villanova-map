@@ -70,10 +70,13 @@ right.save(${JSON.stringify(half)}, quality=92)
   composite(path.join(ART, "final", "walk_drosdick"), raw, refPhoto, "3D model: Drosdick front", "Reference photo");
 
   const propsShots = [
-    ["props_main_quad", () => look(page, [-10, 18, -90], [20, 2, -160], 0.85)],
+    // Mendel Field / main quad — Adirondacks + lamps on the lawn
+    ["props_main_quad", () => look(page, [40, 22, -70], [5, 1, -150], 0.9)],
     ["props_church_walk", () => look(page, CHURCH(-1.6, -72, 3), CHURCH(-1.6, -18, 12), 0.9)],
-    ["props_connelly_oreo", () => look(page, [200, 8, 55], [200, 2, 17], 0.95)],
-    ["props_commons", () => look(page, [310, 12, -200], [330, 2, -260], 0.9)],
+    // Oreo pad + Maggitti / Connelly patio furniture
+    ["props_connelly_oreo", () => look(page, [175, 6, 48], [200, 2, 17], 0.95)],
+    // South campus Commons green — picnic tables + chairs
+    ["props_commons", () => look(page, [300, 14, -220], [328, 1, -255], 0.95)],
   ];
   for (const [name, pose] of propsShots) {
     console.log(name);

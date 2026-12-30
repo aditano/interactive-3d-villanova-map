@@ -410,7 +410,7 @@ export function createCampusLife(campus, props, phone, heightAt = () => 0) {
   arterial.forEach((lane, li) => {
     const n = Math.max(li < 6 ? 2 : 0, Math.round((arterialCars * weight(lane)) / total));
     const gap = lane.len / Math.max(1, n);
-    for (let k = 0; k < n && cars.length < arterialCars + 4; k++) {
+    for (let k = 0; k < n && cars.length < carCap; k++) {
       const i = cars.length;
       const dir = k % 2 === 0 ? 1 : -1;
       cars.push({

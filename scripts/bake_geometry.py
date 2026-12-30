@@ -270,14 +270,14 @@ def main():
     drive = Polygon([DROS(u, v) for u, v in drive_uv]).buffer(0)
     if drive.area > 40:
         surf.append({"kind": "drive", "footprint": pts(drive.exterior.coords), "rect": obb(drive)})
-    brick_uv = [(10, 22), (20, 26), (30, 28), (40, 27), (50, 23),
-                (50, 20), (40, 24), (30, 25), (20, 23), (10, 19)]
+    # Narrow brick walk at the terrace edge; lawn stays between terrace and drive.
+    brick_uv = [(8, 15.6), (54, 15.6), (54, 17.4), (8, 17.4)]
     brick = Polygon([DROS(u, v) for u, v in brick_uv]).buffer(0)
     if brick.area > 20:
         surf.append({"kind": "brickpad", "footprint": pts(brick.exterior.coords)})
-    # Light concrete walk from the gable doors out to the curb.
+    # Light concrete walk from the tower doors out to the curb.
     walk = Polygon([DROS(u, v) for u, v in [
-        (42.5, 8.5), (46.5, 8.5), (47.2, 22), (41.8, 22),
+        (9.0, 10.0), (13.4, 10.0), (13.6, 27.0), (8.8, 27.0),
     ]]).buffer(0)
     if walk.area > 5:
         surf.append({"kind": "concrete", "footprint": pts(walk.exterior.coords)})

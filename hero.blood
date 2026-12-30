@@ -380,7 +380,8 @@ pub fn emit_drosdick(mut m: Mesh, pick: f32) {
     fbox(mut m, f, -33.0, -27.0, -2.0, -17.0, -5.0, 0.0, st, MAT_FLAT)
     fbox(mut m, f, -33.0, -27.0, -2.0, -17.0, 0.0, 11.0, st + WIN, MAT_FLAT)
 
-    dros_front(mut m, f)
+    // Site work is unpicked so brick, curb and turf use the ground shaders.
+    dros_front(mut m, frame(-204.56, -75.29, 58.34, 0.0))
 }
 
 priv fn dros_lamp(mut m: Mesh, f: Fr, u: f32, v: f32) {
@@ -392,42 +393,43 @@ priv fn dros_lamp(mut m: Mesh, f: Fr, u: f32, v: f32) {
 /// Brick terrace, walks, hedges, planters, wall and lamps on the NE front.
 priv fn dros_front(mut m: Mesh, f: Fr) {
     // Terrace along the entrance front, with light stone curb edges.
-    fblk(mut m, f, 3.6, 8.15, 54.2, 16.4, 0.02, 0.10, MAT_BRICKPATH)
+    fblk(mut m, f, 3.6, 8.15, 54.2, 15.6, 0.02, 0.10, MAT_BRICKPATH)
     fblk(mut m, f, 3.4, 8.05, 54.4, 8.35, 0.08, 0.20, MAT_CURB)
-    fblk(mut m, f, 3.4, 16.2, 54.4, 16.55, 0.08, 0.20, MAT_CURB)
-    fblk(mut m, f, 3.4, 8.05, 3.7, 16.55, 0.08, 0.20, MAT_CURB)
-    fblk(mut m, f, 54.1, 8.05, 54.4, 16.55, 0.08, 0.20, MAT_CURB)
-    // Planted bed between terrace and the curving drive.
-    fblk(mut m, f, 5.0, 16.7, 53.0, 23.6, 0.01, 0.07, MAT_SEDUM)
-    for i in 0..9 {
-        let u = 7.0 + i.to_f32() * 5.0
-        fblk(mut m, f, u, 18.4, u + 2.4, 21.6, 0.05, 0.55, MAT_SEDUM)
+    fblk(mut m, f, 3.4, 15.4, 54.4, 15.75, 0.08, 0.20, MAT_CURB)
+    fblk(mut m, f, 3.4, 8.05, 3.7, 15.75, 0.08, 0.20, MAT_CURB)
+    fblk(mut m, f, 54.1, 8.05, 54.4, 15.75, 0.08, 0.20, MAT_CURB)
+    // Planted bed and lawn between terrace and the curving drive.
+    fblk(mut m, f, 5.0, 16.0, 53.0, 22.4, 0.01, 0.06, MAT_TURF)
+    for i in 0..11 {
+        let u = 6.4 + i.to_f32() * 4.2
+        fblk(mut m, f, u, 17.6, u + 2.6, 20.8, 0.04, 0.48, MAT_TURF)
     }
     // Light concrete walk from the drive to the tower doors.
-    fblk(mut m, f, 9.2, 10.4, 13.0, 22.8, 0.06, 0.14, MAT_CONCRETE)
-    fblk(mut m, f, 10.4, 22.4, 16.8, 26.2, 0.06, 0.14, MAT_PLAZA)
+    fblk(mut m, f, 9.0, 10.2, 13.2, 26.4, 0.06, 0.14, MAT_CONCRETE)
+    fblk(mut m, f, 9.0, 25.8, 16.6, 28.4, 0.06, 0.14, MAT_PLAZA)
     // Foundation hedges.
-    for i in 0..10 {
-        let u0 = 4.2 + i.to_f32() * 4.8
-        fblk(mut m, f, u0, 8.25, u0 + 3.4, 9.35, 0.08, 0.78, MAT_SEDUM)
+    for i in 0..12 {
+        let u0 = 4.0 + i.to_f32() * 4.1
+        fblk(mut m, f, u0, 8.22, u0 + 3.2, 9.15, 0.08, 0.72, MAT_TURF)
     }
     // Circular planters flanking the main doors.
-    fcone(mut m, f, 7.6, 12.6, 1.15, 1.15, 0.08, 0.55, 16, MAT_LIME)
-    fcone(mut m, f, 7.6, 12.6, 0.95, 0.95, 0.50, 0.95, 12, MAT_SEDUM)
-    fcone(mut m, f, 14.6, 12.6, 1.15, 1.15, 0.08, 0.55, 16, MAT_LIME)
-    fcone(mut m, f, 14.6, 12.6, 0.95, 0.95, 0.50, 0.95, 12, MAT_SEDUM)
-    // Low stone wall and a few steps on the left of the entrance.
-    fblk(mut m, f, 3.8, 10.6, 8.6, 11.5, 0.0, 0.72, MAT_DARK)
-    fblk(mut m, f, 3.8, 11.3, 4.7, 15.4, 0.0, 0.58, MAT_DARK)
+    fcone(mut m, f, 7.6, 12.4, 1.15, 1.15, 0.08, 0.55, 16, MAT_LIME)
+    fcone(mut m, f, 7.6, 12.4, 0.95, 0.95, 0.50, 0.92, 12, MAT_TURF)
+    fcone(mut m, f, 14.6, 12.4, 1.15, 1.15, 0.08, 0.55, 16, MAT_LIME)
+    fcone(mut m, f, 14.6, 12.4, 0.95, 0.95, 0.50, 0.92, 12, MAT_TURF)
+    // Low stone wall and a few steps on the stair side of the entrance.
+    fblk(mut m, f, 3.8, 10.4, 8.4, 11.3, 0.0, 0.70, MAT_STONE)
+    fblk(mut m, f, 3.8, 11.1, 4.7, 15.2, 0.0, 0.56, MAT_STONE)
+    fblk(mut m, f, 3.8, 11.1, 8.4, 11.35, 0.70, 0.82, MAT_LIME)
     for i in 0..4 {
         let k = i.to_f32()
-        fblk(mut m, f, 4.9, 11.6 + k * 0.85, 7.4, 12.3 + k * 0.85, 0.0, 0.16 + k * 0.14, MAT_CONCRETE)
+        fblk(mut m, f, 4.9, 11.5 + k * 0.85, 7.5, 12.2 + k * 0.85, 0.0, 0.16 + k * 0.14, MAT_CONCRETE)
     }
-    dros_lamp(mut m, f, 6.2, 17.4)
-    dros_lamp(mut m, f, 16.8, 17.8)
-    dros_lamp(mut m, f, 27.5, 18.2)
-    dros_lamp(mut m, f, 40.5, 17.6)
-    dros_lamp(mut m, f, 51.5, 16.8)
+    dros_lamp(mut m, f, 6.2, 16.6)
+    dros_lamp(mut m, f, 16.8, 16.9)
+    dros_lamp(mut m, f, 27.5, 17.2)
+    dros_lamp(mut m, f, 40.5, 16.8)
+    dros_lamp(mut m, f, 51.5, 16.2)
 }
 
 priv fn dros_oriel(mut m: Mesh, f: Fr, w: Face) {
@@ -700,9 +702,9 @@ pub fn emit_lancaster_bridge(mut m: Mesh) {
 pub fn emit_church_approach(mut m: Mesh) {
     let f = frame(0.0, 0.0, 13.56, 0.0)
     let uc = -1.6
-    for i in 0..16 {
-        let v = -27.5 - i.to_f32() * 3.4
-        fblk(mut m, f, uc - 5.3, v - 1.4, uc - 3.2, v + 1.4, 0.0, 0.68, MAT_SEDUM)
-        fblk(mut m, f, uc + 3.2, v - 1.4, uc + 5.3, v + 1.4, 0.0, 0.68, MAT_SEDUM)
+    for i in 0..22 {
+        let v = -28.2 - i.to_f32() * 3.2
+        fblk(mut m, f, uc - 5.1, v - 1.35, uc - 3.15, v + 1.35, 0.02, 0.62, MAT_TURF)
+        fblk(mut m, f, uc + 3.15, v - 1.35, uc + 5.1, v + 1.35, 0.02, 0.62, MAT_TURF)
     }
 }
