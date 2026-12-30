@@ -130,6 +130,20 @@ pub fn vm_camera_distance(handle: u64) -> f32 {
     a.camera.distance
 }
 
+@export("vm_camera_eye")
+pub fn vm_camera_eye(handle: u64, mut out: [f32]) -> bool {
+    let .Some(a) = std.hot.try_box_take<App>(handle) else { return false }
+    defer { std.hot.box_put<App>(handle, move a) }
+    if out.len() < 3 {
+        return false
+    }
+    let eye = camera_eye(a.camera)
+    out[0] = eye.x
+    out[1] = eye.y
+    out[2] = eye.z
+    true
+}
+
 @export("vm_mesh_vertex_count")
 pub fn vm_mesh_vertex_count(handle: u64) -> u32 {
     let .Some(a) = std.hot.try_box_take<App>(handle) else { return 0 }

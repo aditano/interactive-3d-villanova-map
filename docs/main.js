@@ -7,6 +7,7 @@ import {
   copyRouteMesh,
   readJson,
   readViewProj,
+  readCameraEye,
   readRouteInfo,
   readSunPosition,
   asI32,
@@ -200,9 +201,27 @@ async function main() {
   }
 
   const canvas = $("view");
-  const renderer = createRenderer(canvas);
+  const phone =
+    typeof window !== "undefined" &&
+    window.matchMedia &&
+    window.matchMedia("(max-width: 700px), (pointer: coarse)").matches;
+  const renderer = createRenderer(canvas, {
+    phone,
+    texBase: new URL("tex/", import.meta.url).href,
+  });
   const mesh = copyMesh(exp, handle);
   renderer.setMesh(mesh.vertices, mesh.indices);
+
+  // Instanced trees (non-pickable; drawn under routes).
+  try {
+    const treeRes = await fetch(new URL("data/trees.min.json", import.meta.url).href);
+    if (treeRes.ok) {
+      const treeData = await treeRes.json();
+      renderer.setTrees(treeData.trees || []);
+    }
+  } catch (err) {
+    console.warn("trees skipped", err);
+  }
 
   let buildings = readJson(exp, handle, exp.vm_buildings_json) || [];
   let selected = -1;
@@ -324,6 +343,15 @@ async function main() {
       syncPanelMode();
     }
   }
+
+  /** Test/debug: focus a building by name substring without DOM clicks. */
+  window.__vuSelectByName = (name) => {
+    const n = String(name || "").toLowerCase();
+    const b = buildings.find((x) => String(x.name || "").toLowerCase().includes(n));
+    if (!b) return false;
+    selectBuilding(b.i);
+    return true;
+  };
 
   function syncPanelOrder() {
     const scroll = document.querySelector(".panel-scroll");
@@ -637,9 +665,9 @@ async function main() {
   if (meta) {
     // Phones show one short line; desktop keeps the fuller credit.
     $("attrib").innerHTML = isPhone()
-      ? `${escapeHtml(meta.copyright)} · ${escapeHtml(meta.license)}`
+      ? `${escapeHtml(meta.copyright)} · ${escapeHtml(meta.license)} · Poly Haven CC0`
       : `${escapeHtml(meta.copyright)} · ${escapeHtml(meta.license)}. ` +
-        `Geometry from OpenStreetMap; map logic in Blood.`;
+        `Geometry from OpenStreetMap; textures Poly Haven CC0; map logic in Blood.`;
   }
   status("");
 
@@ -770,6 +798,8 @@ async function main() {
     }
     const vp = readViewProj(exp, handle);
     if (vp) {
+      const eye = readCameraEye(exp, handle);
+      if (eye) renderer.setCameraPos(eye);
       renderer.draw(new Float32Array(vp), selected >= 0 ? selected + 1 : 0);
       updateLabels(vp);
       publishSelectedScreen(vp);

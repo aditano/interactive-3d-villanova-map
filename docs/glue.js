@@ -108,6 +108,18 @@ export function readViewProj(exp, handle) {
   }
 }
 
+export function readCameraEye(exp, handle) {
+  if (typeof exp.vm_camera_eye !== "function") return null;
+  const block = allocF32(exp, 3);
+  try {
+    if (!exp.vm_camera_eye(handle, block.ptr, block.count)) return null;
+    const a = new Float32Array(exp.memory.buffer, block.ptr, 3);
+    return [a[0], a[1], a[2]];
+  } finally {
+    free(exp, block);
+  }
+}
+
 export function copyMesh(exp, handle) {
   const vc = asU32(exp.vm_mesh_vertex_count(handle));
   const ic = asU32(exp.vm_mesh_index_count(handle));

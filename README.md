@@ -39,6 +39,7 @@ Blood cannot drive a full PBR campus renderer through `ui.web` today (that packa
 - Walking directions between buildings along OSM footways (simplified steps whose distances sum to the total)
 - Ear-clipped roofs for concave footprints; landmark massing for the church, Finneran Pavilion, and stadium
 - Roof labels for every named building (collision + zoom LOD)
+- **Textured 3D** look: Poly Haven CC0 stone/brick/slate/grass textures, pitched roofs near the historic core, terracotta Alumni Hall roof, twin-spire St. Thomas church, instanced trees, baked ground map, distance haze — all wired into the existing time-of-day lighting (phone quality tier thins trees and window detail)
 
 ## Build
 
