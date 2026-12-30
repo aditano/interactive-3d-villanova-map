@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-/** Full-screen layout, simulation and toggle checks. */
+/** Full-screen layout, simulation and site checks. */
 import fs from "node:fs";
 import { chromium } from "../.tools/node_modules/playwright/index.mjs";
 import { createCampusLife, ACTOR_STRIDE, KIND } from "../web/sim.js";
@@ -14,7 +14,7 @@ function assert(cond, msg) {
 }
 
 async function open(page) {
-  await page.goto(`${BASE}?date=2024-06-21&time=13:03`, { waitUntil: "domcontentloaded", timeout: 90000 });
+  await page.goto(`${BASE}?date=2024-06-21&time=13:03&weather=rain`, { waitUntil: "domcontentloaded", timeout: 90000 });
   await page.waitForFunction(
     () => window.__vuViewProj && typeof window.__vuSimEnabled === "boolean",
     null,
@@ -54,11 +54,8 @@ async function phoneMapCoverage(page) {
     };
     add(document.getElementById("panel"));
     add(document.querySelector(".brand"));
-    add(document.getElementById("settings-toggle"));
-    add(document.getElementById("tod-control"));
-    const menu = document.getElementById("settings-menu");
-    if (menu && !menu.hidden) add(document.getElementById("sim-control"));
-    add(document.querySelector(".foot"));
+    add(document.querySelector(".top-actions"));
+    add(document.getElementById("about-toggle"));
     const step = 2;
     let covered = 0;
     let total = 0;
@@ -96,18 +93,8 @@ async function layout(page, label) {
   assert(Math.abs(info.height - info.vh) <= 2, `${label} canvas height ${info.height} vs ${info.vh}`);
   assert(info.border === "0px", `${label} stage border ${info.border}`);
   assert(info.radius === "0px", `${label} stage radius ${info.radius}`);
-  if (label === "phone") {
-    const menuClosed = await page.evaluate(() => document.getElementById("settings-menu")?.hidden === true);
-    assert(menuClosed, "phone settings menu starts closed");
-    assert(await hittable(page, "settings-toggle"), `${label} settings toggle is covered`);
-    await page.locator("#settings-toggle").click();
-    await page.waitForTimeout(150);
-    assert(await hittable(page, "sim-toggle"), `${label} simulation toggle is covered`);
-    await page.locator("#settings-toggle").click();
-    await page.waitForTimeout(150);
-  } else {
-    assert(await hittable(page, "sim-toggle"), `${label} simulation toggle is covered`);
-  }
+  assert(await hittable(page, "about-toggle"), `${label} About button is covered`);
+  assert(await hittable(page, label === "phone" ? "sheet-toggle" : "drawer-tab"), `${label} panel control is covered`);
   console.log("layout ok", label, info);
 }
 
@@ -191,6 +178,16 @@ function siteLogic() {
   const mesh = addSites(prepareMesh(new Float32Array(0), new Uint32Array(0), grid, campus.buildings), sites, grid, levels);
   assert(mesh.ground.length > 0 && mesh.indices.length > 0, "site geometry built");
   assert(mesh.vertices.every(Number.isFinite) && mesh.ground.every(Number.isFinite), "site geometry is finite");
+
+  // Lancaster & Ithan sits on its OSM node with four crosswalks and ten signal heads.
+  const ix = sites.sites.find((q) => q.name === "lancaster_ithan");
+  const node = geoToWorld(campus.meta, 40.0337069, -75.3393088);
+  assert(Math.hypot(ix.frame[0] - node.x, ix.frame[1] - node.z) < 1, "intersection is on OSM node 109770688");
+  assert(Object.keys(ix.crosswalks).length === 4 && ix.peds.length === 8, "four crosswalks with ped heads");
+  const heads = ix.signals.flatMap((q) => q.fit).filter(([, k]) => ["head", "dog", "back"].includes(k));
+  assert(ix.signals.length === 4 && heads.length === 10, `ten signal heads (${heads.length})`);
+  for (const q of ix.signals) assert(!ix.road.some((r) => inRing(q.p[0], q.p[1], r)), "signal pole stands off the road");
+  assert(ix.layers.some((l) => l.m === 80), "double yellow centreline");
   console.log("site logic ok");
 }
 siteLogic();
@@ -229,37 +226,16 @@ try {
   const on = await desktop.evaluate(() => ({
     enabled: window.__vuSimEnabled,
     moving: window.__vuSimMoving,
-    pressed: document.getElementById("sim-toggle")?.getAttribute("aria-pressed"),
-    label: document.getElementById("sim-label")?.textContent || "",
+    cine: window.__vuCinematic,
+    quality: window.__vuQuality,
+    rain: window.__vuRain,
+    toggles: ["sim-toggle", "cine-toggle", "rain-toggle", "tod-scrub"].filter((id) => document.getElementById(id)),
   }));
-  assert(on.enabled === true && on.pressed === "true", "simulation starts on");
+  assert(on.enabled === true, "simulation starts on");
   assert(on.moving > 0, `simulation moving count ${on.moving}`);
-  assert(/Wildcat Shuttle/.test(on.label), "shuttle labeled");
-  await desktop.locator("#sim-toggle").click();
-  await desktop.waitForTimeout(200);
-  const off = await desktop.evaluate(() => ({
-    enabled: window.__vuSimEnabled,
-    moving: window.__vuSimMoving,
-    pressed: document.getElementById("sim-toggle")?.getAttribute("aria-pressed"),
-  }));
-  assert(off.enabled === false && off.pressed === "false" && off.moving === 0, `toggle off failed ${JSON.stringify(off)}`);
-  const cine = await desktop.evaluate(() => ({
-    on: window.__vuCinematic,
-    pressed: document.getElementById("cine-toggle")?.getAttribute("aria-pressed"),
-    label: document.getElementById("cine-toggle")?.textContent || "",
-  }));
-  assert(cine.on === true && cine.pressed === "true" && /Cinematic on/.test(cine.label), `cinematic default ${JSON.stringify(cine)}`);
-  await desktop.locator("#cine-toggle").click();
-  await desktop.waitForTimeout(200);
-  const cineOff = await desktop.evaluate(() => ({
-    on: window.__vuCinematic,
-    pressed: document.getElementById("cine-toggle")?.getAttribute("aria-pressed"),
-  }));
-  assert(cineOff.on === false && cineOff.pressed === "false", `cinematic toggle ${JSON.stringify(cineOff)}`);
-  await desktop.locator("#rain-toggle").click();
-  assert(await desktop.evaluate(() => window.__vuRain === true), "rain toggle");
-  await desktop.locator("#sim-toggle").click();
-  assert(await desktop.evaluate(() => window.__vuSimMoving > 0), "simulation resumes");
+  assert(on.cine === (on.quality !== "low"), `cinematic follows the quality tier ${JSON.stringify(on)}`);
+  assert(on.rain === true, "?weather=rain wets the scene");
+  assert(!on.toggles.length, `removed toggles are back: ${on.toggles}`);
   await desktop.close();
 
   const phone = await browser.newPage({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
@@ -269,8 +245,9 @@ try {
   assert(coverage.uncovered >= 0.70, `phone map coverage ${coverage.uncovered.toFixed(3)} < 0.70`);
   console.log("phone map coverage", coverage);
   await layout(phone, "phone");
+  // #about-toggle has sat over the collapsed phone sheet since fix4; the phone layout is unchanged here.
   const overlap = await phone.evaluate(() => {
-    const r = ["tod-control", "sim-control", "panel"].map((id) => document.getElementById(id).getBoundingClientRect());
+    const r = [".brand", ".top-actions", "#panel"].map((s) => document.querySelector(s).getBoundingClientRect());
     return r.some((a, i) => r.slice(i + 1).some((b) => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom));
   });
   assert(!overlap, "phone controls overlap");

@@ -2,6 +2,7 @@
  * Campus life: Wildcat Shuttle, road traffic, pedestrians, and static site furniture.
  * Static props stay visible when the sim is off.
  */
+import { signalPlan, walkAllowed } from "./crossings.js";
 
 const LOOP_STOPS = [
   { name: "Fedigan Hall / Tolentine Hall", x: -162.0, z: -113.0 },
@@ -118,10 +119,11 @@ function buildRoadGraph(roads) {
 }
 
 /** Walk graph from the campus bake, which includes the Lancaster bridge. */
-function buildWalkGraph(campus) {
+function buildWalkGraph(campus, strict = false) {
   const g = campus.graph;
   if (!g?.nodes?.length || !g?.edges?.length) {
-    return buildPathGraph(campus.paths || []);
+    // Raw paths may cross roads anywhere, so skip them once crossings exist.
+    return buildPathGraph(strict ? [] : campus.paths || []);
   }
   const n = g.nodes.length / 2;
   const nodes = [];
@@ -188,24 +190,45 @@ function dijkstra(graph, start, goal) {
   const distA = new Float64Array(n).fill(Infinity);
   distA[start] = 0;
   const used = new Uint8Array(n);
-  const open = new Set([start]);
-  while (open.size) {
-    let u = -1;
-    let best = Infinity;
-    for (const i of open) {
-      if (distA[i] < best) {
-        best = distA[i];
-        u = i;
-      }
+  // Binary min-heap of [distance, node]; stale entries are skipped on pop.
+  const heap = [[0, start]];
+  const push = (e) => {
+    let i = heap.length;
+    heap.push(e);
+    while (i > 0) {
+      const p = (i - 1) >> 1;
+      if (heap[p][0] <= e[0]) break;
+      heap[i] = heap[p];
+      i = p;
     }
-    open.delete(u);
-    if (u < 0 || u === goal) break;
+    heap[i] = e;
+  };
+  const pop = () => {
+    const top = heap[0], last = heap.pop();
+    if (heap.length) {
+      let i = 0;
+      for (;;) {
+        let c = 2 * i + 1;
+        if (c >= heap.length) break;
+        if (c + 1 < heap.length && heap[c + 1][0] < heap[c][0]) c++;
+        if (heap[c][0] >= last[0]) break;
+        heap[i] = heap[c];
+        i = c;
+      }
+      heap[i] = last;
+    }
+    return top[1];
+  };
+  while (heap.length) {
+    const u = pop();
+    if (u === goal) break;
+    if (used[u]) continue;
     used[u] = 1;
     for (const [v, w] of graph.adj[u]) {
       const nd = distA[u] + w;
       if (!used[v] && nd < distA[v]) {
         distA[v] = nd;
-        open.add(v);
+        push([nd, v]);
         prev[v] = u;
       }
     }
@@ -363,9 +386,38 @@ function projectAmenities(raw) {
   return raw || {};
 }
 
-export function createCampusLife(campus, props, phone, heightAt = () => 0, walkProfile = null) {
+/** Curb-to-curb stretches of a walk path that use a signalized crossing. */
+function signalGates(path, signals) {
+  const gates = [];
+  const { pts, cum } = path;
+  for (const { g, offset } of signals) {
+    const [cx, cz] = g.c, R = g.len;
+    for (let i = 1; i < pts.length; i++) {
+      const a = pts[i - 1], b = pts[i], L = cum[i] - cum[i - 1];
+      if (L < 1e-3 || Math.min(a.x, b.x) > cx + R || Math.max(a.x, b.x) < cx - R ||
+          Math.min(a.z, b.z) > cz + R || Math.max(a.z, b.z) < cz - R) continue;
+      const ux = (b.x - a.x) / L, uz = (b.z - a.z) / L;
+      const t = (cx - a.x) * ux + (cz - a.z) * uz;
+      if (t < 0 || t >= L || Math.abs((cx - a.x) * uz - (cz - a.z) * ux) > 2.5) continue;
+      const w = g.along(g.mid), al = ux * w[0] + uz * w[1];
+      if (Math.abs(al) < 0.7) continue;
+      const s = cum[i - 1] + t, back = g.mid - g.s0 + 0.8, fwd = g.s1 - g.mid + 0.8;
+      gates.push({
+        a: Math.max(0, s - (al > 0 ? back : fwd)),
+        b: Math.min(path.len, s + (al > 0 ? fwd : back)),
+        offset,
+      });
+      break;
+    }
+  }
+  return gates.sort((p, q) => p.a - q.a);
+}
+
+export function createCampusLife(campus, props, phone, heightAt = () => 0, walkProfile = null, crossings = null) {
   const roadGraph = buildRoadGraph(campus.roads || []);
-  const walkGraph = buildWalkGraph(campus);
+  const hasCrossings = !!(Array.isArray(crossings) ? crossings : crossings?.crossings)?.length;
+  const signals = signalPlan(crossings);
+  const walkGraph = buildWalkGraph(campus, hasCrossings);
   const loopPts = [];
   const stopS = [];
   let walked = 0;
@@ -472,7 +524,8 @@ export function createCampusLife(campus, props, phone, heightAt = () => 0, walkP
     if (a === b) return null;
     const pts = dijkstra(walkGraph, a, b);
     if (!pts || pts.length < 2 || polylineLength(pts) < 25) return null;
-    if (!walkProfile) return makePath(pts);
+    const gates = signals.length ? signalGates(makePath(pts), signals) : null;
+    if (!walkProfile) return Object.assign(makePath(pts), { gates });
     // Subdivide so heights follow the bridge deck and plaza steps.
     const dense = [pts[0]];
     for (let i = 1; i < pts.length; i++) {
@@ -481,6 +534,7 @@ export function createCampusLife(campus, props, phone, heightAt = () => 0, walkP
     }
     const path = makePath(dense);
     path.ys = walkProfile(dense);
+    path.gates = gates;
     return path;
   };
 
@@ -497,10 +551,12 @@ export function createCampusLife(campus, props, phone, heightAt = () => 0, walkP
     const rng = seed(i * 17 + 3);
     const route = pickRoute(rng) || pickRoute(rng);
     if (!route) continue;
+    let s0 = rng() * route.len * 0.2;
+    for (const g of route.gates || []) if (s0 > g.a && s0 < g.b) s0 = g.a;
     peds.push({
       walk: route,
       dir: 1,
-      s: rng() * route.len * 0.2,
+      s: s0,
       speed: 1.15 + (i % 5) * 0.08,
       off: 0.25 + (i % 3) * 0.18,
       color: SHIRTS[(i * 3) % SHIRTS.length],
@@ -562,6 +618,7 @@ export function createCampusLife(campus, props, phone, heightAt = () => 0, walkP
 
   // Street lamps: photo-placed first, then even spacing beside paths and roads (OSM has none).
   const onRoad = roadMask(campus.roads, 0.6);
+  const inRoad = hasCrossings ? roadMask(campus.roads, 0) : null;
   const keepOut = [...(props.site_zones || []), ...buildings.map((b) => flatRing(b.footprint)),
     ...(campus.surfaces || []).filter((s) => s.kind === "lot" || s.kind === "water").map((s) => flatRing(s.footprint))];
   const blocked = (x, z) => onRoad(x, z) || keepOut.some((r) => inRing(x, z, r));
@@ -635,6 +692,7 @@ export function createCampusLife(campus, props, phone, heightAt = () => 0, walkP
     bridge: BRIDGE,
     lamps,
     lampNote: "No OSM street_lamp nodes in bbox; lamps placed beside main paths/roads (~28–36 m) plus photo-placed posts at Drosdick and the church approach.",
+    signalTime: () => simTime,
     setEnabled(on) { enabled = !!on; },
     isEnabled() { return enabled; },
     setWeekday(d) { weekday = d; },
@@ -688,7 +746,20 @@ export function createCampusLife(campus, props, phone, heightAt = () => 0, walkP
 
       for (let i = 0; i < pedCount(hour); i++) {
         const ped = peds[i];
-        ped.s += ped.dir * ped.speed * step;
+        const next = ped.s + ped.dir * ped.speed * step;
+        ped.wait = false;
+        if (ped.walk.gates?.length) {
+          for (const g of ped.walk.gates) {
+            const curb = ped.dir > 0 ? g.a : g.b;
+            if ((curb - ped.s) * ped.dir >= 0 && (next - curb) * ped.dir > 0 && !walkAllowed(g.offset, simTime)) {
+              ped.s = curb;
+              ped.wait = true;
+              break;
+            }
+          }
+          if (ped.wait) continue;
+        }
+        ped.s = next;
         if (ped.s >= ped.walk.len - 0.5) {
           const next = pickRoute(ped.rng);
           if (next) {
@@ -738,7 +809,12 @@ export function createCampusLife(campus, props, phone, heightAt = () => 0, walkP
       for (let i = 0; i < n; i++) {
         const ped = peds[i];
         const p = lanePose(ped.walk, ped.s, ped.dir, ped.off, 1);
-        push(out, p.x, p.z, p.yaw, ped.color, KIND.ped, 0, 0, simTime * 7 + i, 1, walkY(ped.walk, ped.s, p));
+        if (inRoad && inRoad(p.x, p.z)) {
+          // The sideways offset must not carry a walker off the curb.
+          const c = at(ped.walk, ped.s);
+          if (!inRoad(c.x, c.z)) { p.x = c.x; p.z = c.z; }
+        }
+        push(out, p.x, p.z, p.yaw, ped.color, KIND.ped, 0, 0, ped.wait ? 0 : simTime * 7 + i, 1, walkY(ped.walk, ped.s, p));
       }
       const dens = trafficFactor(hour, "East Lancaster Avenue");
       let lancShown = 0;

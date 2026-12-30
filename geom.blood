@@ -707,7 +707,9 @@ pub fn build_campus_mesh(c: Campus) -> Mesh {
         if bv.id == 656586815 || bv.id == 656586816 {
             continue
         }
-        if name_contains_ci(bv.name, "St. Thomas of Villanova Church") {
+        if bv.wings.len() > 0 && bv.wing_frame.len() >= 3 {
+            emit_wings(mut m, bv, pick)
+        } else if name_contains_ci(bv.name, "St. Thomas of Villanova Church") {
             emit_church(mut m, pick)
         } else if name_contains_ci(bv.name, "Drosdick") {
             emit_drosdick(mut m, pick)

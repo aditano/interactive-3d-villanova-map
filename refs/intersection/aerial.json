@@ -1,0 +1,27 @@
+{
+ "osm_node": 109770688,
+ "lat": 40.0337069,
+ "lon": -75.3393088,
+ "tags": {
+  "highway": "traffic_signals"
+ },
+ "model_xz": [
+  339.32,
+  253.04
+ ],
+ "frame": [
+  339.32,
+  253.04,
+  35.5
+ ],
+ "source": "DVRPC 2025 orthophoto (PASDA)",
+ "url": "https://imagery.pasda.psu.edu/arcgis/rest/services/pasda/DVRPC2025/MapServer/export?bbox=-8386903.286383899,4870671.892823013,-8386563.701484615,4871011.4777222965&bboxSR=3857&imageSR=3857&size=1300,1300&format=jpg&transparent=false&f=image",
+ "bbox_3857": [
+  -8386903.286383899,
+  4870671.892823013,
+  -8386563.701484615,
+  4871011.4777222965
+ ],
+ "date": "2025",
+ "supplement": "Google satellite z20 tiles (undated), used only to read faint markings"
+}

@@ -22,8 +22,11 @@
       </div>
       <div class="top-actions">
         <p id="status" class="status">Starting…</p>
-        <p id="weather-chip" class="weather-chip" title="Live weather at Villanova">…</p>
-        <time id="tod-clock" class="tod-clock" datetime="">--:--</time>
+        <p id="weather-chip" class="weather-chip" title="Weather forced by ?weather=" hidden></p>
+        <span class="tod-clock">
+          <span id="weather-icon" class="weather-icon" role="img" hidden></span>
+          <time id="tod-clock" datetime="">--:--</time>
+        </span>
         <span class="tod-tz" title="America/New_York">ET</span>
       </div>
     </header>
@@ -78,6 +81,7 @@
             <li><a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap · ODbL</a></li>
             <li><a href="https://polyhaven.com/hdris" target="_blank" rel="noopener">Poly Haven HDRIs · CC0</a></li>
             <li><a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo weather</a></li>
+            <li><a href="https://www.weather.gov/documentation/services-web-api" target="_blank" rel="noopener">National Weather Service (backup weather)</a></li>
             <li><a href="https://www.pasda.psu.edu/uci/DataSummary.aspx?dataset=3224" target="_blank" rel="noopener">DVRPC 2025 ortho (PASDA)</a></li>
           </ul>
         </div>

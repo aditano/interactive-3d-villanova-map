@@ -132,28 +132,17 @@ test "route step distances sum to total" {
         let labeled = sum_step_meters(r.steps.view_of()).to_f32()
         assert std.f32.abs(labeled - r.distance_m) <= 2.0 + r.steps.len().to_f32() * 0.5
         // Should not zigzag every ~15 m with dozens of alternating turns.
-        assert r.steps.len() < 14
-        // Direct oval corridor — should not detour all the way to the church.
+        assert r.steps.len() < 20
+        // The oval is ringed by service drives. With crossings limited to mapped
+        // ones, this walk goes round the church to the unmarked OSM crossing
+        // (node 9733356880) behind the monastery.
         let b_from = campus.buildings.get_view(fi)
         let b_to = campus.buildings.get_view(ti)
         if b_from is .Some(bf) && b_to is .Some(bt) {
             let dx = bf.cx - bt.cx
             let dz = bf.cz - bt.cz
             let straight = std.f32.sqrt(dx * dx + dz * dz)
-            assert r.distance_m < straight * 1.55 + 40.0
-            let near_church = false
-            loop (pi: u64 = 0) {
-                if pi >= r.pts.len() {
-                    break
-                }
-                let p = r.pts[pi]
-                if p.x * p.x + p.z * p.z < 35.0 * 35.0 {
-                    near_church = true
-                    break
-                }
-                continue(pi + 1)
-            }
-            assert !near_church
+            assert r.distance_m < straight * 2.3 + 40.0
         }
     }
 }
@@ -170,7 +159,8 @@ test "spot-check routes avoid absurd detours" {
             // Walk-only prune (no building tunnels / lawn chords) lengthens some
             // campus walks vs euclidean; keep caps just above measured ratios.
             ("Mendel Science Center", "Falvey", 3.0),
-            ("Tolentine Hall", "Mendel", 1.8),
+            // Mapped crossings only: the way to the oval is longer.
+            ("Tolentine Hall", "Mendel", 2.2),
             ("Bartley Hall", "Finneran", 3.0),
             ("Connelly Center", "Bartley Hall", 1.5),
         ]
@@ -421,12 +411,11 @@ test "known walking routes have plausible lengths and times" {
         let text = std.sys.Fs.read_text("data/campus.min.json")?
         let campus = load_campus_text(text)?
         let wg = walk_graph_from_data(campus.graph)?
-        // Bridge flag: McGuinn→Connelly used to cross via a 72 m hub tunnel
-        // through a footprint; after blocking off-walk interiors it walks around
-        // (still in the length band) and no longer requires the Lancaster bridge.
+        // With mapped crossings only, Church→Drosdick rounds the end of the drive
+        // west of the church and McGuinn→Connelly uses the Lancaster bridge.
         let cases: Vec<(str, str, f32, f32, bool)> = [
-            ("Villanova Church", "Drosdick", 150.0, 280.0, false),
-            ("McGuinn", "Connelly Center", 420.0, 700.0, false),
+            ("Villanova Church", "Drosdick", 150.0, 340.0, false),
+            ("McGuinn", "Connelly Center", 420.0, 700.0, true),
             ("McGuinn", "Villanova Church", 180.0, 320.0, true),
             ("Dobbin", "Tolentine", 450.0, 750.0, true),
         ]
@@ -468,5 +457,36 @@ test "search finds former names" {
         assert !building_matches(app, i)
         let .Some(j) = find_building_by_name(app.campus, "Scarpa") else { assert false; return }
         assert building_matches(app, j)
+    }
+}
+
+test "St. Mary's Hall is one multi-wing building with open courtyards" {
+    provide { std.sys.Host } {
+        let text = std.sys.Fs.read_text("data/campus.min.json")?
+        let campus = load_campus_text(text)?
+        let .Some(i) = building_index_by_id(campus, 12949035) else { assert false; return }
+        let b = campus.buildings.get_view(i)
+        let .Some(bv) = b else { assert false; return }
+        assert bv.name == "St. Mary's Hall"
+        assert bv.wings.len() >= 12
+        assert bv.wing_parts.len() % 12 == 0
+        // Courtyard centres in the wing frame stay uncovered.
+        let courts: Vec<Pt2> = [Pt2 { x: 103.0, z: 8.0 }, Pt2 { x: 145.0, z: 6.0 }]
+        let lo: f32 = 1.0e9
+        let hi: f32 = -1.0e9
+        for w in bv.wings.view_of() {
+            lo = std.num.min(lo, w.eave)
+            hi = std.num.max(hi, w.eave)
+            for q in courts.view_of() {
+                assert !(q.x > w.u0 && q.x < w.u1 && q.z > w.v0 && q.z < w.v1)
+            }
+        }
+        assert hi - lo > 8.0
+        let m = mesh_new()
+        emit_wings(mut m, bv, (i + 1).to_f32())
+        assert m.indices.len() > 300
+        for v in m.vertices.view_of() {
+            assert v.pick == (i + 1).to_f32()
+        }
     }
 }

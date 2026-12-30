@@ -160,21 +160,25 @@ priv fn route_result(wg: WalkGraph, p: graph.PathU64, lead: Option<Pt2>) -> Rout
         node_indices.push(idx)
         let i = idx.to_u64()
         let q = Pt2 { x: wg.xs[i], z: wg.zs[i] }
-        if raw_pts.len() == 1 && segment_len(raw_pts[0], q) < 0.5 {
+        if raw_pts.len() == 1 && segment_len(raw_pts[0], q) < 0.05 {
             continue
         }
         raw_pts.push(q)
     }
-    let pts = simplify_path(raw_pts.view_of(), 3.5)
-    let (steps, step_sum) = turn_by_turn(pts.view_of())
-    let distance_m = path_length_m(pts.view_of())
+    // Draw every graph node: cutting corners would carry the route over roads
+    // away from the mapped crossings. Simplification only shapes the directions.
+    let guide = simplify_path(raw_pts.view_of(), 3.5)
+    let distance_m = path_length_m(raw_pts.view_of())
+    let guide_m = path_length_m(guide.view_of())
+    let scale = if guide_m > 1.0 { distance_m / guide_m } else { 1.0 }
+    let (steps, step_sum) = turn_by_turn(guide.view_of(), scale)
     // Prefer geometric path length; graph cost is a sanity upper bound.
     let graph_m = p.cost.to_f32() / 100.0
     let use_m = if distance_m > 1.0 { distance_m } else { graph_m }
     RouteResult {
         cost_cm: p.cost,
         node_indices: move node_indices,
-        pts: move pts,
+        pts: move raw_pts,
         steps: move steps,
         distance_m: use_m,
         minutes: walk_minutes(use_m),
@@ -276,7 +280,7 @@ priv fn distance_finite(d: graph.DistancesU64, node: graph.NodeId) -> bool {
 }
 
 /// Build turn-by-turn steps whose meters sum to the path length.
-priv fn turn_by_turn(pts: [Pt2]) -> (Vec<str>, f32) {
+priv fn turn_by_turn(pts: [Pt2], scale: f32) -> (Vec<str>, f32) {
     let steps: Vec<str> = []
     let sum: f32 = 0.0
     if pts.len() < 2 {
@@ -303,7 +307,7 @@ priv fn turn_by_turn(pts: [Pt2]) -> (Vec<str>, f32) {
         if turn {
             let leg = polyline_len(pts, leg_start, i)
             if leg >= 3.0 {
-                push_leg(mut steps, mut sum, pts, leg_start, i, cross, dot)
+                push_leg(mut steps, mut sum, pts, leg_start, i, cross, dot, scale)
             }
             leg_start = i
         }
@@ -325,10 +329,10 @@ priv fn turn_by_turn(pts: [Pt2]) -> (Vec<str>, f32) {
                 dot = (a.x - p.x) * (b.x - a.x) + (a.z - p.z) * (b.z - a.z)
             }
         }
-        push_leg(mut steps, mut sum, pts, leg_start, last, cross, dot)
+        push_leg(mut steps, mut sum, pts, leg_start, last, cross, dot, scale)
     }
     // Fix rounding so labeled meters match total path length.
-    let total = path_length_m(pts)
+    let total = path_length_m(pts) * scale
     if steps.len() > 0 && total > 0.0 {
         let diff = total - sum
         if std.f32.abs(diff) >= 0.5 {
@@ -371,12 +375,12 @@ priv fn polyline_len(pts: [Pt2], from: u64, to: u64) -> f32 {
     total
 }
 
-priv fn push_leg(mut steps: Vec<str>, mut sum: f32, pts: [Pt2], from: u64, to: u64, cross: f32, dot: f32) {
+priv fn push_leg(mut steps: Vec<str>, mut sum: f32, pts: [Pt2], from: u64, to: u64, cross: f32, dot: f32, scale: f32) {
     let leg = polyline_len(pts, from, to)
     if leg < 1.0 {
         return
     }
-    let meters = u64_of_m(leg)
+    let meters = u64_of_m(leg * scale)
     sum += meters.to_f32()
     if steps.len() == 0 {
         steps.push("Head out and continue ${meters} m.")
