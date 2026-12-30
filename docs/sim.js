@@ -2,7 +2,7 @@
  * Campus life: Wildcat Shuttle, road traffic, pedestrians, and static site furniture.
  * Static props stay visible when the sim is off.
  */
-import { signalPlan, walkAllowed } from "./crossings.js";
+import { signalPlan, walkAllowed } from "./crossings.js?v=196e1c5-20261230220655";
 
 const LOOP_STOPS = [
   { name: "Fedigan Hall / Tolentine Hall", x: -162.0, z: -113.0 },
@@ -184,7 +184,8 @@ function nearestNode(graph, x, z) {
   return best;
 }
 
-function dijkstra(graph, start, goal) {
+/** Shortest-path tree from `start`; stops early once `goal` is settled. */
+function shortestTree(graph, start, goal = -1) {
   const n = graph.nodes.length;
   const prev = new Int32Array(n).fill(-1);
   const distA = new Float64Array(n).fill(Infinity);
@@ -233,6 +234,11 @@ function dijkstra(graph, start, goal) {
       }
     }
   }
+  return { prev, cost: distA };
+}
+
+function dijkstra(graph, start, goal) {
+  const { prev } = shortestTree(graph, start, goal);
   if (prev[goal] < 0 && start !== goal) return null;
   const path = [];
   let cur = goal;
@@ -252,24 +258,118 @@ function polylineLength(pts) {
   return len;
 }
 
-function pedActivity(hour) {
-  if (hour < 6.5 || hour >= 22.5) return 0.12;
-  if (hour < 8) return 0.45;
-  const peaks = [8.9, 10.05, 11.2, 12.35, 13.5, 14.65, 15.8, 17.0];
-  let boost = 0;
-  for (const p of peaks) boost = Math.max(boost, Math.max(0, 1 - Math.abs(hour - p) / 0.28));
-  const day = hour >= 8 && hour < 18 ? 0.62 : 0.38;
-  return Math.min(1, day + boost * 0.55);
+// ---- Daily density curves -------------------------------------------------
+// `hour` is America/New_York wall-clock time in [0, 24); `weekday` is 0 (Sunday) to 6.
+
+const LANCASTER = "East Lancaster Avenue";
+
+const clamp01 = (v) => Math.max(0, Math.min(1, v));
+const smooth = (a, b, v) => {
+  const t = clamp01((v - a) / (b - a));
+  return t * t * (3 - 2 * t);
+};
+const wrapHour = (hour) => {
+  const h = Number(hour);
+  return Number.isFinite(h) ? ((h % 24) + 24) % 24 : 12;
+};
+export const isWeekend = (weekday = 3) => !(weekday >= 1 && weekday <= 5);
+
+/** Smooth interpolation through [hour, value] keys spanning 0..24. */
+function curve(keys, h) {
+  for (let i = 1; i < keys.length; i++) {
+    const [h1, v1] = keys[i];
+    if (h <= h1) {
+      const [h0, v0] = keys[i - 1];
+      return v0 + (v1 - v0) * smooth(h0, h1, h);
+    }
+  }
+  return keys[keys.length - 1][1];
 }
 
-function trafficFactor(hour, laneName) {
-  // Morning / evening rush on Lancaster Ave (US 30).
-  let rush = 1;
-  if ((hour >= 7.5 && hour < 9.5) || (hour >= 16.5 && hour < 18.5)) rush = 1.55;
-  else if ((hour >= 9.5 && hour < 11) || (hour >= 15 && hour < 16.5)) rush = 1.2;
-  else if (hour < 6 || hour >= 22) rush = 0.45;
-  if (laneName === "East Lancaster Avenue") rush *= 1.35;
-  return rush;
+/** 1 inside [b, c], easing in from a and out to d. */
+const window4 = (h, a, b, c, d) => smooth(a, b, h) * (1 - smooth(c, d, h));
+
+const DAY_WEEKDAY = [
+  [0, 0.1], [1, 0.03], [2, 0.02], [5.5, 0.02], [6, 0.03], [7, 0.2], [8, 0.46], [9.5, 0.5],
+  [15.5, 0.5], [18, 0.42], [20, 0.32], [22, 0.2], [24, 0.1],
+];
+const DAY_WEEKEND = [
+  [0, 0.1], [1, 0.035], [2, 0.02], [5.5, 0.02], [6, 0.025], [8, 0.07], [9.5, 0.18], [11.5, 0.32],
+  [16, 0.32], [18, 0.28], [20, 0.24], [22, 0.17], [24, 0.1],
+];
+
+/** Baseline share of a full crowd, shared by walkers and traffic. */
+const dayCurve = (h, weekday) => curve(isWeekend(weekday) ? DAY_WEEKEND : DAY_WEEKDAY, h);
+
+/**
+ * Weekday class-change surge in [0, 1], about 8:00–18:00.
+ * Strongest at class endings (:50 / :20); still high at :00 / :30 starts.
+ * Window is wide enough that 10:50 reads as a peak, not empty.
+ */
+export function classChange(hour, weekday = 3) {
+  if (isWeekend(weekday)) return 0;
+  const h = wrapHour(hour);
+  if (h < 7.7 || h > 18.3) return 0;
+  const mins = (h - Math.floor(h)) * 60;
+  // Ending-class (:50, :20) slightly outranks the on-hour start.
+  const peaks = [[0, 0.82], [20, 1], [30, 0.82], [50, 1]];
+  let best = 0;
+  for (const [p, amp] of peaks) {
+    const d = Math.min(Math.abs(mins - p), 60 - Math.abs(mins - p));
+    best = Math.max(best, amp * (1 - smooth(7, 14, d)));
+  }
+  return best * (0.85 + 0.15 * window4(h, 7.5, 9, 16, 18.5));
+}
+
+/** Meal-time pull toward dining in [0, 1]. */
+export function mealActivity(hour, weekday = 3) {
+  const h = wrapHour(hour);
+  if (isWeekend(weekday)) {
+    return Math.max(0.9 * window4(h, 10.75, 12, 13.25, 14.25), window4(h, 17, 18, 19.25, 20.25));
+  }
+  return Math.max(window4(h, 11, 11.9, 13, 14), window4(h, 17, 17.9, 19, 20));
+}
+
+/** Share of the pedestrian budget out walking, in [0, 1]. */
+export function pedActivity(hour, weekday = 3) {
+  const h = wrapHour(hour);
+  const day = dayCurve(h, weekday);
+  const cc = classChange(h, weekday);
+  const meal = mealActivity(h, weekday);
+  // Class change dominates; lunch is busy but stays below a pure changeover peak.
+  // Evening keeps a soft presence so dusk > late night > 3am.
+  const evening = window4(h, 17.5, 18.5, 20.5, 22.5) * 0.22;
+  return clamp01(0.18 * day + 0.95 * cc + 0.28 * meal * (1 - 0.75 * cc) + evening);
+}
+
+/** Commute intensity in [0, 1]: weekday morning and evening rush. */
+export function commuteActivity(hour, weekday = 3) {
+  if (isWeekend(weekday)) return 0;
+  const h = wrapHour(hour);
+  return Math.max(window4(h, 6.75, 7.75, 9, 10), window4(h, 15.5, 16.5, 18, 19.25));
+}
+
+/** Share of the traffic budget on the road, in [0, 1]; pass a road name for that road's share. */
+export function carActivity(hour, weekday = 3, laneName = null) {
+  const h = wrapHour(hour);
+  const day = dayCurve(h, weekday);
+  const rush = commuteActivity(h, weekday);
+  const cc = classChange(h, weekday);
+  const meal = 0.04 * mealActivity(h, weekday);
+  // Class-change surges fill campus roads; Lancaster still carries through traffic.
+  const through = 0.06 + 0.55 * day + 0.4 * cc + meal;
+  const arterial = clamp01(through + (1 - through) * Math.max(rush, 0.85 * cc));
+  const other = clamp01(0.04 + 0.45 * day + 0.7 * cc + meal + 0.25 * rush);
+  if (laneName === null || laneName === undefined) return clamp01(0.5 * (arterial + other));
+  return laneName === LANCASTER ? arterial : other;
+}
+
+/** Relative traffic load on a road: about 0.4 overnight, 1 at midday, highest on Lancaster at rush hour. */
+export function trafficFactor(hour, laneName = "", weekday = 3) {
+  const h = wrapHour(hour);
+  const rush = commuteActivity(h, weekday);
+  const load = 0.4 + 1.2 * dayCurve(h, weekday) + 0.5 * rush;
+  return laneName === LANCASTER ? load * (1.3 + 0.35 * rush) : load;
 }
 
 function shuttleRunning(hour, weekday = 3) {
@@ -360,6 +460,197 @@ export function roadMask(roads, margin = 0) {
 }
 
 const flatRing = (fp) => (fp || []).flatMap((p) => [p.x, p.z]);
+
+// ---- Walkable and drivable areas -------------------------------------------
+
+/** Half width of the corridor around a walk-graph edge that walkers may use. */
+export const WALK_HALF = 0.8;
+const PED_MAX_OFF = 0.65;
+/** Room kept between a car's centre and the edge of the road. */
+const CAR_EDGE = 0.9;
+
+/** Grid of segments { a, b, half }; clearance is distance to the segment minus its half width. */
+function segIndex(segs, reach = 4) {
+  const CELL = 16, cells = new Map();
+  const key = (cx, cz) => cx * 8192 + cz;
+  for (const s of segs) {
+    const r = s.half + reach;
+    for (let cx = Math.floor((Math.min(s.a.x, s.b.x) - r) / CELL); cx <= Math.floor((Math.max(s.a.x, s.b.x) + r) / CELL); cx++) {
+      for (let cz = Math.floor((Math.min(s.a.z, s.b.z) - r) / CELL); cz <= Math.floor((Math.max(s.a.z, s.b.z) + r) / CELL); cz++) {
+        const k = key(cx, cz);
+        let list = cells.get(k);
+        if (!list) cells.set(k, (list = []));
+        list.push(s);
+      }
+    }
+  }
+  const near = (x, z) => cells.get(key(Math.floor(x / CELL), Math.floor(z / CELL))) || [];
+  const best = (list, x, z) => {
+    let seg = null, d = Infinity;
+    for (const s of list) {
+      const c = segDist(x, z, s.a, s.b) - s.half;
+      if (c < d) { d = c; seg = s; }
+    }
+    return { seg, d };
+  };
+  return {
+    /** Clearance, exact up to `reach` and Infinity beyond it. */
+    local(x, z) {
+      let d = Infinity;
+      for (const s of near(x, z)) d = Math.min(d, segDist(x, z, s.a, s.b) - s.half);
+      return d <= reach ? d : Infinity;
+    },
+    clearance(x, z) {
+      const { d } = best(near(x, z), x, z);
+      return d <= reach ? d : best(segs, x, z).d;
+    },
+    /** Nearest point on a centreline, or null when there are no segments. */
+    snap(x, z) {
+      let hit = best(near(x, z), x, z);
+      if (hit.d > reach) hit = best(segs, x, z);
+      if (!hit.seg) return null;
+      const { a, b } = hit.seg, dx = b.x - a.x, dz = b.z - a.z;
+      const t = clamp01(((x - a.x) * dx + (z - a.z) * dz) / (dx * dx + dz * dz || 1));
+      return { x: a.x + dx * t, z: a.z + dz * t };
+    },
+    /** Whether the short hop from p to q crosses any centreline. */
+    crosses(p, q) {
+      const rx = q.x - p.x, rz = q.z - p.z;
+      for (const { a, b } of near(p.x, p.z)) {
+        const sx = b.x - a.x, sz = b.z - a.z, den = rx * sz - rz * sx;
+        if (Math.abs(den) < 1e-9) continue;
+        const qx = a.x - p.x, qz = a.z - p.z;
+        const t = (qx * sz - qz * sx) / den, u = (qx * rz - qz * rx) / den;
+        if (t > 1e-6 && t <= 1 && u >= 0 && u <= 1) return true;
+      }
+      return false;
+    },
+  };
+}
+
+function walkIndexOf(graph) {
+  const segs = [];
+  graph.adj.forEach((out, i) => {
+    for (const [j] of out) if (i < j) segs.push({ a: graph.nodes[i], b: graph.nodes[j], half: 0 });
+  });
+  return segIndex(segs);
+}
+
+function roadIndexOf(roads) {
+  const segs = [];
+  for (const r of roads || []) {
+    const half = roadHalf(r), pts = r.pts || [];
+    for (let i = 1; i < pts.length; i++) segs.push({ a: pts[i - 1], b: pts[i], half });
+  }
+  return segIndex(segs);
+}
+
+const walkIndexes = new WeakMap(), roadIndexes = new WeakMap();
+function cached(cache, key, make) {
+  if (!key || typeof key !== "object") return make();
+  if (!cache.has(key)) cache.set(key, make());
+  return cache.get(key);
+}
+const walkIndex = (campus) => cached(walkIndexes, campus?.graph || campus, () => walkIndexOf(buildWalkGraph(campus || {})));
+const roadIndex = (roads) => cached(roadIndexes, roads, () => roadIndexOf(roads));
+
+/** Metres from (x, z) to the nearest walk-graph edge. */
+export const walkGraphDistance = (campus, x, z) => walkIndex(campus).clearance(x, z);
+/** Whether (x, z) lies on a sidewalk, path or crosswalk of the walk graph. */
+export const onWalkGraph = (campus, x, z, tol = WALK_HALF) => walkGraphDistance(campus, x, z) <= tol;
+/** Metres from (x, z) to the nearest road edge; negative on the road surface. */
+export const roadClearance = (roads, x, z) => roadIndex(roads).clearance(x, z);
+/** Whether (x, z) lies on a road surface. */
+export const onDrivable = (roads, x, z, tol = 0) => roadClearance(roads, x, z) <= tol;
+
+function buildingIndex(buildings) {
+  const CELL = 32, cells = new Map();
+  for (const b of buildings) {
+    const ring = flatRing(b.footprint);
+    if (ring.length < 6) continue;
+    const xs = b.footprint.map((p) => p.x), zs = b.footprint.map((p) => p.z);
+    for (let cx = Math.floor(Math.min(...xs) / CELL); cx <= Math.floor(Math.max(...xs) / CELL); cx++) {
+      for (let cz = Math.floor(Math.min(...zs) / CELL); cz <= Math.floor(Math.max(...zs) / CELL); cz++) {
+        const k = cx * 8192 + cz;
+        if (!cells.has(k)) cells.set(k, []);
+        cells.get(k).push(ring);
+      }
+    }
+  }
+  return (x, z) => (cells.get(Math.floor(x / CELL) * 8192 + Math.floor(z / CELL)) || []).some((r) => inRing(x, z, r));
+}
+
+const clampS = (path, s) => (Number.isFinite(s) ? Math.max(0, Math.min(path.len, s)) : 0);
+
+/** Centreline point at arc length s, never extrapolated past either end. */
+function clampedAt(path, s) {
+  const { pts, cum } = path;
+  const d = clampS(path, s);
+  let lo = 0, hi = cum.length - 1;
+  while (hi - lo > 1) {
+    const mid = (lo + hi) >> 1;
+    if (cum[mid] <= d) lo = mid;
+    else hi = mid;
+  }
+  const a = pts[lo], b = pts[hi] || a;
+  const t = clamp01((d - cum[lo]) / Math.max(1e-4, cum[hi] - cum[lo]));
+  return { x: a.x + (b.x - a.x) * t, z: a.z + (b.z - a.z) * t, yaw: Math.atan2(b.x - a.x, b.z - a.z) };
+}
+
+/** Pose beside the centreline, pulled in toward it until `fits(pose, centre)` holds. */
+function clampedPose(path, s, dir, off, span, maxOff, fits) {
+  const d = clampS(path, s);
+  const c = clampedAt(path, d);
+  const a = clampedAt(path, d - span * dir), b = clampedAt(path, d + span * dir);
+  const yaw = Math.hypot(b.x - a.x, b.z - a.z) > 0.2 ? Math.atan2(b.x - a.x, b.z - a.z) : c.yaw + (dir < 0 ? Math.PI : 0);
+  const o = Number.isFinite(off) ? Math.max(-maxOff, Math.min(maxOff, off)) : 0;
+  const ox = -Math.cos(yaw) * o, oz = Math.sin(yaw) * o;
+  for (const k of [1, 0.75, 0.5, 0.25]) {
+    const p = { x: c.x + ox * k, z: c.z + oz * k, yaw };
+    if (fits(p, c)) return p;
+  }
+  return { x: c.x, z: c.z, yaw };
+}
+
+// ---- Dining hubs -----------------------------------------------------------
+
+const DINING_WEIGHTS = [[/connelly/i, 1.4], [/dougherty/i, 1.3], [/donahue/i, 1.1]];
+
+function diningWeight(b) {
+  const name = b?.name || "";
+  if (!name) return 0;
+  for (const [re, w] of DINING_WEIGHTS) if (re.test(name)) return w;
+  if (b.category === "Dining") return 1;
+  return /dining hall/i.test(b.inside || "") ? 0.7 : 0;
+}
+
+function doorOf(graph, buildings, i) {
+  const ni = graph.buildingNodes?.[i];
+  if (Number.isInteger(ni) && ni >= 0 && ni < graph.nodes.length && graph.adj[ni].length) return ni;
+  const b = buildings[i];
+  return b && b.cx != null && graph.nodes.length ? nearestNode(graph, b.cx, b.cz) : -1;
+}
+
+function hubsOf(graph, buildings) {
+  const hubs = [];
+  buildings.forEach((b, i) => {
+    const weight = diningWeight(b);
+    if (!weight) return;
+    const node = doorOf(graph, buildings, i);
+    if (node < 0 || !graph.adj[node]?.length) return;
+    const { x, z } = graph.nodes[node];
+    hubs.push({ name: b.name, node, x, z, weight });
+  });
+  return hubs;
+}
+
+/** Door nodes of Connelly Center and the dining halls: [{ name, node, x, z, weight }]. */
+export function diningHubs(campus) {
+  return hubsOf(buildWalkGraph(campus || {}), campus?.buildings || []);
+}
+
+/** Share of walkers bound for (or leaving) a dining hub. */
+export const diningShare = (hour, weekday = 3) => 0.65 * mealActivity(hour, weekday);
 
 /** Lamps beside a path or road, alternating sides, clear of roads and buildings. */
 function lampsAlong(ways, spacing, cap, blocked) {
@@ -462,8 +753,10 @@ export function createCampusLife(campus, props, phone, heightAt = () => 0, walkP
     }
   }
 
-  const carCap = phone ? 18 : 56;
-  const pedCap = phone ? 30 : 110;
+  // Caps sized so a weekday class change can fill Tone's busy-campus targets:
+  // full ≈ 300+ peds / 60 cars; phone ≈ 120 peds / 30 cars. Instanced + VS walk cycle.
+  const carCap = phone ? 30 : 64;
+  const pedCap = phone ? 120 : 320;
   const busCount = phone ? 1 : 3;
   const parkCap = phone ? 80 : 320;
   const propCap = phone ? 180 : 900;
@@ -471,7 +764,7 @@ export function createCampusLife(campus, props, phone, heightAt = () => 0, walkP
   const cars = [];
   const arterial = lanes.filter((l) => l.named).sort((a, b) => b.len - a.len);
   const local = lanes.filter((l) => !l.named);
-  const weight = (l) => l.len * (l.wide ? 3 : 1) * (l.name === "East Lancaster Avenue" ? 1.8 : 1);
+  const weight = (l) => l.len * (l.wide ? 3 : 1) * (l.name === LANCASTER ? 1.8 : 1);
   const total = arterial.reduce((s, l) => s + weight(l), 0) || 1;
   const arterialCars = Math.round(carCap * 0.85);
   arterial.forEach((lane, li) => {
@@ -499,13 +792,28 @@ export function createCampusLife(campus, props, phone, heightAt = () => 0, walkP
     });
   }
 
+  // Each car gets a fixed rank in its group, so a thinner flow is a subset
+  // of a busier one and stays spread over every lane.
+  const lancCars = cars.filter((c) => c.lane.name === LANCASTER);
+  const otherCars = cars.filter((c) => c.lane.name !== LANCASTER);
+  for (const group of [lancCars, otherCars]) {
+    const order = group.map((car, i) => ({ car, k: (i * 0.6180339887) % 1 })).sort((p, q) => p.k - q.k);
+    order.forEach(({ car }, r) => { car.rank = r; });
+  }
+  const carBudget = (group, hour, name) =>
+    group.length ? Math.min(group.length, Math.max(1, Math.round(group.length * carActivity(hour, weekday, name)))) : 0;
+  const activeCars = (hour) => {
+    const lanc = carBudget(lancCars, hour, LANCASTER), other = carBudget(otherCars, hour, "");
+    return cars.filter((c) => c.rank < (c.lane.name === LANCASTER ? lanc : other));
+  };
+
   // Building door hubs for ped routes.
   const buildings = campus.buildings || [];
   const doorNodes = [];
   if (walkGraph.buildingNodes?.length) {
     for (let i = 0; i < Math.min(buildings.length, walkGraph.buildingNodes.length); i++) {
       const ni = walkGraph.buildingNodes[i];
-      if (ni >= 0 && ni < walkGraph.nodes.length) doorNodes.push(ni);
+      if (ni >= 0 && ni < walkGraph.nodes.length && walkGraph.adj[ni].length) doorNodes.push(ni);
     }
   }
   if (doorNodes.length < 8) {
@@ -514,18 +822,17 @@ export function createCampusLife(campus, props, phone, heightAt = () => 0, walkP
       doorNodes.push(nearestNode(walkGraph, b.cx, b.cz));
     }
   }
+  // Named campus buildings draw most trips; fall back to every door when too few are distinct.
+  const namedDoors = [...new Set(buildings.map((b, i) => (b.name ? doorOf(walkGraph, buildings, i) : -1)))]
+    .filter((n) => n >= 0 && walkGraph.adj[n]?.length);
+  const tripDoors = namedDoors.length >= 8 ? namedDoors : [...new Set(doorNodes)];
+  const pick = (list, rng) => list[Math.floor(rng() * list.length)];
 
-  const pickRoute = (rng) => {
-    if (doorNodes.length < 2) return null;
-    const a = doorNodes[Math.floor(rng() * doorNodes.length)];
-    let b = doorNodes[Math.floor(rng() * doorNodes.length)];
-    let guard = 0;
-    while (b === a && guard++ < 8) b = doorNodes[Math.floor(rng() * doorNodes.length)];
-    if (a === b) return null;
-    const pts = dijkstra(walkGraph, a, b);
+  const makeRoute = (pts, from, to, hub = null) => {
     if (!pts || pts.length < 2 || polylineLength(pts) < 25) return null;
     const gates = signals.length ? signalGates(makePath(pts), signals) : null;
-    if (!walkProfile) return Object.assign(makePath(pts), { gates });
+    const meta = { gates, from, to, hub };
+    if (!walkProfile) return Object.assign(makePath(pts), meta);
     // Subdivide so heights follow the bridge deck and plaza steps.
     const dense = [pts[0]];
     for (let i = 1; i < pts.length; i++) {
@@ -534,8 +841,71 @@ export function createCampusLife(campus, props, phone, heightAt = () => 0, walkP
     }
     const path = makePath(dense);
     path.ys = walkProfile(dense);
-    path.gates = gates;
-    return path;
+    return Object.assign(path, meta);
+  };
+
+  // Dining hubs, each with a shortest-path tree and a lazily filled pool of routes ending at its door.
+  const hubs = hubsOf(walkGraph, buildings);
+  const hubPool = phone ? 10 : 20;
+  const prepareHub = (hub) => {
+    if (hub.tree) return hub.origins.length > 0;
+    hub.tree = shortestTree(walkGraph, hub.node);
+    hub.routes = new Map();
+    const hubNodes = new Set(hubs.map((h) => h.node));
+    const reach = (list) => list.filter((n) => n !== hub.node && hub.tree.cost[n] >= 30 && Number.isFinite(hub.tree.cost[n]));
+    let origins = reach(tripDoors.filter((n) => !hubNodes.has(n)));
+    const close = origins.filter((n) => hub.tree.cost[n] <= 700);
+    if (close.length >= 4) origins = close;
+    if (!origins.length) origins = reach([...new Set(doorNodes)]);
+    hub.origins = origins;
+    return origins.length > 0;
+  };
+  const diningRoute = (rng) => {
+    let left = hubs.reduce((s, h) => s + h.weight, 0) * rng();
+    const first = Math.max(0, hubs.findIndex((h) => (left -= h.weight) < 0));
+    for (let k = 0; k < hubs.length; k++) {
+      const hub = hubs[(first + k) % hubs.length];
+      if (!prepareHub(hub)) continue;
+      if (hub.routes.size >= Math.min(hubPool, hub.origins.length)) {
+        const pool = [...hub.routes.values()].filter(Boolean);
+        if (pool.length) return pick(pool, rng);
+        continue;
+      }
+      for (let tries = 0; tries < 6; tries++) {
+        const from = pick(hub.origins, rng);
+        if (!hub.routes.has(from)) {
+          const pts = [];
+          for (let n = from; n >= 0; n = hub.tree.prev[n]) pts.push(walkGraph.nodes[n]);
+          hub.routes.set(from, makeRoute(pts, from, hub.node, hub.name));
+        }
+        if (hub.routes.get(from)) return hub.routes.get(from);
+      }
+    }
+    return null;
+  };
+
+  const generalRoute = (rng) => {
+    if (tripDoors.length < 2) return null;
+    const a = pick(tripDoors, rng);
+    // Most trips are a short walk across campus.
+    const pa = walkGraph.nodes[a];
+    const nearby = tripDoors.length > 8 ? tripDoors.filter((n) => {
+      const d = dist(pa, walkGraph.nodes[n]);
+      return d > 60 && d < 550;
+    }) : [];
+    const choices = nearby.length >= 3 ? nearby : tripDoors.filter((n) => n !== a);
+    const b = pick(choices, rng);
+    return makeRoute(dijkstra(walkGraph, a, b), a, b);
+  };
+
+  /** A walker's next route; diners get one that ends at a dining hub's door. */
+  const pickRoute = (rng, toDining = false) => {
+    if (toDining) return hubs.length ? diningRoute(rng) : null;
+    for (let tries = 0; tries < 4; tries++) {
+      const route = generalRoute(rng);
+      if (route) return route;
+    }
+    return null;
   };
 
   const seed = (i) => {
@@ -546,23 +916,77 @@ export function createCampusLife(campus, props, phone, heightAt = () => 0, walkP
     };
   };
 
+  const clearOfGates = (route, s, dir = 1) => {
+    for (const g of route.gates || []) if (s > g.a && s < g.b) s = dir > 0 ? g.a : g.b;
+    return s;
+  };
+
   const peds = [];
   for (let i = 0; i < pedCap; i++) {
     const rng = seed(i * 17 + 3);
-    const route = pickRoute(rng) || pickRoute(rng);
+    const route = pickRoute(rng);
     if (!route) continue;
-    let s0 = rng() * route.len * 0.2;
-    for (const g of route.gates || []) if (s0 > g.a && s0 < g.b) s0 = g.a;
     peds.push({
       walk: route,
       dir: 1,
-      s: s0,
+      s: clearOfGates(route, rng() * route.len * 0.2),
       speed: 1.15 + (i % 5) * 0.08,
-      off: 0.25 + (i % 3) * 0.18,
+      off: Math.min(PED_MAX_OFF, 0.25 + (i % 3) * 0.18),
       color: SHIRTS[(i * 3) % SHIRTS.length],
       rng,
+      wait: false,
+      // Spread evenly so any active prefix holds the right share of diners.
+      mealRank: (i * 0.6180339887 + 0.31) % 1,
+      dining: false,
+      saved: null,
     });
   }
+
+  /** Put a diner on a hub route, gathered on the stretch nearest the door. */
+  const placeDiner = (ped, route, fresh) => {
+    const back = ped.rng() < 0.3;
+    const away = Math.min(route.len * 0.9, fresh ? 4 + ped.rng() * 160 : back ? 1 : 60 + ped.rng() * 140);
+    ped.walk = route;
+    ped.dir = back ? -1 : 1;
+    ped.s = clearOfGates(route, clampS(route, route.len - away), ped.dir);
+    ped.wait = false;
+  };
+
+  /** Move walkers on or off dining routes to match the meal-time share. */
+  const syncMeals = (n, hour) => {
+    if (!hubs.length) return;
+    const share = diningShare(hour, weekday);
+    for (let i = 0; i < n; i++) {
+      const ped = peds[i];
+      const want = ped.mealRank < share;
+      if (want === ped.dining) continue;
+      ped.dining = want;
+      if (want) {
+        const route = pickRoute(ped.rng, true);
+        if (!route) continue;
+        ped.saved = { walk: ped.walk, s: ped.s, dir: ped.dir };
+        placeDiner(ped, route, true);
+      } else if (ped.saved) {
+        Object.assign(ped, ped.saved, { wait: false });
+        ped.saved = null;
+      }
+    }
+  };
+
+  const reroute = (ped) => {
+    if (ped.walk.hub) {
+      const route = pickRoute(ped.rng, true);
+      if (!route) return false;
+      placeDiner(ped, route, false);
+      return true;
+    }
+    const route = pickRoute(ped.rng);
+    if (!route) return false;
+    ped.walk = route;
+    ped.s = 0;
+    ped.dir = 1;
+    return true;
+  };
 
   const buses = [];
   for (let i = 0; i < busCount; i++) {
@@ -618,7 +1042,6 @@ export function createCampusLife(campus, props, phone, heightAt = () => 0, walkP
 
   // Street lamps: photo-placed first, then even spacing beside paths and roads (OSM has none).
   const onRoad = roadMask(campus.roads, 0.6);
-  const inRoad = hasCrossings ? roadMask(campus.roads, 0) : null;
   const keepOut = [...(props.site_zones || []), ...buildings.map((b) => flatRing(b.footprint)),
     ...(campus.surfaces || []).filter((s) => s.kind === "lot" || s.kind === "water").map((s) => flatRing(s.footprint))];
   const blocked = (x, z) => onRoad(x, z) || keepOut.some((r) => inRing(x, z, r));
@@ -658,8 +1081,30 @@ export function createCampusLife(campus, props, phone, heightAt = () => 0, walkP
   let weekday = 3;
   let simTime = 0;
   let hourNow = 12;
-  const pedCount = (hour) => Math.min(peds.length, Math.max(2, Math.round(peds.length * pedActivity(hour))));
+  const hourOr = (hour) => (Number.isFinite(hour) ? hour : hourNow);
+  const pedCount = (hour) => Math.min(pedCap, peds.length, Math.max(1, Math.round(peds.length * pedActivity(hour, weekday))));
   const running = (hour) => shuttleRunning(hour, weekday);
+
+  const walkArea = walkIndexOf(walkGraph);
+  const roadArea = roadIndex(campus.roads || []);
+  const inBuilding = buildingIndex(buildings);
+  const pedFits = (p, c) => {
+    if (Math.hypot(p.x - c.x, p.z - c.z) > WALK_HALF || walkArea.local(p.x, p.z) > WALK_HALF) return false;
+    // The sideways offset must not carry a walker off the curb, across a road or into a wall.
+    const pc = roadArea.local(p.x, p.z);
+    if (pc < 0) {
+      if (roadArea.local(c.x, c.z) >= 0 || roadArea.crosses(c, p)) return false;
+    }
+    return !inBuilding(p.x, p.z) || inBuilding(c.x, c.z);
+  };
+  const carFits = (p) => roadArea.local(p.x, p.z) <= -CAR_EDGE;
+  const keepOn = (area, p, tol) => {
+    if (area.local(p.x, p.z) <= tol) return p;
+    const q = area.snap(p.x, p.z);
+    return q ? { x: q.x, z: q.z, yaw: p.yaw } : p;
+  };
+  const pedPose = (ped) => keepOn(walkArea, clampedPose(ped.walk, ped.s, ped.dir, ped.off, 1, PED_MAX_OFF, pedFits), WALK_HALF);
+  const carPose = (car) => keepOn(roadArea, clampedPose(car.lane, car.s, car.dir, car.off, 3, 6, carFits), 0);
 
   const respawnCar = (car) => {
     const lane = car.lane;
@@ -667,9 +1112,9 @@ export function createCampusLife(campus, props, phone, heightAt = () => 0, walkP
     car.alive = true;
   };
 
-  const leaderGap = (car) => {
+  const leaderGap = (car, flow) => {
     let best = Infinity;
-    for (const other of cars) {
+    for (const other of flow) {
       if (other === car || other.lane !== car.lane || other.dir !== car.dir || !other.alive) continue;
       let ahead = (other.s - car.s) * car.dir;
       if (ahead <= 0) ahead += car.lane.len;
@@ -685,6 +1130,25 @@ export function createCampusLife(campus, props, phone, heightAt = () => 0, walkP
     return false;
   };
 
+  const shownCars = (hour) => activeCars(hour).filter((c) => c.alive).slice(0, carCap);
+
+  /** Active agents at `hour`, matching what instances(hour) draws. */
+  const countsByKind = (hour) => {
+    const h = hourOr(hour);
+    if (!enabled) return { ped: 0, car: 0, bus: 0, total: 0, lancaster: 0, dining: 0 };
+    const ped = pedCount(h);
+    syncMeals(ped, h);
+    const flow = shownCars(h);
+    const bus = running(h) ? buses.length : 0;
+    let dining = 0;
+    for (let i = 0; i < ped; i++) if (peds[i].walk.hub) dining++;
+    return {
+      ped, car: flow.length, bus, total: ped + flow.length + bus,
+      lancaster: flow.filter((c) => c.lane.name === LANCASTER).length,
+      dining,
+    };
+  };
+
   return {
     stops: LOOP_STOPS,
     loop: loop.pts,
@@ -692,6 +1156,10 @@ export function createCampusLife(campus, props, phone, heightAt = () => 0, walkP
     bridge: BRIDGE,
     lamps,
     lampNote: "No OSM street_lamp nodes in bbox; lamps placed beside main paths/roads (~28–36 m) plus photo-placed posts at Drosdick and the church approach.",
+    caps: { car: carCap, ped: pedCap },
+    diningHubs: hubs.map(({ name, node, x, z, weight }) => ({ name, node, x, z, weight })),
+    onWalkGraph: (x, z, tol = WALK_HALF) => walkArea.clearance(x, z) <= tol,
+    onDrivable: (x, z, tol = 0) => roadArea.clearance(x, z) <= tol,
     signalTime: () => simTime,
     setEnabled(on) { enabled = !!on; },
     isEnabled() { return enabled; },
@@ -700,22 +1168,26 @@ export function createCampusLife(campus, props, phone, heightAt = () => 0, walkP
     tick(dt, hour) {
       if (!enabled) return;
       if (typeof document !== "undefined" && document.hidden) return;
-      const step = Math.min(0.1, Math.max(0, dt));
+      const step = Math.min(0.1, Math.max(0, dt)) || 0;
       simTime += step;
+      hour = hourOr(hour);
       hourNow = hour;
-      const rush = (name) => trafficFactor(hour, name);
+      const rush = (name) => trafficFactor(hour, name, weekday);
+      const flow = activeCars(hour);
+      const commuting = commuteActivity(hour, weekday) > 0.5;
 
-      for (const car of cars) {
+      for (const car of flow) {
         if (!car.alive) {
           car._wait = (car._wait || 0) + step;
-          if (car._wait > 2.5) {
+          // Lancaster refills faster at rush hour.
+          if (car._wait > (commuting && car.lane.name === LANCASTER ? 0.8 : 2.5)) {
             car._wait = 0;
             respawnCar(car);
           }
           continue;
         }
         const pose = lanePose(car.lane, car.s, car.dir, car.off);
-        const gap = leaderGap(car);
+        const gap = leaderGap(car, flow);
         const follow = gap < car.gap ? Math.max(0, (gap - 6) / Math.max(1, car.gap - 6)) : 1;
         const stop = nearJunction(pose) && gap < 22 ? 0.15 : 1;
         const dens = rush(car.lane.name);
@@ -728,24 +1200,19 @@ export function createCampusLife(campus, props, phone, heightAt = () => 0, walkP
           if (car.s > car.lane.len + 2 || car.s < -2) {
             car.alive = false;
             car._wait = 0;
+            car.s = clampS(car.lane, car.s);
           }
         } else if (car.s > car.lane.len || car.s < 0) {
           car.dir = -car.dir;
-          car.s = Math.max(0, Math.min(car.lane.len, car.s));
+          car.s = clampS(car.lane, car.s);
         }
       }
 
-      // Density: wake extra Lancaster cars at rush by shortening respawn wait.
-      if (rush("East Lancaster Avenue") > 1.3) {
-        for (const car of cars) {
-          if (!car.alive && car.lane.name === "East Lancaster Avenue" && (car._wait || 0) > 0.8) {
-            car._wait = 2.6;
-          }
-        }
-      }
-
-      for (let i = 0; i < pedCount(hour); i++) {
+      const walking = pedCount(hour);
+      syncMeals(walking, hour);
+      for (let i = 0; i < walking; i++) {
         const ped = peds[i];
+        ped.s = clampS(ped.walk, ped.s);
         const next = ped.s + ped.dir * ped.speed * step;
         ped.wait = false;
         if (ped.walk.gates?.length) {
@@ -761,26 +1228,17 @@ export function createCampusLife(campus, props, phone, heightAt = () => 0, walkP
         }
         ped.s = next;
         if (ped.s >= ped.walk.len - 0.5) {
-          const next = pickRoute(ped.rng);
-          if (next) {
-            ped.walk = next;
-            ped.s = 0;
-            ped.dir = 1;
-          } else {
+          if (!reroute(ped)) {
             ped.dir = -1;
             ped.s = ped.walk.len - 0.5;
           }
         } else if (ped.s <= 0.5 && ped.dir < 0) {
-          const next = pickRoute(ped.rng);
-          if (next) {
-            ped.walk = next;
-            ped.s = 0;
-            ped.dir = 1;
-          } else {
+          if (!reroute(ped)) {
             ped.dir = 1;
             ped.s = 0.5;
           }
         }
+        ped.s = clampS(ped.walk, ped.s);
       }
 
       if (!running(hour)) return;
@@ -804,28 +1262,17 @@ export function createCampusLife(campus, props, phone, heightAt = () => 0, walkP
     },
     instances(hour) {
       if (!enabled) return new Float32Array(0);
+      hour = hourOr(hour);
       const out = [];
       const n = pedCount(hour);
+      syncMeals(n, hour);
       for (let i = 0; i < n; i++) {
         const ped = peds[i];
-        const p = lanePose(ped.walk, ped.s, ped.dir, ped.off, 1);
-        if (inRoad && inRoad(p.x, p.z)) {
-          // The sideways offset must not carry a walker off the curb.
-          const c = at(ped.walk, ped.s);
-          if (!inRoad(c.x, c.z)) { p.x = c.x; p.z = c.z; }
-        }
-        push(out, p.x, p.z, p.yaw, ped.color, KIND.ped, 0, 0, ped.wait ? 0 : simTime * 7 + i, 1, walkY(ped.walk, ped.s, p));
+        const p = pedPose(ped);
+        push(out, p.x, p.z, p.yaw, ped.color, KIND.ped, 0, 0, ped.wait ? 0 : simTime * 7 + i, 1, walkY(ped.walk, clampS(ped.walk, ped.s), p));
       }
-      const dens = trafficFactor(hour, "East Lancaster Avenue");
-      let lancShown = 0;
-      const lancBudget = Math.ceil(cars.filter((c) => c.lane.name === "East Lancaster Avenue").length * Math.min(1.25, dens / 1.1));
-      for (const car of cars) {
-        if (!car.alive) continue;
-        if (car.lane.name === "East Lancaster Avenue") {
-          if (lancShown >= lancBudget) continue;
-          lancShown++;
-        }
-        const p = lanePose(car.lane, car.s, car.dir, car.off);
+      for (const car of shownCars(hour)) {
+        const p = carPose(car);
         push(out, p.x, p.z, p.yaw, car.color, KIND.car, Math.sin(p.yaw) * car.speed, Math.cos(p.yaw) * car.speed);
       }
       if (running(hour)) {
@@ -837,19 +1284,31 @@ export function createCampusLife(campus, props, phone, heightAt = () => 0, walkP
       }
       return new Float32Array(out);
     },
+    /** Where each active walker is headed: [{ from, to, hub, x, z }] with (x, z) the destination. */
+    pedTrips(hour) {
+      if (!enabled) return [];
+      const h = hourOr(hour), n = pedCount(h);
+      syncMeals(n, h);
+      return peds.slice(0, n).map(({ walk, dir }) => {
+        const end = walk.pts[dir > 0 ? walk.pts.length - 1 : 0];
+        return { from: dir > 0 ? walk.from : walk.to, to: dir > 0 ? walk.to : walk.from, hub: walk.hub, x: end.x, z: end.z };
+      });
+    },
     debugActors(hour = 12) {
       const b = buses[0];
       const bus = lanePose(loop, b.s, 1, 1.2, 4);
       let car = null;
-      for (const src of cars) {
-        if (!src.alive || src.lane.name !== "East Lancaster Avenue") continue;
-        const p = lanePose(src.lane, src.s, src.dir, src.off);
+      for (const src of shownCars(hour)) {
+        if (src.lane.name !== LANCASTER) continue;
+        const p = carPose(src);
         const d = Math.hypot(p.x, p.z - 116);
         if (!car || d < car.d) car = { ...p, d };
       }
       let ped = null;
-      for (let i = 0; i < pedCount(hour); i++) {
-        const p = at(peds[i].walk, peds[i].s);
+      const n = pedCount(hour);
+      syncMeals(n, hour);
+      for (let i = 0; i < n; i++) {
+        const p = clampedAt(peds[i].walk, peds[i].s);
         const d = Math.hypot(p.x + 10, p.z + 100);
         if (!ped || d < ped.d) ped = { ...p, d };
       }
@@ -858,10 +1317,9 @@ export function createCampusLife(campus, props, phone, heightAt = () => 0, walkP
         stopMark: stopMarks[b.stop] || null, loopLen: loop.len, hour: hourNow,
       };
     },
+    countsByKind,
     movingCount(hour) {
-      if (!enabled) return 0;
-      const liveCars = cars.filter((c) => c.alive).length;
-      return liveCars + pedCount(hour) + (running(hour) ? buses.length : 0);
+      return countsByKind(hour).total;
     },
   };
 }

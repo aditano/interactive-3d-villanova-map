@@ -2,6 +2,31 @@
 <html lang="en">
 <head>
   <meta charset="utf-8" />
+  <meta name="vu-version" content="196e1c5-20261230220655" />
+  <script>
+    // GitHub Pages caches HTML for 10 minutes: reload once when a newer build is live.
+    // scripts/stamp_version.mjs fills in the version; unstamped "dev" sources skip the check.
+    (() => {
+      const running = document.querySelector('meta[name="vu-version"]').content;
+      if (running === "dev") return;
+      const KEY = "vu-version-reload";
+      const check = () => fetch("./version.json", { cache: "no-store" })
+        .then((r) => (r.ok ? r.json() : {}))
+        .then(({ version }) => {
+          if (!version || version === running) return;
+          const next = new URL(location.href);
+          if (sessionStorage.getItem(KEY) === version || next.searchParams.get("v") === version) return;
+          sessionStorage.setItem(KEY, version);
+          next.searchParams.set("v", version);
+          location.replace(next.href);
+        })
+        .catch(() => {});
+      check();
+      // Home-screen apps often resume without a fresh load.
+      document.addEventListener("visibilitychange", () => { if (!document.hidden) check(); });
+      addEventListener("pageshow", (e) => { if (e.persisted) check(); });
+    })();
+  </script>
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
   <title>Interactive 3D Villanova Map</title>
   <meta name="description" content="Interactive 3D map of Villanova University with building details and walking directions, written in Blood." />
@@ -9,11 +34,11 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="mobile-web-app-capable" content="yes" />
-  <link rel="manifest" href="./manifest.webmanifest" />
+  <link rel="manifest" href="./manifest.webmanifest?v=196e1c5-20261230220655" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400;0,9..40,600;0,9..40,700;1,9..40,400&family=Fraunces:opsz,wght@9..144,600;9..144,700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="./style.css" />
+  <link rel="stylesheet" href="./style.css?v=196e1c5-20261230220655" />
 </head>
 <body>
   <div class="shell">
@@ -32,7 +57,6 @@
           <span id="weather-icon" class="weather-icon" role="img" hidden></span>
           <time id="tod-clock" datetime="">--:--</time>
         </span>
-        <span class="tod-tz" title="America/New_York">ET</span>
       </div>
     </header>
 
@@ -93,6 +117,6 @@
       </div>
     </main>
   </div>
-  <script type="module" src="./main.js"></script>
+  <script type="module" src="./main.js?v=196e1c5-20261230220655"></script>
 </body>
 </html>

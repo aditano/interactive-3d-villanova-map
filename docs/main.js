@@ -11,14 +11,14 @@ import {
   readRouteInfo,
   readSunPosition,
   asI32,
-} from "./glue.js";
-import { createRenderer } from "./gl.js";
-import { createCampusLife } from "./sim.js";
-import { prepareMesh, prepareTerrain, sampleTerrain } from "./terrain.js";
-import { addSites, createSiteLevels, gradeSites, siteTrees, stationDeckAt } from "./site.js";
-import { addCrossings, signalPlan } from "./crossings.js";
-import { createTapTracker, formatRoute, geoToWorld, groundHit, isOnCampus, routeRibbon } from "./nav.js";
-import { kindFromParam, startWeather, weatherIcon } from "./weather.js";
+} from "./glue.js?v=196e1c5-20261230220655";
+import { createRenderer } from "./gl.js?v=196e1c5-20261230220655";
+import { createCampusLife } from "./sim.js?v=196e1c5-20261230220655";
+import { prepareMesh, prepareTerrain, sampleTerrain } from "./terrain.js?v=196e1c5-20261230220655";
+import { addSites, createSiteLevels, gradeSites, siteTrees, stationDeckAt } from "./site.js?v=196e1c5-20261230220655";
+import { addCrossings, signalPlan } from "./crossings.js?v=196e1c5-20261230220655";
+import { createTapTracker, formatRoute, geoToWorld, groundHit, isOnCampus, routeRibbon } from "./nav.js?v=196e1c5-20261230220655";
+import { kindFromParam, startWeather, weatherIcon } from "./weather.js?v=196e1c5-20261230220655";
 
 const NY_TZ = "America/New_York";
 
@@ -72,6 +72,13 @@ function formatHm(minutes) {
   const hh = Math.floor(m / 60);
   const mm = m % 60;
   return `${String(hh).padStart(2, "0")}:${String(mm).padStart(2, "0")}`;
+}
+
+/** 12-hour label for the visible clock only, e.g. "4:39 PM". */
+function formatClock12(minutes) {
+  const m = ((minutes % 1440) + 1440) % 1440;
+  const hh = Math.floor(m / 60);
+  return `${hh % 12 || 12}:${String(m % 60).padStart(2, "0")} ${hh < 12 ? "AM" : "PM"}`;
 }
 
 function $(id) {
@@ -198,8 +205,8 @@ function labelBudget(camDist) {
 
 async function main() {
   status("");
-  const exp = await loadBlood(new URL("villanova_map.wasm", import.meta.url).href);
-  const campusRes = await fetch(new URL("data/campus.min.json", import.meta.url).href);
+  const exp = await loadBlood(new URL("villanova_map.wasm?v=196e1c5-20261230220655", import.meta.url).href);
+  const campusRes = await fetch(new URL("data/campus.min.json?v=196e1c5-20261230220655", import.meta.url).href);
   const campusText = await campusRes.text();
   const handle = callLoad(exp, campusText);
   if (!handle || handle === 0n) {
@@ -231,7 +238,7 @@ async function main() {
   const footprints = campusData.buildings || [];
   const loadJson = async (name) => {
     try {
-      const res = await fetch(new URL(`data/${name}`, import.meta.url).href);
+      const res = await fetch(new URL(`data/${name}?v=196e1c5-20261230220655`, import.meta.url).href);
       return res.ok ? await res.json() : null;
     } catch (err) {
       console.warn(`${name} skipped`, err);
@@ -257,6 +264,9 @@ async function main() {
   await texReady;
   let dirty = true;
   let camKey = "";
+  // Declared early so __vuCameraPose / __vuCameraLook can cancel in-flight motion.
+  let orbitInertia = { vx: 0, vy: 0, active: false }; // px per 1/60s frame
+  let camAnim = null; // { t0, dur, from, to }
   const invalidate = () => { dirty = true; };
   if (renderer.quality !== "low") {
     const skies = renderer.loadSkies(new URL("hdri/", import.meta.url).href).then(invalidate);
@@ -266,6 +276,27 @@ async function main() {
   const cineEnabled = renderer.quality !== "low";
   renderer.setCinematic(cineEnabled);
   window.__vuCinematic = cineEnabled;
+
+  // ?exposure=NUMBER pins exposure for comparisons; ?exposure=lock pins the night value.
+  const exposureParam = String(params.get("exposure") || "").trim().toLowerCase();
+  if (exposureParam) renderer.setExposureLock(exposureParam);
+  renderer.setResidenceMask(Uint8Array.from(footprints, (b) =>
+    b.category === "Residence" || /residence|apartment/i.test(buildingInfo?.[String(b.id)]?.kind || "") ? 1 : 0));
+  // Live lighting and frame debug values for capture scripts.
+  const debugGetters = {
+    __vuLighting: () => renderer.lighting(),
+    __vuExposure: () => renderer.lighting().exposure,
+    __vuPhase: () => renderer.lighting().phase,
+    __vuFps: () => renderer.fps(),
+    __vuAgentCount: () => renderer.actorCounts().total,
+    __vuAgents: () => renderer.actorCounts(),
+  };
+  for (const [k, get] of Object.entries(debugGetters)) {
+    // An outside assignment replaces the live value instead of throwing.
+    const set = (value) => Object.defineProperty(window, k, { value, writable: true, configurable: true, enumerable: true });
+    Object.defineProperty(window, k, { get, set, configurable: true, enumerable: true });
+  }
+  window.__vuSetExposureLock = (v) => { invalidate(); return renderer.setExposureLock(v); };
 
   let weatherState = { kind: "clear", wet: 0, snow: 0, storm: 0, clouds: 0, label: "…", source: "init" };
   renderer.setWet(0);
@@ -590,12 +621,17 @@ async function main() {
   /** Test/debug: set orbit camera pose (target xz, yaw, pitch, distance). */
   window.__vuCameraPose = (tx, tz, yaw, pitch, distance) => {
     if (typeof exp.vm_camera_pose !== "function") return false;
+    // Cancel inertia / focus tweens so the pose sticks for the next pick/deselect.
+    camAnim = null;
+    orbitInertia.active = false;
     const ok = !!exp.vm_camera_pose(handle, tx, tz, yaw, pitch, distance);
     publishCamera();
     return ok;
   };
   window.__vuCameraLook = (tx, ty, tz, yaw, pitch, distance) => {
     if (typeof exp.vm_camera_look !== "function") return false;
+    camAnim = null;
+    orbitInertia.active = false;
     const ok = !!exp.vm_camera_look(handle, tx, ty, tz, yaw, pitch, distance);
     publishCamera();
     return ok;
@@ -680,8 +716,8 @@ async function main() {
       ${summary ? `<p id="detail-summary">${escapeHtml(summary)}</p>` : ""}
       ${year}
       <div class="detail-actions">
-        <button type="button" id="use-from" class="primary">Route from here</button>
-        <button type="button" id="use-to">Route to here</button>
+        <button type="button" id="use-to" class="primary">Route to here</button>
+        <button type="button" id="use-from">Route from here</button>
       </div>
       ${sources ? `<ul class="sources">${sources}</ul>` : ""}`;
     syncPanelOrder();
@@ -1107,8 +1143,6 @@ async function main() {
   const ORBIT_MIN_PITCH = 0.12;
   const ORBIT_MAX_PITCH = 1.45;
   let orbitVel = { x: 0, y: 0, t: 0 }; // px/ms EMA while one-finger dragging
-  let orbitInertia = { vx: 0, vy: 0, active: false }; // px per 1/60s frame
-  let camAnim = null; // { t0, dur, from, to }
 
   canvas.addEventListener("contextmenu", (e) => e.preventDefault());
 
@@ -1474,7 +1508,7 @@ async function main() {
     }
     if (todClock) {
       const label = formatHm(civil.hour * 60 + civil.minute);
-      todClock.textContent = label;
+      todClock.textContent = formatClock12(civil.hour * 60 + civil.minute);
       todClock.dateTime = `${civil.year}-${String(civil.month).padStart(2, "0")}-${String(civil.day).padStart(2, "0")}T${label}:00`;
     }
     if (liveTime) scrubMinutes = civil.hour * 60 + civil.minute;
