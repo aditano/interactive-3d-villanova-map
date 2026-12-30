@@ -8,7 +8,7 @@
 
 **Strong:** Vic Maggitti Hall (Falvey Library), Finneran Pavilion, John and Joan Mullen Center for the Performing Arts, The Commons (McGuinn, Trinity, Canon), Bartley Hall, Connelly Center, Corr Hall, Alumni Hall
 
-**Weak (aerial-primary):** Tolentine Hall, Vasey Hall, Dougherty Hall, St. Mary's Hall, Mendel Science Center, Charles Widger School of Law / Scarpa / Garey
+**Weak (aerial-primary):** Tolentine Hall, Vasey Hall, Dougherty Hall, Mendel Science Center, Charles Widger School of Law / Scarpa / Garey
 
 ## Per-building modeling notes
 
@@ -104,9 +104,27 @@ Three-story limestone dorm; dome visible in distances. Wikimedia + aerial.
 
 ### St. Mary's Hall
 
-Former Augustinian seminary (1962) between the West Campus apartments and Garey Hall / the law school. OSM relation/12949035 names it St. Mary Hall; official map building 53. Stone walls and gabled roofs on the 2025 DVRPC aerial. Modeled as its own building from the OSM outer ring; courtyard holes omitted. Height 16.83 m is OSM-tagged and UNVERIFIED against a surveyed elevation. The earlier ledger crop at the church origin and the Higgins/tennis debug pin were the wrong site.
+Former Augustinian seminary (1962) between the West Campus apartments and Garey Hall / the law school. OSM relation/12949035 names it St. Mary Hall; official map building 53. Rebuilt in fix5 as 16 wings plus a tower and rooftop stack on the OSM outline, with both courtyards open. Per-wing heights and roof shapes come from 2015 USGS 3DEP lidar; roof colors and parking from DVRPC 2025. Grey-tan stone with limestone window strips, gabled pavilions, a chapel with cross gables and a tower with spire follow ground photos. North and courtyard facades are UNVERIFIED.
 
-**Model from:** OpenStreetMap relation/12949035; DVRPC 2025 ortho crop (PASDA); Villanova Official Campus Map July 2024; Google satellite tile z=20 (center)
+**Model from:** OpenStreetMap relation/12949035; USGS 3DEP 2015 lidar; DVRPC 2025 ortho; Villanova Residence Life and University Shop photos; myDORM photo
+
+### Saint Augustine Center for the Liberal Arts (SAC)
+
+Academic building south of the rail line next to the law school. Added in fix6 from OSM relation/1474025 with both courtyards open as multi-wing boxes. Height 16 m from fourth-floor room numbers — UNVERIFIED eave. Flat stone roofs; no Street View coverage at the building (Maps UI 2026-12-30). SAC Lot garage (OSM way/23547151) sits immediately southeast.
+
+**Model from:** OpenStreetMap relation/1474025; DVRPC 2025 ortho (PASDA)
+
+### Higgins Soccer Complex / West Campus athletics
+
+Two turf pitches and a centre bleacher strip inside OSM way/22173363; eight tennis courts to the northwest; Higgins Lot and St. Clare Lot as parking surfaces. West Campus woods are instanced trees from a Google canopy mask (phone LOD thins z<-500 at 4:1). Street View dates not obtained (no API key).
+
+**Model from:** OpenStreetMap ways; DVRPC 2025 ortho; Google satellite canopy mask
+
+### Pike Field / Elliott Track
+
+Pike Field is natural grass (not striped turf) with a separate dirt softball infield, foul lines and fence arc. Elliott Track is a red terracotta band around the stadium football infield; lane paint is not modelled.
+
+**Model from:** OpenStreetMap ways/relation; DVRPC 2025 ortho (PASDA)
 
 ### Davis Center for Athletics and Fitness
 
@@ -131,3 +149,9 @@ Limestone hall now Public Safety/Career Center. Aerial-primary.
 12 ft black marble disk with two circular openings plus three white travertine pylons on Riley Ellipse (moved 2011 from Connelly). Reject pre-2011 Connelly-site photos for current model.
 
 **Model from:** Villanovan Riley Ellipse (current site); DVRPC 2025 ortho crop (PASDA); Google satellite tile z=20 (center)
+
+### Lancaster Ave & Ithan Ave main entrance
+
+Centred on OSM node 109770688. Five lanes on Lancaster (left turn plus two through lanes per approach) and three on each Ithan approach, separated by a double yellow line with no median. Four skewed continental crosswalks, four mast arms with ten vehicle heads, grass verges and the curved Villanova University entrance wall. The fix4 crop was misregistered and is rejected.
+
+**Model from:** DVRPC 2025 ortho crop centred on node 109770688; Google Street View September 2024; OSM ways 423650574 and 423650575

@@ -89,7 +89,7 @@ export function prepareTerrain(grid, buildings = []) {
   return out;
 }
 
-const GROUND = new Set([0, 7, 8, 9, 10, 14, 21, 22, 23, 24, 25, 26, 27, 28, 29, 44]);
+const GROUND = new Set([0, 6, 7, 8, 9, 10, 14, 21, 22, 23, 24, 25, 26, 27, 28, 29, 33, 44]);
 export const MESH_STRIDE = 12;
 // Oreo, flagpole and fountain centres from geom.blood.
 const LANDMARKS = [[200.09, 17.0], [-47.6, -203.7], [61.8, -90.6]];
@@ -124,7 +124,10 @@ export function buildTerrainMesh(grid) {
     for (let c = 0; c < cols; c++) {
       const x = coord(c, cols, g.minX), z = coord(r, rows, g.minZ);
       const n = normalAt(g, x, z);
-      v.set([x, sampleTerrain(g, x, z), z, n[0], n[1], n[2], x, z, 14, 0, 0, 0], (r * cols + c) * MESH_STRIDE);
+      // Material 0 = MAT_GRASS. Do not use 14 (MAT_GROUND) here: that id is
+      // the dirt/softball infield colour, and painting the whole terrain with
+      // it turns every lawn brown.
+      v.set([x, sampleTerrain(g, x, z), z, n[0], n[1], n[2], x, z, 0, 0, 0, 0], (r * cols + c) * MESH_STRIDE);
     }
   }
   const idx = new Uint32Array((cols - 1) * (rows - 1) * 6);
