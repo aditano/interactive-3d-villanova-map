@@ -3,7 +3,8 @@
 
 Adds per-building roof rectangles and terrain base heights, turns closed
 footway loops into paths, and lays out parking rows, courts and fields.
-Idempotent: safe to re-run on already baked data. Run bake_sites.py after it.
+Idempotent: safe to re-run on already baked data. Run bake_sites.py after it,
+then bake_st_marys.py.
 """
 from __future__ import annotations
 
@@ -217,10 +218,6 @@ def main():
         # Force-pitched buildings (e.g. Dougherty) may need a looser half-width.
         max_hw = 16.0 if b["id"] in force_pitch else 13.0
         maxr = 7
-        # St. Mary's Hall outer ring is ~60 m across because courtyard holes are omitted.
-        if b["id"] == 12949035:
-            max_hw = 24.0
-            maxr = 12
         if P.area / (4 * r[4] * r[5]) > 0.86:
             if r[5] <= max_hw and r[5] >= 2.5:
                 roofs = r

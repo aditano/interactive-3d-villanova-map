@@ -1135,5 +1135,104 @@
     "status": "used",
     "why": "From the middle of the intersection toward the west corner: the Commons, the west-corner mast arm facing North Ithan traffic, crosswalks over South Ithan and Lancaster, and the 5-section westbound left-turn head overhead. Camera lat/lon is Google's reported panorama position.",
     "notes": "Proprietary reference; not shipped. Notes in refs/intersection/notes.md."
+  },
+  {
+    "building": "St. Mary's Hall",
+    "image": "USGS 3DEP lidar USGS_LPC_DE_DelawareValley_HD_2015_LAS_2017",
+    "date_taken": "2015-04-15",
+    "date_source": "aerial_year",
+    "url": "https://s3-us-west-2.amazonaws.com/usgs-lidar-public/USGS_LPC_DE_DelawareValley_HD_2015_LAS_2017/ept.json",
+    "local_path": "",
+    "status": "used",
+    "why": "Per-wing eave and ridge elevations, roof shapes, ridge directions and internal wing divisions.",
+    "notes": "Date decoded from point GPS time. No building class in this dataset. Changes after 2015 are not captured."
+  },
+  {
+    "building": "St. Mary's Hall",
+    "image": "OpenStreetMap relation/12949035 courtyard ways 963910076, 963910077 and area extract",
+    "date_taken": "2026-12-30",
+    "date_source": "osm_api_fetch",
+    "url": "https://www.openstreetmap.org/relation/12949035",
+    "local_path": "",
+    "status": "used",
+    "why": "Base outline and two open courtyards. No building:part ways exist inside the relation.",
+    "notes": "OSM outline trimmed where lidar and aerial show open ground north and east of the cross wing and north of the chapel annex."
+  },
+  {
+    "building": "St. Mary's Hall",
+    "image": "DVRPC 2025 ortho crop (PASDA), wings and parking trace",
+    "date_taken": "2025",
+    "date_source": "aerial_year",
+    "url": "https://www.pasda.psu.edu/uci/DataSummary.aspx?dataset=3224",
+    "local_path": "",
+    "status": "used",
+    "why": "Roof colors per wing and parking layout: reshaped south lot (OSM 40532832), added north lot (OSM 40584501) and stalls in front of the chapel.",
+    "notes": ""
+  },
+  {
+    "building": "St. Mary's Hall",
+    "image": "St. Mary's Hall at Villanova University (myDORM listing photo)",
+    "date_taken": "unknown",
+    "date_source": "undated",
+    "url": "https://www.mydorm.com/colleges/villanova-university/st-marys-hall/",
+    "local_path": "",
+    "status": "used",
+    "why": "Primary ground comparison: south front, gabled pavilions, tower and spire, limestone window strips.",
+    "notes": "Capture date unknown; CDN Last-Modified 2020-02-14. Copyrighted, not stored in repo."
+  },
+  {
+    "building": "St. Mary's Hall",
+    "image": "Villanova Residence Life St. Mary's Hall exterior photo",
+    "date_taken": "2025-07-01",
+    "date_source": "page_publish",
+    "url": "https://www.villanova.edu/university/residence-life/residence-halls/st-marys-hall.html",
+    "local_path": "",
+    "status": "used",
+    "why": "Grey-tan fieldstone, chapel cross gables, limestone cross and screen panels on the east gable.",
+    "notes": "Date is the upload timestamp in the image URL; capture date unknown. Copyrighted, not stored in repo."
+  },
+  {
+    "building": "St. Mary's Hall",
+    "image": "Villanova University Shop photo of St Mary's Hall",
+    "date_taken": "2025-05-29",
+    "date_source": "estimated",
+    "url": "https://www.villanova.edu/university/shop.html",
+    "local_path": "",
+    "status": "used",
+    "why": "Chapel south side, cross wing and parking in front of the chapel.",
+    "notes": "Date inferred from filename csp767-20250529-1610. Copyrighted, not stored in repo."
+  },
+  {
+    "building": "St. Mary's Hall",
+    "image": "Falvey Library exhibit photo, St. Mary's Hall built in 1962 (Peter Finger)",
+    "date_taken": "1991",
+    "date_source": "estimated",
+    "url": "https://exhibits.library.villanova.edu/archive/sesquicentennial-celebration-historical-exhibit/1950-1968/st-marys-hall-built-1962",
+    "local_path": "",
+    "status": "used",
+    "why": "Confirms identity and overall massing of the south front, including the rooftop stack at the west pavilion.",
+    "notes": "Capture year from the exhibit caption. Copyrighted, not stored in repo."
+  },
+  {
+    "building": "St. Mary's Hall",
+    "image": "Postcard: Villanova University St. Mary's Hall",
+    "date_taken": "unknown",
+    "date_source": "undated",
+    "url": "https://www.cardcow.com/130625/villanova-pennsylvania-st-marys-hall-university/",
+    "local_path": "",
+    "status": "used",
+    "why": "Captioned view of the whole south front; confirms identity and massing.",
+    "notes": "Date unknown. Copyrighted, not stored in repo."
+  },
+  {
+    "building": "St. Mary's Hall",
+    "image": "Blog photo captioned St. Mary's Hall Villanova",
+    "date_taken": "2013-11-13",
+    "date_source": "page_publish",
+    "url": "https://phillylovesdrums.blogspot.com/2013/11/november-15-2013-730-pm-unidos-da.html",
+    "local_path": "",
+    "status": "candidate",
+    "why": "Low-resolution view of the south front; corroborates identity only.",
+    "notes": "Date is the blog post date; capture date unknown. Copyrighted, not stored in repo."
   }
 ]

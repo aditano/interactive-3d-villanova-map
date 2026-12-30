@@ -101,6 +101,13 @@ entrance wall follow 16 Google Street View views captured in September 2024, lis
 are not shipped. The left-turn use of the inner southbound Ithan lane is inferred from the
 layout; no sign or marking confirmed it. Pole and sign heights are approximate.
 
+## St. Mary's Hall
+The outline and courtyards follow OSM `relation/12949035`. Per-wing heights and roof shapes in
+`data/st_marys_footprint.json` were measured from 2015 USGS 3DEP lidar
+(`USGS_LPC_DE_DelawareValley_HD_2015_LAS_2017`, public domain). Roof colors and the parking
+around the hall follow the DVRPC 2025 orthophoto. Facade details follow public photos listed in
+`refs/ledger.json`; none of those photos is shipped.
+
 ## Weather
 Live conditions come from [Open-Meteo](https://open-meteo.com/) (CC BY 4.0). If that request
 fails, the latest observation for station KLOM from the

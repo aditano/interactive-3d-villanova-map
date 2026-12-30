@@ -40,7 +40,7 @@ Blood cannot drive a full PBR campus renderer through `ui.web` today (that packa
 - Click or tap a named building to open a sheet with its name, what it is, a short description and a sourced year when one is published. Dragging, pinching and long presses never select. Tap empty ground, swipe the sheet down, press × or press Escape to deselect
 - Search (landmark-aware building list; former names such as "CEER" and "Law School" also match). On desktop and tablet the search and directions drawer starts off-screen: the caret at the right edge opens and closes it, and Escape or a click on the map closes it. Phones keep the bottom sheet
 - **Route from here** and **Route to here** on every building: start from your location or from a building or spot you pick, then follow a glowing A* route along OSM footways and over the Lancaster bridge, with distance and walking time at 1.4 m/s
-- Ear-clipped roofs for concave footprints; hand-modelled St. Thomas church, Drosdick Hall, Vic Maggitti Hall, Villanova Stadium and the Oreo
+- Ear-clipped roofs for concave footprints; hand-modelled St. Thomas church, Drosdick Hall, Vic Maggitti Hall, Villanova Stadium and the Oreo; St. Mary's Hall is built wing by wing from lidar heights (`wings.blood`)
 - Walks, roads, curbs, beds and furniture in front of Drosdick Hall and the church, plus mulch beds at Falvey, Connelly and Bartley
 - Lancaster Avenue & Ithan Avenue intersection traced from the DVRPC 2025 orthophoto: lanes, turn lanes, crosswalks, signal mast arms, signs and verges
 - Campus accuracy overrides in `data/building_overrides.json`; dated reference ledger in `refs/ledger.json` / `refs/LEDGER.md`
@@ -67,6 +67,7 @@ python3 scripts/bake_campus.py
 python3 scripts/bake_geometry.py   # roofs, base heights, lots and fields
 python3 scripts/bake_sites.py      # traced fronts, bridge graph, aliases
 (cd scripts && python3 bake_intersection.py)  # only the Lancaster & Ithan site
+python3 scripts/bake_st_marys.py   # per-wing St. Mary's Hall and its parking
 ./scripts/build_site.sh
 ```
 
@@ -117,6 +118,7 @@ docs/                  GitHub Pages site
 scripts/bake_campus.py Data bake
 scripts/bake_sites.py  Traced Drosdick and church fronts
 scripts/bake_intersection.py  Lancaster & Ithan intersection
+scripts/bake_st_marys.py  St. Mary's Hall wings and parking
 scripts/aerial_compare.py  Model vs DVRPC 2025 orthophoto
 refs/                  Reference sources and observation notes
 scripts/build_site.sh  WASM + docs staging

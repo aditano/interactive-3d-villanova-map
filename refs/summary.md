@@ -8,7 +8,7 @@
 
 **Strong:** Vic Maggitti Hall (Falvey Library), Finneran Pavilion, John and Joan Mullen Center for the Performing Arts, The Commons (McGuinn, Trinity, Canon), Bartley Hall, Connelly Center, Corr Hall, Alumni Hall
 
-**Weak (aerial-primary):** Tolentine Hall, Vasey Hall, Dougherty Hall, St. Mary's Hall, Mendel Science Center, Charles Widger School of Law / Scarpa / Garey
+**Weak (aerial-primary):** Tolentine Hall, Vasey Hall, Dougherty Hall, Mendel Science Center, Charles Widger School of Law / Scarpa / Garey
 
 ## Per-building modeling notes
 
@@ -104,9 +104,9 @@ Three-story limestone dorm; dome visible in distances. Wikimedia + aerial.
 
 ### St. Mary's Hall
 
-Former Augustinian seminary (1962) between the West Campus apartments and Garey Hall / the law school. OSM relation/12949035 names it St. Mary Hall; official map building 53. Stone walls and gabled roofs on the 2025 DVRPC aerial. Modeled as its own building from the OSM outer ring; courtyard holes omitted. Height 16.83 m is OSM-tagged and UNVERIFIED against a surveyed elevation. The earlier ledger crop at the church origin and the Higgins/tennis debug pin were the wrong site.
+Former Augustinian seminary (1962) between the West Campus apartments and Garey Hall / the law school. OSM relation/12949035 names it St. Mary Hall; official map building 53. Rebuilt in fix5 as 16 wings plus a tower and rooftop stack on the OSM outline, with both courtyards open. Per-wing heights and roof shapes come from 2015 USGS 3DEP lidar; roof colors and parking from DVRPC 2025. Grey-tan stone with limestone window strips, gabled pavilions, a chapel with cross gables and a tower with spire follow ground photos. North and courtyard facades are UNVERIFIED.
 
-**Model from:** OpenStreetMap relation/12949035; DVRPC 2025 ortho crop (PASDA); Villanova Official Campus Map July 2024; Google satellite tile z=20 (center)
+**Model from:** OpenStreetMap relation/12949035; USGS 3DEP 2015 lidar; DVRPC 2025 ortho; Villanova Residence Life and University Shop photos; myDORM photo
 
 ### Davis Center for Athletics and Fitness
 

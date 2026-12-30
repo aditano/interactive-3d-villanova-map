@@ -18,6 +18,26 @@ pub struct Pt2 {
     pub z: f32
 }
 
+/// One rectangular wing of a multi-wing building, in the building's local
+/// frame. Heights are metres above `Building.ground[0]`.
+@derive(std.Json, Eq, Show, Copy)
+pub struct Wing {
+    pub u0: f32
+    pub v0: f32
+    pub u1: f32
+    pub v1: f32
+    pub eave: f32
+    /// Ridge height above the eave; 0 is a flat roof.
+    pub rise: f32
+    /// Ridge runs along u when true, along v otherwise.
+    pub along_u: bool
+    /// Ridge inset at the low and high ends (0 = gable end).
+    pub hip0: f32
+    pub hip1: f32
+    pub roof: f32
+    pub wall: f32
+}
+
 @derive(std.Json, Eq, Show)
 pub struct Building {
     pub id: u32
@@ -46,6 +66,15 @@ pub struct Building {
     pub roofs: Vec<f32> = []
     @std.Json(omit_empty)
     pub units: Vec<f32> = []
+    /// Multi-wing model baked by scripts/bake_st_marys.py. When `wings` is
+    /// set it replaces the generic extrusion. Frame is `[ox, oz, deg]`.
+    @std.Json(omit_empty)
+    pub wing_frame: Vec<f32> = []
+    @std.Json(omit_empty)
+    pub wings: Vec<Wing> = []
+    /// Walls and facade parts, 12 floats each (see emit_wings).
+    @std.Json(omit_empty)
+    pub wing_parts: Vec<f32> = []
 }
 
 /// Ground surface baked by scripts/bake_geometry.py.

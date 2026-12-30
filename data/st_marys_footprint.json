@@ -1,139 +1,1051 @@
 {
-  "name": "St. Mary's Hall",
-  "osm": "relation/12949035",
-  "outer_way": "way/26944740",
-  "height": 16.83,
-  "family": "stone",
-  "pitched": true,
-  "cx": 186.52,
-  "cz": -475.15,
-  "footprint": [
+ "name": "St. Mary's Hall",
+ "osm": "relation/12949035",
+ "outer_way": "way/26944740",
+ "height": 20.2,
+ "family": "stone",
+ "pitched": true,
+ "cx": 186.52,
+ "cz": -475.15,
+ "footprint": [
+  {
+   "x": 80.67,
+   "z": -423.57
+  },
+  {
+   "x": 134.0,
+   "z": -453.06
+  },
+  {
+   "x": 137.5,
+   "z": -446.73
+  },
+  {
+   "x": 122.74,
+   "z": -438.58
+  },
+  {
+   "x": 129.13,
+   "z": -426.98
+  },
+  {
+   "x": 157.96,
+   "z": -442.88
+  },
+  {
+   "x": 163.35,
+   "z": -433.1
+  },
+  {
+   "x": 174.95,
+   "z": -439.48
+  },
+  {
+   "x": 169.62,
+   "z": -449.15
+  },
+  {
+   "x": 175.93,
+   "z": -452.62
+  },
+  {
+   "x": 192.77,
+   "z": -461.87
+  },
+  {
+   "x": 198.2,
+   "z": -451.96
+  },
+  {
+   "x": 210.97,
+   "z": -458.97
+  },
+  {
+   "x": 205.71,
+   "z": -468.57
+  },
+  {
+   "x": 227.97,
+   "z": -480.75
+  },
+  {
+   "x": 233.41,
+   "z": -470.81
+  },
+  {
+   "x": 247.11,
+   "z": -478.3
+  },
+  {
+   "x": 241.28,
+   "z": -488.97
+  },
+  {
+   "x": 276.55,
+   "z": -508.22
+  },
+  {
+   "x": 256.66,
+   "z": -544.66
+  },
+  {
+   "x": 245.15,
+   "z": -538.38
+  },
+  {
+   "x": 249.08,
+   "z": -531.15
+  },
+  {
+   "x": 230.37,
+   "z": -520.98
+  },
+  {
+   "x": 223.13,
+   "z": -534.29
+  },
+  {
+   "x": 203.49,
+   "z": -523.62
+  },
+  {
+   "x": 205.76,
+   "z": -519.42
+  },
+  {
+   "x": 123.22,
+   "z": -474.64
+  },
+  {
+   "x": 123.09,
+   "z": -473.64
+  },
+  {
+   "x": 69.4,
+   "z": -443.94
+  },
+  {
+   "x": 80.67,
+   "z": -423.57
+  }
+ ],
+ "sources": [
+  "OpenStreetMap relation/12949035 outer way/26944740",
+  "https://www.openstreetmap.org/relation/12949035",
+  "DVRPC 2025 ortho via PASDA dataset 3224, crop centered on the OSM footprint",
+  "Villanova Official Campus Map July 2024 building 53",
+  "https://s3-us-west-2.amazonaws.com/usgs-lidar-public/USGS_LPC_DE_DelawareValley_HD_2015_LAS_2017/ept.json",
+  "https://www.villanova.edu/university/residence-life/residence-halls/st-marys-hall.html",
+  "https://www.villanova.edu/university/shop.html",
+  "https://www.mydorm.com/colleges/villanova-university/st-marys-hall/",
+  "https://exhibits.library.villanova.edu/archive/sesquicentennial-celebration-historical-exhibit/1950-1968/st-marys-hall-built-1962"
+ ],
+ "notes": "footprint and courtyards are the OSM rings in campus metres. scripts/bake_st_marys.py builds the multi-wing model from `wings` and replaces the campus footprint with their union. Wing edges follow OSM, corrected where 2015 USGS lidar and the 2025 aerial agree that OSM encloses open ground (north and east of the cross wing, north of the chapel annex) and to add the entrance porch. Heights are lidar elevations. Window layouts on the north and courtyard sides are inferred (UNVERIFIED).",
+ "courtyards": [
+  {
+   "osm": "way/963910076",
+   "ring": [
     {
-      "x": 80.67,
-      "z": -423.57
+     "x": 150.17,
+     "z": -483.75
     },
     {
-      "x": 134.0,
-      "z": -453.06
+     "x": 170.59,
+     "z": -494.94
     },
     {
-      "x": 137.5,
-      "z": -446.73
+     "x": 173.19,
+     "z": -490.19
     },
     {
-      "x": 122.74,
-      "z": -438.58
+     "x": 176.14,
+     "z": -491.8
     },
     {
-      "x": 129.13,
-      "z": -426.98
+     "x": 183.58,
+     "z": -478.21
     },
     {
-      "x": 157.96,
-      "z": -442.88
+     "x": 160.22,
+     "z": -465.41
     },
     {
-      "x": 163.35,
-      "z": -433.1
-    },
-    {
-      "x": 174.95,
-      "z": -439.48
-    },
-    {
-      "x": 169.62,
-      "z": -449.15
-    },
-    {
-      "x": 175.93,
-      "z": -452.62
-    },
-    {
-      "x": 192.77,
-      "z": -461.87
-    },
-    {
-      "x": 198.2,
-      "z": -451.96
-    },
-    {
-      "x": 210.97,
-      "z": -458.97
-    },
-    {
-      "x": 205.71,
-      "z": -468.57
-    },
-    {
-      "x": 227.97,
-      "z": -480.75
-    },
-    {
-      "x": 233.41,
-      "z": -470.81
-    },
-    {
-      "x": 247.11,
-      "z": -478.3
-    },
-    {
-      "x": 241.28,
-      "z": -488.97
-    },
-    {
-      "x": 276.55,
-      "z": -508.22
-    },
-    {
-      "x": 256.66,
-      "z": -544.66
-    },
-    {
-      "x": 245.15,
-      "z": -538.38
-    },
-    {
-      "x": 249.08,
-      "z": -531.15
-    },
-    {
-      "x": 230.37,
-      "z": -520.98
-    },
-    {
-      "x": 223.13,
-      "z": -534.29
-    },
-    {
-      "x": 203.49,
-      "z": -523.62
-    },
-    {
-      "x": 205.76,
-      "z": -519.42
-    },
-    {
-      "x": 123.22,
-      "z": -474.64
-    },
-    {
-      "x": 123.09,
-      "z": -473.64
-    },
-    {
-      "x": 69.4,
-      "z": -443.94
-    },
-    {
-      "x": 80.67,
-      "z": -423.57
+     "x": 150.17,
+     "z": -483.75
     }
+   ]
+  },
+  {
+   "osm": "way/963910077",
+   "ring": [
+    {
+     "x": 198.85,
+     "z": -480.82
+    },
+    {
+     "x": 222.22,
+     "z": -493.79
+    },
+    {
+     "x": 209.57,
+     "z": -516.59
+    },
+    {
+     "x": 186.2,
+     "z": -503.62
+    },
+    {
+     "x": 198.85,
+     "z": -480.82
+    }
+   ]
+  }
+ ],
+ "osm_building_parts": "None. OSM API extract (bbox -75.3431,40.0393,-75.3394,40.0414, fetched 2026-12-30) has no building:part or other building ways inside relation/12949035.",
+ "frame": {
+  "ox": 80.67,
+  "oz": -423.57,
+  "deg": -28.8,
+  "note": "world = o + u*(cos,sin) + v*(sin,-cos). +u runs east-northeast along the building, +v north-northwest."
+ },
+ "lidar": {
+  "dataset": "USGS_LPC_DE_DelawareValley_HD_2015_LAS_2017",
+  "url": "https://s3-us-west-2.amazonaws.com/usgs-lidar-public/USGS_LPC_DE_DelawareValley_HD_2015_LAS_2017/ept.json",
+  "acquired": "2015-04-15",
+  "abs_minus_model": 141.06,
+  "note": "Elevations in metres (NAVD88). abs_minus_model is the median offset between lidar ground and data/terrain.json around the building (sd 0.3 m)."
+ },
+ "base": -6.5,
+ "materials": {
+  "wall": 1,
+  "trim": 40,
+  "glass": 12,
+  "slate": 5,
+  "dark_flat": 43,
+  "mid_flat": 20,
+  "light_flat": 54,
+  "spire": 13,
+  "hvac": 34,
+  "louver": 36
+ },
+ "wings": [
+  {
+   "id": "W1",
+   "name": "West low wing",
+   "rect": [
+    0,
+    0,
+    61,
+    23.3
+   ],
+   "eave_abs": 141.6,
+   "ridge_abs": 142.7,
+   "axis": "u",
+   "hip": [
+    0,
+    0
+   ],
+   "roof_mat": "dark_flat",
+   "aerial_rgb": "#6b6365",
+   "style": "low",
+   "ground_abs": 135.5,
+   "lidar_p50": 142.1
+  },
+  {
+   "id": "W2",
+   "name": "Central-west flat block",
+   "rect": [
+    61,
+    -8,
+    90,
+    23.5
+   ],
+   "eave_abs": 145.9,
+   "ridge_abs": 145.9,
+   "axis": "flat",
+   "hip": [
+    0,
+    0
+   ],
+   "roof_mat": "dark_flat",
+   "aerial_rgb": "#746f74",
+   "style": "low",
+   "ground_abs": 138.0,
+   "lidar_p50": 145.8
+  },
+  {
+   "id": "W3",
+   "name": "Link south of west courtyard",
+   "rect": [
+    90,
+    -8,
+    116.5,
+    -2.5
+   ],
+   "eave_abs": 145.7,
+   "ridge_abs": 145.7,
+   "axis": "flat",
+   "hip": [
+    0,
+    0
+   ],
+   "roof_mat": "dark_flat",
+   "aerial_rgb": "#2f2f2c (in shadow)",
+   "style": "low",
+   "ground_abs": 141.5,
+   "lidar_p50": 145.7
+  },
+  {
+   "id": "W4",
+   "name": "Link north of west courtyard",
+   "rect": [
+    90,
+    19.3,
+    113.5,
+    23.5
+   ],
+   "eave_abs": 144.8,
+   "ridge_abs": 144.8,
+   "axis": "flat",
+   "hip": [
+    0,
+    0
+   ],
+   "roof_mat": "dark_flat",
+   "aerial_rgb": "#777479",
+   "style": "low",
+   "ground_abs": 141.0,
+   "lidar_p50": 144.8
+  },
+  {
+   "id": "W5",
+   "name": "Courtyard corner infill",
+   "rect": [
+    113.5,
+    13.8,
+    116.5,
+    23.5
+   ],
+   "eave_abs": 145.6,
+   "ridge_abs": 145.6,
+   "axis": "flat",
+   "hip": [
+    0,
+    0
+   ],
+   "roof_mat": "mid_flat",
+   "aerial_rgb": "#99989f",
+   "style": "plain",
+   "ground_abs": 141.5,
+   "lidar_p50": 145.6
+  },
+  {
+   "id": "W6",
+   "name": "Link between courtyards",
+   "rect": [
+    116.5,
+    -8,
+    131,
+    23.5
+   ],
+   "eave_abs": 145.7,
+   "ridge_abs": 146.3,
+   "axis": "v",
+   "hip": [
+    0,
+    0
+   ],
+   "roof_mat": "light_flat",
+   "aerial_rgb": "#babcce",
+   "style": "low",
+   "ground_abs": 141.0,
+   "lidar_p50": 146.0
+  },
+  {
+   "id": "W7",
+   "name": "Link north of east courtyard",
+   "rect": [
+    131,
+    19.2,
+    158,
+    23.5
+   ],
+   "eave_abs": 144.9,
+   "ridge_abs": 144.9,
+   "axis": "flat",
+   "hip": [
+    0,
+    0
+   ],
+   "roof_mat": "dark_flat",
+   "aerial_rgb": "#615c61",
+   "style": "low",
+   "ground_abs": 141.2,
+   "lidar_p50": 144.8
+  },
+  {
+   "id": "W8",
+   "name": "Main residence range, west",
+   "rect": [
+    44,
+    -21,
+    124,
+    -8
+   ],
+   "eave_abs": 151.0,
+   "ridge_abs": 154.7,
+   "axis": "u",
+   "hip": [
+    6.5,
+    0
+   ],
+   "roof_mat": "slate",
+   "aerial_rgb": "#b4b8be lit / #6c7280 shade",
+   "style": "res",
+   "ground_abs": 137.0,
+   "lidar_p50": 153.3
+  },
+  {
+   "id": "W9",
+   "name": "Main residence range, east",
+   "rect": [
+    124,
+    -21,
+    164.5,
+    -8
+   ],
+   "eave_abs": 151.0,
+   "ridge_abs": 154.7,
+   "axis": "u",
+   "hip": [
+    0,
+    0
+   ],
+   "roof_mat": "slate",
+   "aerial_rgb": "#c1c5cc lit / #707885 shade",
+   "style": "res",
+   "ground_abs": 140.8,
+   "lidar_p50": 153.4
+  },
+  {
+   "id": "W10",
+   "name": "West gabled pavilion",
+   "rect": [
+    77,
+    -31.7,
+    90.3,
+    -14.5
+   ],
+   "eave_abs": 151.0,
+   "ridge_abs": 154.7,
+   "axis": "v",
+   "hip": [
+    0,
+    0
+   ],
+   "roof_mat": "slate",
+   "aerial_rgb": "#dde0e9 lit / #7b8291 shade",
+   "style": "pav",
+   "ground_abs": 137.3,
+   "lidar_p50": 153.4
+  },
+  {
+   "id": "W11",
+   "name": "Central gabled pavilion",
+   "rect": [
+    117,
+    -32,
+    131,
+    -14.5
+   ],
+   "eave_abs": 151.0,
+   "ridge_abs": 154.7,
+   "axis": "v",
+   "hip": [
+    0,
+    0
+   ],
+   "roof_mat": "slate",
+   "aerial_rgb": "#c7c9d1 lit / #5a636c shade",
+   "style": "pav",
+   "ground_abs": 139.2,
+   "lidar_p50": 153.4
+  },
+  {
+   "id": "W12",
+   "name": "North-south cross wing",
+   "rect": [
+    158,
+    -32,
+    171,
+    23
+   ],
+   "eave_abs": 151.0,
+   "ridge_abs": 154.7,
+   "axis": "v",
+   "hip": [
+    0,
+    6.0
+   ],
+   "roof_mat": "slate",
+   "aerial_rgb": "#c7c9d1 lit / #5a636c shade",
+   "style": "pav",
+   "ground_abs": 141.5,
+   "lidar_p50": 153.3
+  },
+  {
+   "id": "W13",
+   "name": "Entrance porch",
+   "rect": [
+    158.5,
+    -37.8,
+    170.5,
+    -32
+   ],
+   "eave_abs": 145.7,
+   "ridge_abs": 145.7,
+   "axis": "flat",
+   "hip": [
+    0,
+    0
+   ],
+   "roof_mat": "mid_flat",
+   "aerial_rgb": "#8f8e94",
+   "style": "porch",
+   "ground_abs": 141.4,
+   "lidar_p50": 145.6
+  },
+  {
+   "id": "W14",
+   "name": "East chapel wing",
+   "rect": [
+    164.5,
+    -20,
+    212,
+    -0.5
+   ],
+   "eave_abs": 149.7,
+   "ridge_abs": 155.0,
+   "axis": "u",
+   "hip": [
+    0,
+    0
+   ],
+   "roof_mat": "slate",
+   "aerial_rgb": "#87909c lit / #5b6471 shade",
+   "style": "chapel",
+   "ground_abs": 141.8,
+   "lidar_p50": 152.7
+  },
+  {
+   "id": "W15",
+   "name": "Low annex north of chapel",
+   "rect": [
+    171,
+    -0.5,
+    212,
+    9
+   ],
+   "eave_abs": 145.1,
+   "ridge_abs": 145.1,
+   "axis": "flat",
+   "hip": [
+    0,
+    0
+   ],
+   "roof_mat": "light_flat",
+   "aerial_rgb": "#d2c9c7",
+   "style": "low",
+   "ground_abs": 141.8,
+   "lidar_p50": 145.1
+  },
+  {
+   "id": "W16",
+   "name": "Northeast annex",
+   "rect": [
+    200,
+    9,
+    212,
+    21
+   ],
+   "eave_abs": 145.1,
+   "ridge_abs": 145.1,
+   "axis": "flat",
+   "hip": [
+    0,
+    0
+   ],
+   "roof_mat": "light_flat",
+   "aerial_rgb": "#a59e9d",
+   "style": "low",
+   "ground_abs": 141.5,
+   "lidar_p50": 145.1
+  },
+  {
+   "id": "T1",
+   "name": "Central tower",
+   "rect": [
+    119,
+    -19.3,
+    129,
+    -9.7
+   ],
+   "eave_abs": 159.0,
+   "ridge_abs": 162.0,
+   "axis": "u",
+   "hip": [
+    4.9,
+    4.9
+   ],
+   "roof_mat": "slate",
+   "aerial_rgb": "#6b757f",
+   "style": "tower",
+   "ground_abs": 139.5,
+   "lidar_p50": 160.4,
+   "spire_abs": 170.3
+  },
+  {
+   "id": "T2",
+   "name": "West rooftop stack",
+   "rect": [
+    80.5,
+    -19,
+    84,
+    -14
+   ],
+   "eave_abs": 157.8,
+   "ridge_abs": 157.8,
+   "axis": "flat",
+   "hip": [
+    0,
+    0
+   ],
+   "roof_mat": "mid_flat",
+   "aerial_rgb": "",
+   "style": "stack",
+   "ground_abs": 137.3,
+   "lidar_p50": 157.8
+  }
+ ],
+ "chapel_gables": {
+  "centers": [
+   178.5,
+   183.9,
+   189.3,
+   194.7,
+   200.1
   ],
-  "sources": [
-    "OpenStreetMap relation/12949035 outer way/26944740",
-    "https://www.openstreetmap.org/relation/12949035",
-    "DVRPC 2025 ortho via PASDA dataset 3224, crop centered on the OSM footprint",
-    "Villanova Official Campus Map July 2024 building 53"
+  "width": 4.6,
+  "eave_abs": 150.1,
+  "ridge_abs": 152.3
+ },
+ "rooftop_units": [
+  [
+   47.5,
+   7.5,
+   54.5,
+   11,
+   144.0
   ],
-  "notes": "Projected with the campus equirectangular origin. Courtyard inner ways omitted because the maquette uses a single outer ring. Height is OSM-tagged and UNVERIFIED against a survey. The Higgins/tennis debug crop is the wrong site."
+  [
+   66,
+   13,
+   71,
+   14.5,
+   147.8
+  ],
+  [
+   65,
+   8,
+   72.5,
+   12,
+   147.5
+  ],
+  [
+   68,
+   4,
+   83.5,
+   6.5,
+   147.6
+  ],
+  [
+   119,
+   6.5,
+   128,
+   10.5,
+   147.6
+  ],
+  [
+   122.5,
+   18,
+   125.5,
+   20,
+   148.8
+  ]
+ ],
+ "parking": [
+  {
+   "name": "South lot, west stalls",
+   "osm": "way/40532832",
+   "kind": "lot",
+   "poly": [
+    [
+     71.5,
+     -49.5
+    ],
+    [
+     95,
+     -49.5
+    ],
+    [
+     95,
+     -43.5
+    ],
+    [
+     70,
+     -43.5
+    ]
+   ]
+  },
+  {
+   "name": "South lot, east stalls",
+   "osm": "way/40532832",
+   "kind": "lot",
+   "poly": [
+    [
+     112,
+     -49.5
+    ],
+    [
+     171,
+     -49.5
+    ],
+    [
+     173.5,
+     -47
+    ],
+    [
+     173.5,
+     -43.5
+    ],
+    [
+     112,
+     -43.5
+    ]
+   ]
+  },
+  {
+   "name": "South lot aisle and hatched bay",
+   "osm": "way/40532832",
+   "kind": "drive",
+   "poly": [
+    [
+     70,
+     -43.5
+    ],
+    [
+     95,
+     -43.5
+    ],
+    [
+     95,
+     -49.5
+    ],
+    [
+     112,
+     -49.5
+    ],
+    [
+     112,
+     -43.5
+    ],
+    [
+     173.5,
+     -43.5
+    ],
+    [
+     174,
+     -38
+    ],
+    [
+     66,
+     -38
+    ],
+    [
+     66,
+     -42
+    ]
+   ]
+  },
+  {
+   "name": "Service drive west of W10",
+   "osm": "",
+   "kind": "drive",
+   "poly": [
+    [
+     66,
+     -38
+    ],
+    [
+     76.5,
+     -38
+    ],
+    [
+     76.5,
+     -22
+    ],
+    [
+     67,
+     -22
+    ]
+   ]
+  },
+  {
+   "name": "Stalls in front of chapel",
+   "osm": "",
+   "kind": "lot",
+   "poly": [
+    [
+     178.5,
+     -36.5
+    ],
+    [
+     206.5,
+     -36.5
+    ],
+    [
+     206.5,
+     -30
+    ],
+    [
+     178.5,
+     -30
+    ]
+   ]
+  },
+  {
+   "name": "Chapel stalls apron",
+   "osm": "",
+   "kind": "drive",
+   "poly": [
+    [
+     174,
+     -39
+    ],
+    [
+     208,
+     -39
+    ],
+    [
+     206.5,
+     -36.5
+    ],
+    [
+     178.5,
+     -36.5
+    ]
+   ]
+  },
+  {
+   "name": "North lot aisles",
+   "osm": "way/40584501",
+   "kind": "drive",
+   "poly": [
+    [
+     89,
+     45
+    ],
+    [
+     103,
+     44
+    ],
+    [
+     104,
+     37
+    ],
+    [
+     136,
+     37
+    ],
+    [
+     138,
+     44
+    ],
+    [
+     142,
+     44
+    ],
+    [
+     142,
+     68
+    ],
+    [
+     134,
+     74
+    ],
+    [
+     134,
+     80
+    ],
+    [
+     100,
+     80
+    ],
+    [
+     92,
+     79
+    ],
+    [
+     89,
+     70
+    ]
+   ]
+  },
+  {
+   "name": "North lot, row 1",
+   "osm": "way/40584501",
+   "kind": "lot",
+   "poly": [
+    [
+     104,
+     38.5
+    ],
+    [
+     134,
+     38.5
+    ],
+    [
+     134,
+     44.5
+    ],
+    [
+     104,
+     44.5
+    ]
+   ]
+  },
+  {
+   "name": "North lot, row 2",
+   "osm": "way/40584501",
+   "kind": "lot",
+   "poly": [
+    [
+     104,
+     52.5
+    ],
+    [
+     134,
+     52.5
+    ],
+    [
+     134,
+     58.5
+    ],
+    [
+     104,
+     58.5
+    ]
+   ]
+  },
+  {
+   "name": "North lot, row 3",
+   "osm": "way/40584501",
+   "kind": "lot",
+   "poly": [
+    [
+     104,
+     60.5
+    ],
+    [
+     134,
+     60.5
+    ],
+    [
+     134,
+     66.5
+    ],
+    [
+     104,
+     66.5
+    ]
+   ]
+  },
+  {
+   "name": "North lot, row 4",
+   "osm": "way/40584501",
+   "kind": "lot",
+   "poly": [
+    [
+     106,
+     73.5
+    ],
+    [
+     133,
+     73.5
+    ],
+    [
+     133,
+     79.5
+    ],
+    [
+     106,
+     79.5
+    ]
+   ]
+  },
+  {
+   "name": "North lot, west row",
+   "osm": "way/40584501",
+   "kind": "lot",
+   "axis": "v",
+   "poly": [
+    [
+     89.5,
+     47
+    ],
+    [
+     95,
+     47
+    ],
+    [
+     95,
+     67
+    ],
+    [
+     89.5,
+     67
+    ]
+   ]
+  }
+ ],
+ "courtyard_walks": [
+  [
+   [
+    157,
+    18
+   ],
+   [
+    145,
+    6
+   ],
+   [
+    132,
+    -5
+   ]
+  ],
+  [
+   [
+    133,
+    18
+   ],
+   [
+    145,
+    6
+   ],
+   [
+    157,
+    -5
+   ]
+  ]
+ ]
 }

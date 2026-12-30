@@ -75,10 +75,10 @@
   },
   "12949035": {
     "name": "St. Mary's Hall",
-    "height": 16.83,
+    "height": 20.2,
     "family": "stone",
-    "pitched": true,
-    "notes": "OSM relation/12949035 tags height 16.83 m, building:levels 5, building:material stone, roof:shape gabled. Height is OSM-tagged, not independently surveyed. Courtyard inners omitted; outer ring only."
+    "hero": true,
+    "notes": "Multi-wing model with open courtyards from data/st_marys_footprint.json, baked by scripts/bake_st_marys.py. Per-wing heights from 2015 USGS 3DEP lidar. height is the main ridge above the model's low west-end base, used for picking."
   },
   "691286056": {
     "name": "The Commons (Dobbin, Hovnanian, Friar)",

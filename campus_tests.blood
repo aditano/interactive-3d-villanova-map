@@ -470,3 +470,34 @@ test "search finds former names" {
         assert building_matches(app, j)
     }
 }
+
+test "St. Mary's Hall is one multi-wing building with open courtyards" {
+    provide { std.sys.Host } {
+        let text = std.sys.Fs.read_text("data/campus.min.json")?
+        let campus = load_campus_text(text)?
+        let .Some(i) = building_index_by_id(campus, 12949035) else { assert false; return }
+        let b = campus.buildings.get_view(i)
+        let .Some(bv) = b else { assert false; return }
+        assert bv.name == "St. Mary's Hall"
+        assert bv.wings.len() >= 12
+        assert bv.wing_parts.len() % 12 == 0
+        // Courtyard centres in the wing frame stay uncovered.
+        let courts: Vec<Pt2> = [Pt2 { x: 103.0, z: 8.0 }, Pt2 { x: 145.0, z: 6.0 }]
+        let lo: f32 = 1.0e9
+        let hi: f32 = -1.0e9
+        for w in bv.wings.view_of() {
+            lo = std.num.min(lo, w.eave)
+            hi = std.num.max(hi, w.eave)
+            for q in courts.view_of() {
+                assert !(q.x > w.u0 && q.x < w.u1 && q.z > w.v0 && q.z < w.v1)
+            }
+        }
+        assert hi - lo > 8.0
+        let m = mesh_new()
+        emit_wings(mut m, bv, (i + 1).to_f32())
+        assert m.indices.len() > 300
+        for v in m.vertices.view_of() {
+            assert v.pick == (i + 1).to_f32()
+        }
+    }
+}

@@ -1,0 +1,102 @@
+/// Multi-wing buildings: each wing has its own eave height and roof, and the
+/// gaps between wings stay open as courtyards. All parts share one pick id.
+namespace villanova_map
+
+/// Roof over one wing. Ends with no hip inset get a gable wall.
+priv fn wing_roof(mut m: Mesh, f: Fr, w: Wing) {
+    let mid = p3((w.u0 + w.u1) * 0.5, (w.v0 + w.v1) * 0.5, w.eave - 1.0)
+    let y = w.eave
+    let top = y + w.rise
+    if w.rise <= 0.0 {
+        fquad(mut m, f, p3(w.u0, w.v0, y), p3(w.u1, w.v0, y), p3(w.u1, w.v1, y), p3(w.u0, w.v1, y), mid, w.roof)
+        return
+    }
+    let end0 = if w.hip0 > 0.0 { w.roof } else { w.wall }
+    let end1 = if w.hip1 > 0.0 { w.roof } else { w.wall }
+    if w.along_u {
+        let vc = (w.v0 + w.v1) * 0.5
+        let r0 = p3(w.u0 + w.hip0, vc, top)
+        let r1 = p3(w.u1 - w.hip1, vc, top)
+        fquad(mut m, f, p3(w.u0, w.v0, y), p3(w.u1, w.v0, y), r1, r0, mid, w.roof)
+        fquad(mut m, f, p3(w.u0, w.v1, y), p3(w.u1, w.v1, y), r1, r0, mid, w.roof)
+        ftri(mut m, f, p3(w.u0, w.v0, y), p3(w.u0, w.v1, y), r0, mid, end0)
+        ftri(mut m, f, p3(w.u1, w.v0, y), p3(w.u1, w.v1, y), r1, mid, end1)
+    } else {
+        let uc = (w.u0 + w.u1) * 0.5
+        let r0 = p3(uc, w.v0 + w.hip0, top)
+        let r1 = p3(uc, w.v1 - w.hip1, top)
+        fquad(mut m, f, p3(w.u0, w.v0, y), p3(w.u0, w.v1, y), r1, r0, mid, w.roof)
+        fquad(mut m, f, p3(w.u1, w.v0, y), p3(w.u1, w.v1, y), r1, r0, mid, w.roof)
+        ftri(mut m, f, p3(w.u0, w.v0, y), p3(w.u1, w.v0, y), r0, mid, end0)
+        ftri(mut m, f, p3(w.u0, w.v1, y), p3(w.u1, w.v1, y), r1, mid, end1)
+    }
+}
+
+priv fn wing_face(u: f32, v: f32, side: f32) -> Face {
+    if side < 0.5 { return face(u, v, 0) }
+    if side < 1.5 { return face(u, v, 1) }
+    if side < 2.5 { return face(u, v, 2) }
+    face(u, v, 3)
+}
+
+/// Vertical limestone strip holding one window per floor, with spandrels.
+priv fn wing_stack(mut m: Mesh, f: Fr, w: Face, s: f32, wid: f32, y0: f32, floors: f32, fh: f32, trim: f32, glass: f32, split: f32) {
+    let k = wid * 0.5
+    frect(mut m, f, w, s - k - 0.3, s + k + 0.3, y0, y0 + floors * fh, 0.06, trim)
+    let i: f32 = 0.0
+    while i < floors - 0.5 {
+        let a = y0 + i * fh + fh * 0.3
+        let b = y0 + i * fh + fh * 0.86
+        if split > 0.5 {
+            frect(mut m, f, w, s - k, s - 0.15, a, b, 0.12, glass)
+            frect(mut m, f, w, s + 0.15, s + k, a, b, 0.12, glass)
+        } else {
+            frect(mut m, f, w, s - k, s + k, a, b, 0.12, glass)
+        }
+        i += 1.0
+    }
+}
+
+/// Part records, 12 floats each, led by a kind code:
+/// 1 wall   [u, v, side, len, y0, y1, mat]
+/// 2 rect   [u, v, side, s0, s1, y0, y1, out, mat]
+/// 3 arch   [u, v, side, s, y, wid, h, head, out, mat]
+/// 4 box    [u0, v0, u1, v1, y0, y1, wall, roof]
+/// 5 stack  [u, v, side, s, wid, y0, floors, floor_h, trim, glass, split]
+/// 6 spire  [u, v, r0, r1, y0, y1, mat]
+/// 7 strip  [u, v, side, s0, y0, s1, y1, thick, out, mat]
+/// 8 proj   [u, v, side, s0, s1, y0, y1, o0, o1, mat]
+/// 9 tri    [u, v, side, s0, y0, s1, y1, s2, y2, out, mat]
+pub fn emit_wings(mut m: Mesh, b: Building, pick: f32) {
+    let f = frame(b.wing_frame[0], b.wing_frame[1], b.wing_frame[2], pick)
+    for w in b.wings.view_of() {
+        wing_roof(mut m, f, w)
+    }
+    let p = b.wing_parts.view_of()
+    let i: u64 = 0
+    while i + 11 < p.len() {
+        let kind = p[i]
+        let w = wing_face(p[i + 1], p[i + 2], p[i + 3])
+        if kind < 1.5 {
+            frect(mut m, f, w, 0.0, p[i + 4], p[i + 5], p[i + 6], 0.0, p[i + 7])
+        } else if kind < 2.5 {
+            frect(mut m, f, w, p[i + 4], p[i + 5], p[i + 6], p[i + 7], p[i + 8], p[i + 9])
+        } else if kind < 3.5 {
+            farch(mut m, f, w, p[i + 4], p[i + 5], p[i + 6], p[i + 7], p[i + 8], true, p[i + 9], p[i + 10])
+        } else if kind < 4.5 {
+            fbox(mut m, f, p[i + 1], p[i + 2], p[i + 3], p[i + 4], p[i + 5], p[i + 6], p[i + 7], p[i + 8])
+        } else if kind < 5.5 {
+            wing_stack(mut m, f, w, p[i + 4], p[i + 5], p[i + 6], p[i + 7], p[i + 8], p[i + 9], p[i + 10], p[i + 11])
+        } else if kind < 6.5 {
+            fcone(mut m, f, p[i + 1], p[i + 2], p[i + 3], p[i + 4], p[i + 5], p[i + 6], 8, p[i + 7])
+        } else if kind < 7.5 {
+            fstrip(mut m, f, w, p[i + 4], p[i + 5], p[i + 6], p[i + 7], p[i + 8], p[i + 9], p[i + 10])
+        } else if kind < 8.5 {
+            fproj(mut m, f, w, p[i + 4], p[i + 5], p[i + 6], p[i + 7], p[i + 8], p[i + 9], p[i + 10])
+        } else {
+            let inside = fp(w, p[i + 4], p[i + 5], p[i + 10] - 5.0)
+            ftri(mut m, f, fp(w, p[i + 4], p[i + 5], p[i + 10]), fp(w, p[i + 6], p[i + 7], p[i + 10]), fp(w, p[i + 8], p[i + 9], p[i + 10]), inside, p[i + 11])
+        }
+        i += 12
+    }
+}
