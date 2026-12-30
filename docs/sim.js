@@ -2,7 +2,7 @@
  * Campus life: Wildcat Shuttle, road traffic, pedestrians, and static site furniture.
  * Static props stay visible when the sim is off.
  */
-import { signalPlan, walkAllowed } from "./crossings.js?v=9a4c848-20261230223005";
+import { signalPlan, walkAllowed } from "./crossings.js?v=hotfixgl-20261230223532";
 
 const LOOP_STOPS = [
   { name: "Fedigan Hall / Tolentine Hall", x: -162.0, z: -113.0 },
