@@ -286,66 +286,6 @@ pub fn vm_copy_indices(handle: u64, mut out: [u32]) -> u32 {
     a.mesh.indices.len().to_u32()
 }
 
-@export("vm_route_vertex_count")
-pub fn vm_route_vertex_count(handle: u64) -> u32 {
-    let .Some(a) = std.hot.try_box_take<App>(handle) else { return 0 }
-    defer { std.hot.box_put<App>(handle, move a) }
-    a.route_mesh.vertices.len().to_u32()
-}
-
-@export("vm_route_index_count")
-pub fn vm_route_index_count(handle: u64) -> u32 {
-    let .Some(a) = std.hot.try_box_take<App>(handle) else { return 0 }
-    defer { std.hot.box_put<App>(handle, move a) }
-    a.route_mesh.indices.len().to_u32()
-}
-
-@export("vm_copy_route_vertices")
-pub fn vm_copy_route_vertices(handle: u64, mut out: [f32]) -> u32 {
-    let .Some(a) = std.hot.try_box_take<App>(handle) else { return 0 }
-    defer { std.hot.box_put<App>(handle, move a) }
-    let need = a.route_mesh.vertices.len() * 10
-    if out.len() < need {
-        return 0
-    }
-    loop (i: u64 = 0) {
-        if i >= a.route_mesh.vertices.len() {
-            break
-        }
-        let v = a.route_mesh.vertices[i]
-        let o = i * 10
-        out[o] = v.x
-        out[o + 1] = v.y
-        out[o + 2] = v.z
-        out[o + 3] = v.nx
-        out[o + 4] = v.ny
-        out[o + 5] = v.nz
-        out[o + 6] = v.r
-        out[o + 7] = v.g
-        out[o + 8] = v.b
-        out[o + 9] = v.pick
-        continue(i + 1)
-    }
-    a.route_mesh.vertices.len().to_u32()
-}
-
-@export("vm_copy_route_indices")
-pub fn vm_copy_route_indices(handle: u64, mut out: [u32]) -> u32 {
-    let .Some(a) = std.hot.try_box_take<App>(handle) else { return 0 }
-    defer { std.hot.box_put<App>(handle, move a) }
-    if out.len() < a.route_mesh.indices.len() {
-        return 0
-    }
-    loop (i: u64 = 0) {
-        if i >= a.route_mesh.indices.len() {
-            break
-        }
-        out[i] = a.route_mesh.indices[i]
-        continue(i + 1)
-    }
-    a.route_mesh.indices.len().to_u32()
-}
-
 @export("vm_route_info")
 pub fn vm_route_info(handle: u64, mut out: [f32]) -> bool {
     let .Some(a) = std.hot.try_box_take<App>(handle) else { return false }

@@ -31,6 +31,9 @@ pub struct Building {
     pub footprint: Vec<Pt2>
     @std.Json(omit_empty)
     pub desc: str = ""
+    /// Former and alternate names, separated by "; ", for search.
+    @std.Json(omit_empty)
+    pub aliases: str = ""
     @std.Json(omit_empty)
     pub inside: str = ""
     @std.Json(omit_empty)

@@ -89,7 +89,7 @@ function norm(v) {
  * Ribbon for the glowing route. Vertex: centre xyz, offset xz, across, along, kind
  * (0 line, 1 start marker, 2 end marker). The shader scales the width with distance.
  */
-export function routeRibbon(pts, heightAt) {
+export function routeRibbon(pts, heightAt, profile = null) {
   const out = [];
   if (pts.length < 2) return new Float32Array(0);
   const line = [pts[0]];
@@ -102,6 +102,7 @@ export function routeRibbon(pts, heightAt) {
     const l = Math.hypot(b.x - a.x, b.z - a.z) || 1;
     return [(b.x - a.x) / l, (b.z - a.z) / l];
   };
+  const ys = profile ? profile(line) : line.map((p) => heightAt(p.x, p.z));
   let along = 0, prev = null;
   for (let i = 0; i < line.length; i++) {
     const p = line[i];
@@ -112,13 +113,13 @@ export function routeRibbon(pts, heightAt) {
     mx /= ml; mz /= ml;
     const k = 1 / Math.max(0.6, mx * -d0[1] + mz * d0[0]);
     if (i) along += Math.hypot(p.x - line[i - 1].x, p.z - line[i - 1].z);
-    const y = heightAt(p.x, p.z) + 0.5;
+    const y = ys[i] + 0.5;
     const cur = [-1, 1].map((s) => [p.x, y, p.z, mx * k * s, mz * k * s, s, along, 0]);
     if (prev) out.push(...prev[0], ...prev[1], ...cur[1], ...prev[0], ...cur[1], ...cur[0]);
     prev = cur;
   }
-  [[pts[0], 1], [pts[pts.length - 1], 2]].forEach(([p, kind]) => {
-    const y = heightAt(p.x, p.z) + 0.6;
+  [[pts[0], 1, ys[0]], [pts[pts.length - 1], 2, ys[ys.length - 1]]].forEach(([p, kind, g]) => {
+    const y = g + 0.6;
     for (const [a, b] of [[-1, -1], [1, -1], [1, 1], [-1, -1], [1, 1], [-1, 1]]) out.push(p.x, y, p.z, a, b, a, b, kind);
   });
   return new Float32Array(out);

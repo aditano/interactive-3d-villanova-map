@@ -3,7 +3,7 @@
 
 Adds per-building roof rectangles and terrain base heights, turns closed
 footway loops into paths, and lays out parking rows, courts and fields.
-Idempotent: safe to re-run on already baked data.
+Idempotent: safe to re-run on already baked data. Run bake_sites.py after it.
 """
 from __future__ import annotations
 
@@ -35,9 +35,9 @@ def frame(ox, oz, deg):
     return lambda u, v: (ox + u * c + v * s, oz + u * s - v * c)
 
 
-# Footprint of the rebuilt Drosdick Hall (CEER, 2022), traced from aerial
-# imagery. The OSM outline predates construction.
-DROS = frame(-204.56, -75.29, 58.34)
+# Footprint of the expanded Drosdick Hall (2024), traced from aerial
+# imagery. The OSM outline predates construction. Matches emit_drosdick.
+DROS = frame(-200.83, -78.77, 58.34)
 DROS_UV = [(-50, -17), (-50, 6), (4, 6), (4, 12), (18, 12), (18, 8), (37, 8), (37, 10), (52, 10),
            (52, 2), (54, 2), (54, -36), (52, -36), (52, -43), (-33, -43), (-33, -17)]
 
@@ -215,13 +215,8 @@ def main():
     C["brick_paths"] = []
     for r in C["paths"]:
         L = LineString(xy(r["pts"]))
-        if r["id"] == 24007129:
-            r["w"] = 4.0
-        elif L.intersection(zone).length > 0.5 * L.length:
+        if L.intersection(zone).length > 0.5 * L.length:
             C["brick_paths"].append(r["id"])
-        elif L.distance(Point(*DROS(27.5, 8.0))) < 40.0 or L.distance(Point(-187.5, -85.8)) < 40.0:
-            if r["id"] not in C["brick_paths"]:
-                C["brick_paths"].append(r["id"])
 
     surf = []
     for m in mend:
@@ -230,13 +225,8 @@ def main():
     for w in C["water"]:
         surf.append({"kind": "water", "footprint": w["footprint"]})
 
-    # Drosdick NE entrance apron: photo shows a curving service drive and
-    # planted terrace, not striped parking. Keep-out covers the gallery front
-    # through the OSM lot at bounds ~[-179.8,-138.9,-160.9,-93.0].
-    dros_ent = Point(-187.5, -85.8)
-    dros_front = Polygon([DROS(u, v) for u, v in [
-        (-38, 8), (6, 6), (62, 6), (72, 42), (48, 58), (-8, 74), (-42, 52),
-    ]]).buffer(2.0)
+    # OSM lots around Drosdick predate the 2024 rebuild; bake_sites.py traces the new ones.
+    dros_front = Polygon([DROS(u, v) for u, v in [(-38, 8), (40, 6), (40, -40), (80, -40), (80, 50), (48, 58), (-8, 62), (-42, 52)]]).buffer(2.0)
 
     cars = []
     rng = np.random.default_rng(11)
@@ -245,42 +235,12 @@ def main():
         P = Polygon(lot["ring"]).buffer(0)
         if P.area < 150:
             continue
-        overlap = P.intersection(dros_front).area / P.area if P.area else 0.0
-        # Skip whole rings that sit on the apron; leave props.json parking intact.
-        if overlap > 0.30 or P.distance(dros_ent) < 35.0:
+        if P.intersection(dros_front).area > 0.30 * P.area:
             clipped_lots += 1
-            continue
-        if P.intersects(dros_front):
-            clipped_lots += 1
-            rest = P.difference(dros_front)
-            parts = [rest] if rest.geom_type == "Polygon" else list(getattr(rest, "geoms", []))
-            for part in parts:
-                if part.is_empty or part.area < 200:
-                    continue
-                surf.append({"kind": "lot", "footprint": pts(part.exterior.coords), "rect": obb(part)})
-                _place_cars(cars, rng, part)
             continue
         surf.append({"kind": "lot", "footprint": pts(lot["ring"]), "rect": obb(P)})
         _place_cars(cars, rng, P)
     cars = [c for c in cars if not dros_front.contains(Point(c[0], c[1]))]
-
-    # Curving two-lane drive + brick sidewalk in front of Drosdick (photo-matched).
-    drive_uv = [(12, 28), (22, 32), (32, 34), (42, 33), (52, 29), (56, 24),
-                (54, 20), (44, 24), (34, 26), (24, 24), (14, 22)]
-    drive = Polygon([DROS(u, v) for u, v in drive_uv]).buffer(0)
-    if drive.area > 40:
-        surf.append({"kind": "drive", "footprint": pts(drive.exterior.coords), "rect": obb(drive)})
-    # Narrow brick walk at the terrace edge; lawn stays between terrace and drive.
-    brick_uv = [(8, 15.6), (54, 15.6), (54, 17.4), (8, 17.4)]
-    brick = Polygon([DROS(u, v) for u, v in brick_uv]).buffer(0)
-    if brick.area > 20:
-        surf.append({"kind": "brickpad", "footprint": pts(brick.exterior.coords)})
-    # Light concrete walk from the tower doors out to the curb.
-    walk = Polygon([DROS(u, v) for u, v in [
-        (9.0, 10.0), (13.4, 10.0), (13.6, 27.0), (8.8, 27.0),
-    ]]).buffer(0)
-    if walk.area > 5:
-        surf.append({"kind": "concrete", "footprint": pts(walk.exterior.coords)})
 
     for p in PR["pitches"]:
         P = Polygon(p["ring"]).buffer(0)
@@ -291,38 +251,16 @@ def main():
             surf.append({"kind": "football", "footprint": pts(p["ring"]), "rect": obb(P)})
         else:
             surf.append({"kind": "turf", "footprint": pts(p["ring"]), "rect": obb(P)})
-    order = ["turf", "drive", "lot", "football", "tennis", "basketball", "water", "brickring", "brickpad", "concrete"]
+    order = ["turf", "lot", "football", "tennis", "basketball", "water", "brickring"]
     surf.sort(key=lambda s: order.index(s["kind"]) if s["kind"] in order else 50)
     C["surfaces"] = surf
     PR["cars"] = cars
     PR["fountain"] = [61.8, -90.6, 2.9]
-    # TODO: leave lights stripping until the props-lamp task owns PR["lights"].
     PR.pop("lights", None)
     PR["sources"].pop("lights", None)
     PR["sources"]["fountain"] = "OSM way/443469131 amenity=fountain"
-    PR["sources"]["drosdick_front"] = (
-        "Owner photo + aerial: curving drive/brick walk at NE entrance; "
-        f"clipped {clipped_lots} OSM parking polygon(s) out of apron keep-out. "
-        "S-2 Tolentine/Drosdick lots kept where they do not cover the entrance view."
-    )
     PR["flag"]["x"], PR["flag"]["z"] = -47.6, -203.7
-    # Photo-placed site furniture (OSM had no highway=street_lamp in bbox).
-    dros_lamps = [DROS(u, v) for u, v in [
-        (38, 18), (50, 16), (28, 20), (18, 14), (55, 12),
-    ]]
-    church_lamps = [(-8.0, 40.0), (5.0, 55.0), (-12.0, 70.0), (12.0, 48.0), (-18.0, 30.0)]
-    PR["lamps"] = [[round(x, 2), round(z, 2)] for x, z in dros_lamps + church_lamps]
-    PR["planters"] = [
-        [round(x, 2), round(z, 2)] for x, z in
-        [DROS(43.5, 10.5), DROS(45.5, 10.5), DROS(30, 10), DROS(35, 10)]
-        + [(-8.0, 28.0), (6.0, 28.0)]
-    ]
-    PR["bollards"] = [
-        [round(x, 2), round(z, 2)] for x, z in
-        [DROS(40, 22), DROS(48, 21), DROS(36, 23)]
-        + [(195.0, 12.0), (205.0, 12.0), (200.0, 26.0)]  # Oreo pad
-    ]
-    # Adirondack / movable chairs — Villanova quads (photos; not in OSM).
+    # Movable Adirondack chairs on the main lawns (not in OSM).
     PR["chairs"] = [
         # Mendel Field
         [-25, -140], [-20, -138], [-15, -142], [-5, -155], [0, -152], [8, -148],
@@ -330,29 +268,7 @@ def main():
         # Riley Ellipse / Oreo
         [190, -10], [195, -8], [200, -12], [205, -6], [198, -20], [208, -18],
         [185, -25], [210, -5], [192, 5], [204, 8],
-        # Connelly patio
-        [260, 20], [268, 18], [275, 22], [270, 30], [255, 25], [280, 15],
-        # Commons green
-        [320, -260], [328, -255], [335, -248], [315, -270], [340, -265],
-        # Church plaza edge
-        [-15, 20], [10, 25], [-5, 35], [8, 40],
-    ] + [[round(x, 1), round(z, 1)] for x, z in [DROS(48, 11), DROS(50, 12), DROS(52, 10)]]
-    # Photo-placed bins near Drosdick + church (OSM waste_basket sparse).
-    extra_bins = [DROS(46, 12), DROS(40, 11), (-10.0, 32.0), (200.0, 20.0), (270.0, 22.0)]
-    bins = list(PR.get("bins") or [])
-    for x, z in extra_bins:
-        bins.append([round(x, 2), round(z, 2)])
-    PR["bins"] = bins
-    PR["sources"]["lamps"] = (
-        "No OSM highway=street_lamp in campus bbox; photo-placed at Drosdick + church, "
-        "remainder evenly along main paths/roads in sim.js (~28–36 m)."
-    )
-    PR["sources"]["chairs"] = (
-        "Photo-placed Adirondack/movable seating on Mendel Field, Riley Ellipse, "
-        "Connelly patio, Commons, church plaza, Drosdick patio — not in OSM."
-    )
-    PR["sources"]["planters"] = "Photo-placed at Drosdick entrance doors and church approach."
-    PR["sources"]["bollards"] = "Photo-placed at Drosdick curb and Oreo plaza edge."
+    ]
     CAMPUS.write_text(json.dumps(C, separators=(",", ":")))
     PROPS.write_text(json.dumps(PR, separators=(",", ":")))
     print("roofed", sum(1 for b in C["buildings"] if "roofs" in b), "of", len(C["buildings"]),

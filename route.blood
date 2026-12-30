@@ -382,9 +382,10 @@ priv fn push_leg(mut steps: Vec<str>, mut sum: f32, pts: [Pt2], from: u64, to: u
         steps.push("Head out and continue ${meters} m.")
         return
     }
-    if cross > 0.0 && std.f32.abs(cross) > 4.0 {
+    // +Z points south, so a positive cross product is a right turn.
+    if cross < 0.0 && std.f32.abs(cross) > 4.0 {
         steps.push("Turn left and continue ${meters} m.")
-    } else if cross < 0.0 && std.f32.abs(cross) > 4.0 {
+    } else if cross > 0.0 && std.f32.abs(cross) > 4.0 {
         steps.push("Turn right and continue ${meters} m.")
     } else if dot < 0.0 {
         steps.push("Continue ${meters} m.")

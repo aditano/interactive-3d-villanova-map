@@ -126,6 +126,27 @@ vec3 det(float layer, vec2 uv, float s){
 float boxm(vec2 p, vec2 a, vec2 b, float aa){ vec2 s = smoothstep(a-aa, a+aa, p) * (1.0 - smoothstep(b-aa, b+aa, p)); return s.x*s.y; }
 float line(float d, float w, float aa){ return (1.0 - smoothstep(w, w + aa, abs(d))) * clamp(w * 2.0 / aa + 0.3, 0.0, 1.0); }
 float rectLine(vec2 p, vec2 h, float w, float aa){ vec2 q = abs(p) - h; return line(max(q.x, q.y), w, aa); }
+// Seven-segment digit for the carved date on the bridge. p in 0..1.
+float digit(vec2 p, int mask){
+  if (p.x < 0.0 || p.x > 1.0 || p.y < 0.0 || p.y > 1.0) return 0.0;
+  float t = 0.0;
+  vec2 q[7] = vec2[7](vec2(0.5, 0.92), vec2(0.85, 0.71), vec2(0.85, 0.29), vec2(0.5, 0.08), vec2(0.15, 0.29), vec2(0.15, 0.71), vec2(0.5, 0.5));
+  for (int i = 0; i < 7; i++) {
+    if ((mask & (1 << i)) == 0) continue;
+    vec2 h = (i == 0 || i == 3 || i == 6) ? vec2(0.4, 0.06) : vec2(0.1, 0.23);
+    vec2 e = abs(p - q[i]) - h;
+    t = max(t, step(max(e.x, e.y), 0.0));
+  }
+  return t;
+}
+// Running-bond or stacked pavers: x = per-block random, y = joint mask.
+vec2 blocks(vec2 p, vec2 size, float shift, float aa){
+  vec2 q = p / size;
+  q.x += shift * mod(floor(q.y), 2.0);
+  vec2 f = fract(q), e = min(f, 1.0 - f) * size;
+  float fade = 1.0 - smoothstep(size.y * 0.15, size.y * 0.8, aa);
+  return vec2((h21(floor(q)) - 0.5) * fade, line(min(e.x, e.y), 0.008, aa) * fade);
+}
 
 void main(){
   int code = int(vEx.x + 0.5);
@@ -137,7 +158,7 @@ void main(){
   vec3 n = normalize(vN);
   if (dot(n, V) < 0.0 && abs(n.y) < 0.5) n = -n;
   vec3 gn = n;
-  bool ground = vEx.y < 0.5 && (m == 0 || (m >= 7 && m <= 10) || m == 14 || (m >= 21 && m <= 29));
+  bool ground = vEx.y < 0.5 && (m == 0 || (m >= 7 && m <= 10) || m == 14 || (m >= 21 && m <= 29) || (m >= 44 && m <= 53));
   vec2 uv = vUv;
   vec2 wuv = ground ? vP.xz : uv;
   gdx = dFdx(wuv); gdy = dFdy(wuv);
@@ -157,7 +178,7 @@ void main(){
     gm = mix(vec3(1.0, 0.0, 0.3), gm, smoothstep(0.0, 0.05, edge));
     ao = mix(0.45, 1.0, gm.r);
     float macro = fbm(vP.xz * 0.012);
-    if (m == 14 || m == 0 || m == 27) {
+    if (m == 14 || m == 0 || m == 27 || m == 45) {
       vec3 d1 = det(3.0, wuv, 5.0), d2 = det(3.0, wuv.yx, 23.0);
       vec3 g1 = lin(vec3(0.31, 0.39, 0.21)), g2 = lin(vec3(0.40, 0.43, 0.24));
       float var = uCine > 0.5 ? 1.0 : 0.45;
@@ -168,14 +189,18 @@ void main(){
       if (m == 27) alb = lin(vec3(0.33, 0.47, 0.22)) * (0.95 + 0.08 * step(0.5, fract(uv.x / 12.0)));
       alb *= 1.0 + (d1.z * 0.6 + d2.z * 0.4) * 1.1;
       bump = d1.xy; bs = 0.6; rough = 0.95;
-    } else if (m == 7 || m == 23 || m == 28) {
+    } else if (m == 7 || m == 23 || m == 28 || m == 44 || m == 46) {
       vec3 d = det(5.0, wuv, 6.0);
       alb = lin(vec3(0.34, 0.34, 0.35)) * (1.0 + d.z * 0.5 + (macro - 0.5) * 0.3);
       bump = d.xy; bs = 0.5; rough = 0.8; wetK = 1.0;
       float mk = 0.0;
-      if (m == 28) {
+      if (m == 28 || m == 44) {
         float yl = line(abs(uv.x) - 0.15, 0.06, aa);
         alb = mix(alb, lin(vec3(0.85, 0.65, 0.2)), yl * 0.85);
+      }
+      if (m == 44) {
+        // Four-lane arterial: dashed lane lines and solid edge lines.
+        mk = max(line(abs(uv.x) - 3.6, 0.07, aa) * step(fract(uv.y / 12.0), 0.3), line(abs(uv.x) - 6.2, 0.07, aa));
       } else if (m == 23) {
         float row = mod(uv.y - 0.4, 18.1);
         mk = line(mod(uv.x - 0.65 + 1.35, 2.7) - 1.35, 0.06, aa) * step(row, 11.2);
@@ -187,6 +212,34 @@ void main(){
       if (m == 9) { vec2 q = abs(fract(vP.xz / 1.5) - 0.5); alb *= 1.0 - 0.18 * line(0.5 - max(q.x, q.y), 0.01, aa / 1.5); }
       else if (m == 8) alb *= 1.0 - 0.15 * line(fract(uv.y / 1.8) - 0.5, 0.006, aa / 1.8);
       bump = d.xy; bs = 0.6; rough = 0.85; wetK = 0.8;
+    } else if (m == 48) {
+      // Herringbone brick pavers.
+      vec3 d = det(1.0, wuv, 3.0);
+      vec2 p = mat2(0.7071, 0.7071, -0.7071, 0.7071) * uv / 0.16;
+      vec2 c = floor(p);
+      float k = mod(c.x + c.y, 4.0);
+      vec2 o = k < 2.0 ? vec2(k, 0.0) : vec2(0.0, k - 2.0);
+      vec2 sz = k < 2.0 ? vec2(2.0, 1.0) : vec2(1.0, 2.0);
+      vec2 f = (fract(p) + o) / sz, e = min(f, 1.0 - f) * sz * 0.16;
+      float fade = 1.0 - smoothstep(0.03, 0.14, aa);
+      float r = h21(c - o) - 0.5;
+      alb = lin(vec3(0.52, 0.30, 0.26)) * (1.0 + r * 0.45 * fade + d.z * 0.35 + (macro - 0.5) * 0.2);
+      alb *= 1.0 - 0.35 * line(min(e.x, e.y), 0.006, aa) * fade;
+      bump = d.xy; bs = 0.6; wetK = 0.8;
+    } else if (m == 47 || m == 49 || m == 52 || m == 53) {
+      vec3 d = det(4.0, wuv, 5.0);
+      vec3 base = m == 49 ? vec3(0.42, 0.46, 0.50) : m == 52 ? vec3(0.66, 0.64, 0.61) : m == 53 ? vec3(0.64, 0.62, 0.58) : vec3(0.68, 0.67, 0.64);
+      vec2 b = m == 52 ? blocks(uv, vec2(0.9, 0.6), 0.5, aa) : m == 49 ? blocks(uv, vec2(0.9, 0.45), 0.5, aa) : blocks(uv, vec2(m == 53 ? 3.5 : 1.8), 0.0, aa);
+      alb = lin(base) * (1.0 + d.z * 0.3 + b.x * (m == 52 || m == 49 ? 0.16 : 0.06) + (macro - 0.5) * 0.15) * (1.0 - 0.3 * b.y);
+      bump = d.xy; bs = 0.5; wetK = 0.8;
+    } else if (m == 50) {
+      vec3 d = det(5.0, wuv, 1.5);
+      alb = lin(vec3(0.30, 0.23, 0.17)) * (1.0 + d.z * 0.8 + (vn(vP.xz * 6.0) - 0.5) * 0.4);
+      bump = d.xy; rough = 1.0;
+    } else if (m == 51) {
+      vec3 d = det(5.0, wuv, 6.0);
+      alb = lin(vec3(0.86)) * (1.0 + d.z * 0.25);
+      rough = 0.7; wetK = 1.0;
     } else if (m == 21) {
       vec3 d = det(1.0, wuv, 3.0);
       alb = lin(vec3(0.56, 0.39, 0.33)) * (1.0 + d.z * 0.5 + (macro - 0.5) * 0.25);
@@ -294,6 +347,39 @@ void main(){
     }
     else if (m == 41) { alb = lin(vec3(0.3, 0.3, 0.31)); rough = 0.4; }
     else if (m == 42) { alb = lin(vec3(0.55, 0.36, 0.27)); rough = 0.45; }
+    else if (m == 54) { d = det(4.0, uv, 3.0); alb = lin(vec3(0.66, 0.66, 0.65)) * (1.0 + d.z * 0.3); }
+    else if (m == 55) {
+      // Coursed fieldstone.
+      d = det(0.0, uv, 4.0);
+      vec2 q = uv + (vec2(vn(uv * 3.0), vn(uv * 3.0 + 9.0)) - 0.5) * 0.08;
+      float row = floor(q.y / 0.28);
+      float wdt = 0.4 + 0.4 * h21(vec2(row, 5.0));
+      vec2 b = blocks(q + vec2(h21(vec2(row, 2.0)) * 7.0, 0.0), vec2(wdt, 0.28), 0.0, aa);
+      alb = lin(mix(vec3(0.46, 0.48, 0.51), vec3(0.62, 0.56, 0.48), b.x * 1.6 + 0.4)) * (1.0 + d.z * 0.5 + b.x * 0.3);
+      alb = mix(alb, lin(vec3(0.62, 0.61, 0.58)), b.y * 0.7);
+      bump = d.xy;
+    }
+    else if (m >= 56 && m <= 59) {
+      float leaf = vn(uv * 9.0) * 0.6 + vn(uv * 23.0) * 0.4;
+      vec3 g = lin(vec3(0.20, 0.30, 0.13)) * (0.55 + 0.9 * leaf);
+      if (m == 57) g = lin(vec3(0.36, 0.40, 0.22)) * (0.6 + 0.8 * vn(uv * vec2(30.0, 3.0)));
+      if (m == 58) g = mix(g, lin(h21(floor(vP.xz * 0.7)) < 0.5 ? vec3(0.85, 0.45, 0.55) : vec3(0.92, 0.88, 0.80)), step(0.58, vn(uv * 14.0)));
+      if (m == 59) g = mix(g * 1.2, lin(vec3(0.52, 0.45, 0.75)), step(0.55, vn(uv * 12.0)) * 0.8);
+      alb = g; ao = 0.6 + 0.4 * clamp(gn.y, 0.0, 1.0); rough = 0.9;
+    }
+    else if (m == 60) { alb = lin(vec3(0.85, 0.82, 0.72)); emit = vec3(1.0, 0.75, 0.45) * uNight * 3.0; rough = 0.3; }
+    else if (m == 61) {
+      alb = lin(vec3(0.80, 0.77, 0.70));
+      vec2 p = (uv - vec2(0.08, 0.25)) / vec2(0.84, 0.5);
+      float x = p.x * 5.0, i = floor(x);
+      vec2 q = vec2(fract(x) * 1.25 - 0.12, p.y);
+      float ink = i == 0.0 ? digit(q, 6) : i == 1.0 ? digit(q, 127) : i == 3.0 ? digit(q, 102) : i == 4.0 ? digit(q, 91) : 0.0;
+      if (i == 2.0) { vec2 e = (vec2(fract(x), p.y) - 0.5) * vec2(1.0, 0.9); ink = line(length(e) - 0.38, 0.05, 0.03); }
+      vec2 fr = abs(uv - 0.5) * vec2(3.4, 1.0);
+      ink = max(ink, rectLine(fr, vec2(1.6, 0.42), 0.015, 0.01));
+      alb *= 1.0 - 0.45 * ink;
+    }
+    else if (m == 62) { d = det(4.0, uv, 6.0); alb = lin(vec3(0.72, 0.70, 0.66)) * (1.0 + d.z * 0.25); }
 
     if (kind > 0 && L > 1.8) {
       float bay = m == 39 ? 3.0 : 3.4;
@@ -377,10 +463,15 @@ void main(){
   float m = floor(vEx.x + 0.5) - kind * 100.0;
   vec3 n = normalize(vN);
   vec3 alb = vec3(0.30, 0.28, 0.25);
-  if (m == 14.0 || m == 0.0 || m == 27.0) alb = vec3(0.09, 0.14, 0.04);
-  else if (m == 7.0 || m == 23.0 || m == 28.0) alb = vec3(0.10);
-  else if (m == 8.0 || m == 9.0 || m == 29.0) alb = vec3(0.38, 0.36, 0.32);
-  else if (m == 2.0 || m == 21.0 || m == 6.0) alb = vec3(0.28, 0.11, 0.07);
+  if (m == 14.0 || m == 0.0 || m == 27.0 || m == 45.0) alb = vec3(0.09, 0.14, 0.04);
+  else if (m == 7.0 || m == 23.0 || m == 28.0 || m == 44.0 || m == 46.0) alb = vec3(0.10);
+  else if (m == 8.0 || m == 9.0 || m == 29.0 || m == 47.0 || (m >= 52.0 && m <= 54.0) || m == 62.0) alb = vec3(0.38, 0.36, 0.32);
+  else if (m == 2.0 || m == 21.0 || m == 6.0 || m == 48.0) alb = vec3(0.28, 0.11, 0.07);
+  else if (m == 49.0) alb = vec3(0.15, 0.18, 0.21);
+  else if (m == 50.0) alb = vec3(0.08, 0.05, 0.03);
+  else if (m == 51.0 || m == 61.0) alb = vec3(0.7);
+  else if (m >= 56.0 && m <= 59.0) alb = vec3(0.05, 0.09, 0.03);
+  else if (m == 18.0) alb = vec3(0.8, 0.5, 0.1);
   else if (m == 5.0 || m == 17.0) alb = vec3(0.13, 0.14, 0.16);
   else if (m == 3.0 || m == 39.0 || m == 40.0 || m == 15.0 || m == 30.0) alb = vec3(0.62, 0.60, 0.55);
   else if (m == 12.0 || m == 35.0) alb = vec3(0.04, 0.05, 0.07);
@@ -449,7 +540,8 @@ void main(){
   vec3 p = aP; p.xz = R * p.xz; vec3 n = aN; n.xz = R * n.xz;
   float r = iA.w, h = iB.x;
   vec3 w;
-  if (aT.z < 0.0) w = iA.xyz + vec3(p.x * (0.2 + r * 0.04), p.y * (h - r * 0.5) - 0.5, p.z * (0.2 + r * 0.04));
+  float tw = r < 2.0 ? r * 0.07 : 0.2 + r * 0.04;
+  if (aT.z < 0.0) w = iA.xyz + vec3(p.x * tw, p.y * (h - r * 0.5) - 0.5, p.z * tw);
   else {
     w = iA.xyz + vec3(0.0, h - r * 0.95, 0.0) + p * vec3(r, r * 0.95, r);
     w.x += sin(uTime * 1.3 + iA.x + p.y * 3.0) * 0.06 * uWind;
@@ -520,12 +612,28 @@ void main(){
 }`;
 
 const ROUTE_VS = `#version 300 es
-layout(location=0) in vec3 aP; layout(location=1) in vec3 aC; uniform mat4 uVP; out vec3 vC;
-void main(){ vC = aC; gl_Position = uVP * vec4(aP, 1.0); }`;
+layout(location=0) in vec3 aP; layout(location=1) in vec2 aO; layout(location=2) in vec3 aC;
+uniform mat4 uVP; uniform float uWidth; out vec3 vC;
+void main(){
+  vC = aC;
+  float w = uWidth * (aC.z > 0.5 ? 1.5 : 1.0);
+  gl_Position = uVP * vec4(aP + vec3(aO.x, 0.0, aO.y) * w, 1.0);
+}`;
 const ROUTE_FS = `#version 300 es
-precision highp float; in vec3 vC; uniform float uGain;
+precision highp float; in vec3 vC; uniform float uGain, uTime, uAlpha;
 layout(location=0) out vec4 oCol; layout(location=1) out vec4 oAux;
-void main(){ oCol = vec4(pow(vC, vec3(2.2)) * uGain, 1.0); oAux = vec4(0.0); }`;
+void main(){
+  bool mark = vC.z > 0.5;
+  float d = mark ? length(vC.xy) : abs(vC.x);
+  if (d > 1.0) discard;
+  vec3 hue = vC.z > 1.5 ? vec3(1.0, 0.42, 0.12) : mark ? vec3(0.2, 1.0, 0.5) : vec3(0.1, 0.75, 1.0);
+  float core = 1.0 - smoothstep(mark ? 0.3 : 0.16, mark ? 0.38 : 0.26, d);
+  float halo = exp(-d * 3.2) * (1.0 - d);
+  float pulse = mark ? 1.0 : 0.85 + 0.35 * smoothstep(0.6, 1.0, sin(vC.y * 0.35 - uTime * 4.0));
+  vec3 c = mix(hue, mix(hue, vec3(1.0), 0.65), core) * pulse;
+  oCol = vec4(c * uGain, clamp(max(core, halo * 1.3), 0.0, 1.0) * uAlpha);
+  oAux = vec4(0.0);
+}`;
 
 const PART_VS = `#version 300 es
 layout(location=0) in vec4 aP; layout(location=1) in vec4 aC;
@@ -745,8 +853,8 @@ function actorModels() {
     // 7 bike rack
     model((b) => {
       for (const x of [-0.55, 0, 0.55]) {
-        b(x, 0, 0.85, 0, 0.03, 0.35, [0.2, 0.2, 0.22]);
-        b(x, 0.75, 0.9, 0, 0.03, 0.2, [0.2, 0.2, 0.22]);
+        for (const z of [-0.3, 0.3]) b(x, 0, 0.8, z, 0.03, 0.03, [0.2, 0.2, 0.22]);
+        b(x, 0.8, 0.86, 0, 0.03, 0.33, [0.2, 0.2, 0.22]);
       }
       b(0, 0, 0.08, 0, 0.7, 0.08, [0.18, 0.18, 0.2]);
     }),
@@ -767,12 +875,7 @@ function actorModels() {
         b(x, 0, 0.35, z, 0.04, 0.04, K);
       }
     }),
-    // 10 bollard
-    model((b) => {
-      b(0, 0, 0.95, 0, 0.1, 0.1, [0.55, 0.55, 0.5]);
-      b(0, 0.9, 1.05, 0, 0.12, 0.12, [0.65, 0.65, 0.6]);
-    }),
-    // 11 planter
+    // 10 planter
     model((b) => {
       b(0, 0, 0.55, 0, 0.45, 0.45, [0.45, 0.42, 0.38]);
       b(0, 0.5, 0.85, 0, 0.38, 0.38, [0.15, 0.32, 0.14]);
@@ -1094,7 +1197,7 @@ export function createRenderer(canvas, options = {}) {
     },
     setRoute(data) {
       if (route) { gl.deleteBuffer(route.vbo); gl.deleteVertexArray(route.vao); }
-      route = data.length ? geometry(data, [3, 3]) : null;
+      route = data.length ? geometry(data, [3, 2, 3]) : null;
     },
     setTrees(list) {
       const keep = full ? list : list.filter((_, i) => i % (low ? 5 : 2) === 0);
@@ -1169,7 +1272,7 @@ export function createRenderer(canvas, options = {}) {
       const common = (p) => p.use().m4("uVP", cam.vp).m4("uSM", shadowM).v3("uSun", lightDir).v3("uSunSky", sunTrue)
         .v3("uSunC", sunC).v3("uSky", sky).v3("uBounce", bounce).v3("uHaze", haze).v3("uCam", cam.eye)
         .v4("uShadowP", [1 / SM, shadowR * 2, 2590, !fx ? 0 : full ? 2 : 1]).v4("uSkyP", skyP)
-        .f("uCine", fx ? 1 : 0).f("uNight", L.night).f("uWet", wet).f("uTime", clock).f("uFog", fx ? 1.15 : 1).f("uFogStart", 420 + Math.max(0, cam.dist - 500) * 1.1).v3("uSkyTint", tint).f("uWarm", L.golden)
+        .f("uCine", fx ? 1 : 0).f("uNight", L.night).f("uWet", wet).f("uTime", clock).f("uFog", opts.noFog ? 0 : fx ? 1.15 : 1).f("uFogStart", 420 + Math.max(0, cam.dist - 500) * 1.1).v3("uSkyTint", tint).f("uWarm", L.golden)
         .f("uHasSky", pair ? 1 : 0).tex("tShadow", 0, shadowTex)
         .tex("tSkyA", 1, pair ? pair.A.tex : dummy).tex("tSkyB", 2, pair ? pair.B.tex : dummy);
 
@@ -1219,9 +1322,22 @@ export function createRenderer(canvas, options = {}) {
         gl.disable(gl.BLEND);
       }
       if (route) {
-        gl.disable(gl.DEPTH_TEST);
-        P.route.use().m4("uVP", cam.vp).f("uGain", 1.1 / L.exposure);
+        // Glowing line on the ground, plus a faint pass through anything hiding it.
+        gl.enable(gl.BLEND);
+        gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ZERO, gl.ONE);
+        gl.depthMask(false);
+        gl.drawBuffers([gl.COLOR_ATTACHMENT0, gl.NONE]);
+        P.route.use().m4("uVP", cam.vp).f("uGain", 1.6 / L.exposure).f("uTime", clock)
+          .f("uWidth", Math.max(2.2, cam.dist * 0.022));
+        gl.depthFunc(gl.GREATER);
+        P.route.f("uAlpha", 0.4);
         drawGeo(route);
+        gl.depthFunc(gl.LEQUAL);
+        P.route.f("uAlpha", 1);
+        drawGeo(route);
+        gl.drawBuffers([gl.COLOR_ATTACHMENT0, gl.COLOR_ATTACHMENT1]);
+        gl.depthMask(true);
+        gl.disable(gl.BLEND);
       }
 
       const sp = [cam.eye[0] + sunTrue[0] * 5000, cam.eye[1] + sunTrue[1] * 5000, cam.eye[2] + sunTrue[2] * 5000];

@@ -10,11 +10,12 @@ blood build villanova_map --target wasm32-unknown-unknown --emit cdylib -o /tmp/
 
 mkdir -p docs/data docs/tex
 cp /tmp/villanova_map.wasm docs/villanova_map.wasm
-cp web/index.html web/style.css web/main.js web/glue.js web/gl.js web/sim.js web/cinematic.js web/terrain.js web/nav.js docs/
+cp web/index.html web/style.css web/main.js web/glue.js web/gl.js web/sim.js web/cinematic.js web/terrain.js web/nav.js web/site.js docs/
 mkdir -p docs/hdri
 cp web/hdri/*.hdr docs/hdri/
 cp data/campus.min.json docs/data/campus.min.json
 cp data/props.json docs/data/props.json
+cp data/sites.json docs/data/sites.json
 cp data/building_info.json docs/data/building_info.json
 cp data/terrain.json docs/data/terrain.json
 cp data/trees.min.json docs/data/trees.min.json

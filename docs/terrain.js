@@ -16,7 +16,7 @@ export function sampleTerrain(grid, x, z) {
 }
 
 /** Height on the exact triangles of the terrain mesh. */
-function meshHeight(grid, x, z) {
+export function meshHeight(grid, x, z) {
   if (!grid || !grid.heights) return 0;
   const fx = Math.max(0, Math.min(grid.cols - 1, (x - grid.minX) / grid.step));
   const fz = Math.max(0, Math.min(grid.rows - 1, (z - grid.minZ) / grid.step));
@@ -86,12 +86,12 @@ export function prepareTerrain(grid, buildings = []) {
   return out;
 }
 
-const GROUND = new Set([0, 7, 8, 9, 10, 14, 21, 22, 23, 24, 25, 26, 27, 28, 29]);
+const GROUND = new Set([0, 7, 8, 9, 10, 14, 21, 22, 23, 24, 25, 26, 27, 28, 29, 44]);
 export const MESH_STRIDE = 12;
 // Oreo, flagpole and fountain centres from geom.blood.
 const LANDMARKS = [[200.09, 17.0], [-47.6, -203.7], [61.8, -90.6]];
 
-function normalAt(grid, x, z) {
+export function normalAt(grid, x, z) {
   const e = 8;
   const nx = sampleTerrain(grid, x - e, z) - sampleTerrain(grid, x + e, z);
   const nz = sampleTerrain(grid, x, z - e) - sampleTerrain(grid, x, z + e);
@@ -213,16 +213,4 @@ export function prepareMesh(vertices, indices, grid, buildings = [], maxEdge = 1
     }
   }
   return { ground: ground.done(), vertices: solid.done(), indices: Uint32Array.from(solidIdx) };
-}
-
-/** Drape the route ribbon over the terrain. */
-export function drapeRoute(vertices, indices, grid) {
-  const src = vertices instanceof Float32Array ? vertices : Float32Array.from(vertices);
-  const out = [];
-  for (let t = 0; t + 2 < indices.length; t += 3) {
-    splitTri(src, indices[t], indices[t + 1], indices[t + 2], 16, (A, B, C) => {
-      for (const P of [A, B, C]) out.push(P[0], P[1] + sampleTerrain(grid, P[0], P[2]), P[2], P[6], P[7], -P[8] - 1);
-    });
-  }
-  return new Float32Array(out);
 }

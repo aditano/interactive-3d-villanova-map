@@ -1,4 +1,4 @@
-/// Building picking via AABB ray tests against campus footprints.
+/// Building picking: AABB broad phase, then ray tests against extruded footprints.
 namespace villanova_map
 
 @derive(Copy, Eq, Show)
@@ -51,25 +51,6 @@ priv fn footprint_aabb(ring: [Pt2], h: f32, index: u32) -> BuildingAabb {
         max_x: max_x, max_y: h + 2.0, max_z: max_z,
         index: index,
     }
-}
-
-pub fn pick_building(boxes: [BuildingAabb], ray: math.Ray) -> Option<u32> {
-    let best_t: f32 = 1.0e12
-    let best: Option<u32> = .None
-    for b in boxes {
-        let aabb = math.Aabb {
-            min: math.Vec3.new(b.min_x, b.min_y, b.min_z),
-            max: math.Vec3.new(b.max_x, b.max_y, b.max_z),
-        }
-        let hit = ray.intersect_aabb(aabb)
-        if hit is .Some(t) {
-            if t >= 0.0 && t < best_t {
-                best_t = t
-                best = .Some(b.index)
-            }
-        }
-    }
-    best
 }
 
 pub fn point_in_footprint(x: f32, z: f32, ring: [Pt2]) -> bool {

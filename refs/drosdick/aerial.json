@@ -1,0 +1,15 @@
+{
+ "frame": [
+  -204.56,
+  -75.29,
+  58.34
+ ],
+ "u0": -50,
+ "u1": 130,
+ "v0": -60,
+ "v1": 110,
+ "px_per_m": 5,
+ "source": "Google satellite imagery (zoom 20 tiles)",
+ "url": "https://mt1.google.com/vt/lyrs=s&x={x}&y={y}&z=20",
+ "date": "unknown (post-2022, autumn; tiles retrieved 2026-12-30)"
+}

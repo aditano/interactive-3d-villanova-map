@@ -4,7 +4,6 @@ namespace villanova_map
 pub struct App {
     pub campus: Campus
     pub mesh: Mesh
-    pub route_mesh: Mesh
     pub walk: WalkGraph
     pub aabbs: Vec<BuildingAabb>
     pub camera: Camera
@@ -29,7 +28,6 @@ pub struct App {
     /// Furthest the pointer strayed from the press point during this gesture.
     pub drag_travel: f32
     pub mesh_dirty: bool
-    pub route_dirty: bool
     /// 0 = no inset, 1 = right panel, 2 = bottom sheet.
     pub panel_mode: u32
     /// Terrain height the renderer adds to the camera.
@@ -43,7 +41,6 @@ pub fn app_from_campus(move campus: Campus) -> App fails { graph.Error } {
     App {
         campus: move campus,
         mesh: move mesh,
-        route_mesh: mesh_new(),
         walk: move walk,
         aabbs: move aabbs,
         camera: camera_default(),
@@ -67,7 +64,6 @@ pub fn app_from_campus(move campus: Campus) -> App fails { graph.Error } {
         down_y: 0.0,
         drag_travel: 0.0,
         mesh_dirty: true,
-        route_dirty: false,
         panel_mode: 1,
         camera_lift: 0.0,
     }
@@ -209,9 +205,7 @@ pub fn app_set_route_endpoints(mut a: App, from_i: i32, to_i: i32) fails { graph
     a.has_route = false
     a.route_pts.clear()
     a.route_steps.clear()
-    a.route_mesh = mesh_new()
     if from_i < 0 || to_i < 0 {
-        a.route_dirty = true
         return
     }
     let route = route_between_buildings(a.walk, from_i.to_u64(), to_i.to_u64())?
@@ -237,16 +231,11 @@ priv fn app_apply_route(mut a: App, route: Option<RouteResult>, to_i: i32) {
             a.route_minutes = r.minutes
             a.route_pts = r.pts.clone()
             a.route_steps = r.steps.clone()
-            let rm = mesh_new()
-            emit_route(mut rm, a.route_pts.view_of(), 1.6)
-            a.route_mesh = move rm
-            a.route_dirty = true
             a.selected = to_i
             app_fit_route(mut a)
         }
         .None => {
             a.has_route = false
-            a.route_dirty = true
         }
     }
 }
@@ -303,8 +292,6 @@ pub fn app_clear_route(mut a: App) {
     a.has_route = false
     a.route_pts.clear()
     a.route_steps.clear()
-    a.route_mesh = mesh_new()
-    a.route_dirty = true
 }
 
 /// Whether a building passes the current search + category filter.
@@ -320,7 +307,7 @@ pub fn building_matches(a: App, index: u64) -> bool {
     if a.category != "All" && bv.category != a.category {
         return false
     }
-    if !a.search.is_empty() && !name_contains_ci(bv.name, a.search) {
+    if !a.search.is_empty() && !name_contains_ci(bv.name, a.search) && !name_contains_ci(bv.aliases, a.search) {
         return false
     }
     true

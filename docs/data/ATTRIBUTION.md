@@ -49,10 +49,12 @@ Reference images are used for modeling only and are **not** committed as texture
   https://commons.wikimedia.org/wiki/Category:St._Thomas_of_Villanova_Church_(Villanova,_Pennsylvania)
 - Drosdick Hall: https://www.highconcrete.com/portfolio/projects/DrosdickHallVillanova/ and
   https://thelightingpractice.com/project/villanova-ceer-drosdick-hall/
-- Identity check: Drosdick Hall is the College of Engineering building that opened in 2022
-  as the Center for Engineering Education and Research (CEER). The John and Joan Mullen
-  Center for the Performing Arts is a separate building. The OSM outline predates
-  construction, so the footprint was traced from aerial imagery.
+- Identity check: Drosdick Hall is the College of Engineering building, dedicated in 1998 as
+  the Center for Engineering Education and Research (CEER). Its expansion was built from
+  February 2022 to April 2024 and opened in August 2024
+  (https://www.villanova.edu/university/strategic-plan/ceer-expansion/drosdick-hall-fast-facts.html).
+  The John and Joan Mullen Center for the Performing Arts is a separate building. The OSM
+  outline predates construction, so the footprint was traced from aerial imagery.
 
 ## Campus life and landmarks
 
@@ -65,9 +67,36 @@ Reference images are used for modeling only and are **not** committed as texture
 - **Rail:** OSM Keystone Corridor and Norristown High Speed Line tracks and platforms.
 - **Flagpole:** in front of John Barry Hall, per a Falvey Library exhibit describing the flag raised there. Its exact position is approximate.
 
-## Site furniture (polish)
+## Site furniture
 - Benches, waste baskets, bicycle parking, picnic tables, artwork, fountain: OpenStreetMap Overpass extract (`data/raw/osm_amenities.json`), ODbL.
-- Street lamps: no `highway=street_lamp` nodes in the campus bbox; evenly spaced along main paths/roads in `web/sim.js`, plus photo-placed posts at Drosdick Hall and the church approach.
-- Adirondack/movable chairs, planters, bollards at Drosdick / Mendel / Riley Ellipse / Connelly / Commons: placed from campus photos (not in OSM); see `props.json` `sources`.
-- Drosdick front apron: OSM parking polygon clipped where owner photo + aerial show a curving drive and brick walk (campus map S-2 lots retained away from the entrance view).
-- Lancaster ped bridge deck: modeled from Bowman photos + aerial; missing as an elevated OSM way.
+- Street lamps: no `highway=street_lamp` nodes in the campus bbox. Posts at Drosdick Hall and the church approach follow ground photos; the rest are spaced beside paths and roads in `web/sim.js`, clear of road surfaces.
+- Adirondack chairs on Mendel Field and the Riley Ellipse: movable seating that OSM does not map, so positions are illustrative.
+
+## Drosdick and church fronts, Lancaster bridge
+Walks, plazas, roads, curbs, lawns and planting beds in `data/sites.json` were traced by hand
+from aerial imagery in `scripts/bake_sites.py`. Materials, steps, walls, lamps and furniture
+follow ground photos. Every source is listed in `refs/SOURCES.md`.
+
+- Drosdick Hall: the drive, brick sidewalk, crosswalk, terrace and side lot replace OSM parking
+  polygons that predate the 2024 expansion. Café seating, the round planter, the bin and the
+  bike racks come from the photos.
+- Church front: raised plaza, retaining walls, steps, floodlight poles and orchard follow the
+  photos. The orchard grid is approximate, and the terrain below the plaza is lowered locally
+  because the 16 m elevation grid is too coarse to show the drop.
+- Lancaster Avenue pedestrian bridge: follows OSM `way/691286372` (`bridge=yes`) and
+  `way/724633806`, with side stairs at `way/864840014` and `way/864840015`. The arch, voussoirs,
+  "1842" panel, picket railing, piers, gilt crosses and elevator pavilion follow
+  https://bowman.com/projects/villanova-pedestrian-bridge and
+  https://www.highconcrete.com/portfolio/projects/villanova-bridge/. The steps at the south end
+  (`way/672695723`) are a simplified stand-in for the rest of the crossing.
+
+## Building information
+`data/building_info.json` holds each building's kind, summary and, where one is published, its
+year. Each entry cites its own sources. The Commons hall names come from OSM nodes
+`8915583277`–`8915583282`, updated to their current names from Villanova's 2024 annual security
+and fire safety report.
+
+Search aliases use former OSM names from `public/data/villanova.json` in
+https://github.com/aditano/Villanova-3D-Recreation. The lamp offset rule, lane markings, raised
+pedestrians on bridge decks, the greenhouse glass and three building heights follow ideas in
+that project's `src/life.js`, `src/roads.js`, `src/traffic.js` and `src/height-rules.js`.

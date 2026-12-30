@@ -15,6 +15,7 @@ import {
 import { createRenderer } from "./gl.js";
 import { createCampusLife } from "./sim.js";
 import { prepareMesh, prepareTerrain, sampleTerrain } from "./terrain.js";
+import { addSites, createSiteLevels, gradeSites, siteTrees } from "./site.js";
 import { createTapTracker, formatRoute, geoToWorld, groundHit, isOnCampus, routeRibbon } from "./nav.js";
 
 const NY_TZ = "America/New_York";
@@ -118,7 +119,7 @@ function labelPriority(name) {
   if (/bartley/.test(s)) return 6;
   if (/mendel/.test(s)) return 7;
   if (/drosdick|scarpa|law/.test(s)) return 8;
-  if (/stanford|monastery|mullen/.test(s)) return 9;
+  if (/stanford|monastery|mullen|^the commons/.test(s)) return 9;
   return 40;
 }
 
@@ -128,6 +129,7 @@ function shortLabel(name) {
   if (!n) return "";
   const rules = [
     [/st\.?\s*thomas of villanova church/i, "Church"],
+    [/^the commons/i, "Commons"],
     [/vic maggitti/i, "Maggitti"],
     [/falvey memorial library/i, "Falvey"],
     [/old falvey/i, "Old Falvey"],
@@ -237,16 +239,17 @@ async function main() {
       return null;
     }
   };
-  const [rawTerrain, rawProps, treeData, buildingInfo] = await Promise.all(
-    ["terrain.json", "props.json", "trees.min.json", "building_info.json"].map(loadJson),
+  const [rawTerrain, rawProps, treeData, buildingInfo, sites] = await Promise.all(
+    ["terrain.json", "props.json", "trees.min.json", "building_info.json", "sites.json"].map(loadJson),
   );
-  const terrain = prepareTerrain(rawTerrain, footprints);
+  const terrain = gradeSites(prepareTerrain(rawTerrain, footprints), footprints);
   const heightAt = (x, z) => sampleTerrain(terrain, x, z);
-  const walkHeightAt = heightAt;
+  const levels = createSiteLevels(terrain, footprints);
   const baseOf = (b) => footprints[b.i]?.ground?.[0] ?? heightAt(b.cx_cm / 100, b.cz_cm / 100);
   const copied = copyMesh(exp, handle);
   renderer.setTerrain(terrain);
-  renderer.setMesh(prepareMesh(copied.vertices, copied.indices, terrain, footprints, renderer.quality === "full" ? 14 : renderer.quality === "low" ? 200 : 28));
+  const mesh = prepareMesh(copied.vertices, copied.indices, terrain, footprints, renderer.quality === "full" ? 14 : renderer.quality === "low" ? 200 : 28);
+  renderer.setMesh(addSites(mesh, sites, terrain, levels, renderer.quality === "full" && !phone));
   await texReady;
   let dirty = true;
   let camKey = "";
@@ -286,7 +289,7 @@ async function main() {
   });
   syncFxUi();
 
-  const life = createCampusLife(campusData, rawProps || {}, phone || renderer.quality === "low", heightAt);
+  const life = createCampusLife(campusData, rawProps || {}, phone || renderer.quality === "low", heightAt, levels.profile);
   renderer.setProps(life.fixed);
   let hourNow = 12;
   let simEnabled = true;
@@ -315,7 +318,7 @@ async function main() {
   let lastSimNow = 0;
 
   // Instanced trees (non-pickable; routes draw over them).
-  if (treeData?.trees) renderer.setTrees(treeData.trees);
+  if (treeData?.trees) renderer.setTrees(siteTrees(treeData.trees, sites));
 
   let buildings = readJson(exp, handle, exp.vm_buildings_json) || [];
   let selected = -1;
@@ -696,7 +699,7 @@ async function main() {
         const box = $("go-results");
         box.innerHTML = "";
         const hits = sortBuildings(buildings)
-          .filter((b) => b.i !== go.to && String(b.name).toLowerCase().includes(q))
+          .filter((b) => b.i !== go.to && `${b.name}; ${footprints[b.i]?.aliases || ""}`.toLowerCase().includes(q))
           .slice(0, 6);
         if (!hits.length) box.innerHTML = `<p class="muted">No building matches. Tap a spot on the map.</p>`;
         for (const b of hits) {
@@ -819,7 +822,7 @@ async function main() {
       ? exp.vm_route_from_point(handle, routeStart.x, routeStart.z, routeTo)
       : exp.vm_route(handle, routeFrom, routeTo));
     const pts = rc > 0 ? readRoutePoints(exp, handle) : [];
-    renderer.setRoute(routeRibbon(pts, walkHeightAt));
+    renderer.setRoute(routeRibbon(pts, heightAt, levels.profile));
     invalidate();
     const info = readRouteInfo(exp, handle);
     const steps = readJson(exp, handle, exp.vm_route_steps_json) || [];
@@ -1249,6 +1252,10 @@ async function main() {
 
   /** Camera from Blood, raised onto the terrain under its target. */
   function currentCamera() {
+    if (window.__vuFreeCamera) {
+      const { w, h } = cssSize();
+      return renderer.camera(...window.__vuFreeCamera, w / Math.max(1, h));
+    }
     const vp = readViewProj(exp, handle);
     const eye = readCameraEye(exp, handle);
     if (!vp || !eye) return null;
@@ -1298,6 +1305,9 @@ async function main() {
   };
   window.__vuAdvance = (dt) => { life.tick(dt, hourNow); window.__vuSimDebug = life.debugActors(hourNow); };
   window.__vuHeightAt = heightAt;
+  window.__vuWalkHeightAt = levels.walkAt;
+  // Capture hook: free camera [eye, target, fov] in absolute coordinates.
+  window.__vuFreeCamera = null;
 
   let lastSunSync = 0;
   function frame(now) {
