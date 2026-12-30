@@ -115,6 +115,10 @@ def walk_network(campus):
             if x.get("drawn_by") == "site.js":
                 f = x["pts"]
                 parts.append(LineString(list(zip(f[::2], f[1::2]))).buffer(2.5))
+    # The station tunnel, ramps and platforms are drawn by web/station_site.js.
+    if SITES.exists():
+        for f in (json.loads(SITES.read_text()).get("station") or {}).get("walks", []):
+            parts.append(LineString(list(zip(f[::2], f[1::2]))).buffer(2.5))
     return unary_union([p for p in parts if not p.is_empty]) if parts else LineString()
 
 

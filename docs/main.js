@@ -11,15 +11,15 @@ import {
   readRouteInfo,
   readSunPosition,
   asI32,
-} from "./glue.js?v=a6b0455-20261230222941";
-import { createRenderer } from "./gl.js?v=a6b0455-20261230222941";
-import { createCampusLife } from "./sim.js?v=a6b0455-20261230222941";
-import { prepareMesh, prepareTerrain, sampleTerrain } from "./terrain.js?v=a6b0455-20261230222941";
-import { addSites, createSiteLevels, gradeSites, siteTrees, stationDeckAt } from "./site.js?v=a6b0455-20261230222941";
-import { addCrossings, signalPlan } from "./crossings.js?v=a6b0455-20261230222941";
-import { createTapTracker, formatRoute, geoToWorld, groundHit, isOnCampus, routeRibbon } from "./nav.js?v=a6b0455-20261230222941";
-import { kindFromParam, startWeather, weatherIcon } from "./weather.js?v=a6b0455-20261230222941";
-import { areaLens, initAreas } from "./areas.js?v=a6b0455-20261230222941";
+} from "./glue.js?v=2c22ce3-20261230222954";
+import { createRenderer } from "./gl.js?v=2c22ce3-20261230222954";
+import { createCampusLife } from "./sim.js?v=2c22ce3-20261230222954";
+import { prepareMesh, prepareTerrain, sampleTerrain } from "./terrain.js?v=2c22ce3-20261230222954";
+import { addSites, createSiteLevels, gradeSites, settleActors, siteTrees, stationDeckAt } from "./site.js?v=2c22ce3-20261230222954";
+import { addCrossings, signalPlan } from "./crossings.js?v=2c22ce3-20261230222954";
+import { createTapTracker, formatRoute, geoToWorld, groundHit, isOnCampus, routeRibbon } from "./nav.js?v=2c22ce3-20261230222954";
+import { kindFromParam, startWeather, weatherIcon } from "./weather.js?v=2c22ce3-20261230222954";
+import { areaLens, initAreas } from "./areas.js?v=2c22ce3-20261230222954";
 
 const NY_TZ = "America/New_York";
 
@@ -207,8 +207,8 @@ function labelBudget(camDist) {
 
 async function main() {
   status("");
-  const exp = await loadBlood(new URL("villanova_map.wasm?v=a6b0455-20261230222941", import.meta.url).href);
-  const campusRes = await fetch(new URL("data/campus.min.json?v=a6b0455-20261230222941", import.meta.url).href);
+  const exp = await loadBlood(new URL("villanova_map.wasm?v=2c22ce3-20261230222954", import.meta.url).href);
+  const campusRes = await fetch(new URL("data/campus.min.json?v=2c22ce3-20261230222954", import.meta.url).href);
   const campusText = await campusRes.text();
   const handle = callLoad(exp, campusText);
   if (!handle || handle === 0n) {
@@ -240,7 +240,7 @@ async function main() {
   const footprints = campusData.buildings || [];
   const loadJson = async (name) => {
     try {
-      const res = await fetch(new URL(`data/${name}?v=a6b0455-20261230222941`, import.meta.url).href);
+      const res = await fetch(new URL(`data/${name}?v=2c22ce3-20261230222954`, import.meta.url).href);
       return res.ok ? await res.json() : null;
     } catch (err) {
       console.warn(`${name} skipped`, err);
@@ -1565,7 +1565,7 @@ async function main() {
 
   function renderFrame(cam, dt, opts) {
     if (!window.__vuSimFrozen) life.tick(dt, hourNow);
-    renderer.setActors(opts?.noActors ? new Float32Array(0) : life.instances(hourNow));
+    renderer.setActors(opts?.noActors ? new Float32Array(0) : settleActors(terrain, life.instances(hourNow)));
     renderer.setSignalTime(life.signalTime());
     window.__vuSimMoving = life.movingCount(hourNow);
     window.__vuSimDebug = life.debugActors(hourNow);

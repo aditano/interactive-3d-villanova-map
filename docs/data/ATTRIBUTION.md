@@ -142,10 +142,3 @@ that project's `src/life.js`, `src/roads.js`, `src/traffic.js` and `src/height-r
 ## Realism (desktop)
 Full-quality desktop draws HDRI reflections on glass and water, fine roughness variation and
 extra terrain relief. The phone and low tiers skip those effects.
-
-## Off-campus context
-
-Houses just outside the campus boundary come from
-[Microsoft Global ML Building Footprints](https://github.com/microsoft/GlobalMLBuildingFootprints)
-(ODbL 1.0). Their heights and the trees added around campus are derived from the public
-USGS 3DEP 2015 Delaware Valley lidar survey.

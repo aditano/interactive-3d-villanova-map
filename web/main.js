@@ -15,7 +15,7 @@ import {
 import { createRenderer } from "./gl.js";
 import { createCampusLife } from "./sim.js";
 import { prepareMesh, prepareTerrain, sampleTerrain } from "./terrain.js";
-import { addSites, createSiteLevels, gradeSites, siteTrees, stationDeckAt } from "./site.js";
+import { addSites, createSiteLevels, gradeSites, settleActors, siteTrees, stationDeckAt } from "./site.js";
 import { addCrossings, signalPlan } from "./crossings.js";
 import { createTapTracker, formatRoute, geoToWorld, groundHit, isOnCampus, routeRibbon } from "./nav.js";
 import { kindFromParam, startWeather, weatherIcon } from "./weather.js";
@@ -1565,7 +1565,7 @@ async function main() {
 
   function renderFrame(cam, dt, opts) {
     if (!window.__vuSimFrozen) life.tick(dt, hourNow);
-    renderer.setActors(opts?.noActors ? new Float32Array(0) : life.instances(hourNow));
+    renderer.setActors(opts?.noActors ? new Float32Array(0) : settleActors(terrain, life.instances(hourNow)));
     renderer.setSignalTime(life.signalTime());
     window.__vuSimMoving = life.movingCount(hourNow);
     window.__vuSimDebug = life.debugActors(hourNow);

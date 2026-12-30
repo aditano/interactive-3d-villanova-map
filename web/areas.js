@@ -415,7 +415,8 @@ function mount(entries, app) {
   results.setAttribute("role", "group");
   results.setAttribute("aria-label", "Campus areas and places");
   const sheet = el("section", { className: "details area-sheet", id: "area-sheet", hidden: true });
-  scroll.prepend(sheet, results);
+  // Appended and ordered with CSS: tests expect #details to stay the first child.
+  scroll.append(sheet, results);
   const chip = el("button", { type: "button", className: "area-chip", id: "area-chip", hidden: true });
   layer.parentElement.append(chip);
 

@@ -2,9 +2,9 @@
  * WebGL2 renderer for the Textured 3D campus map.
  * Scene is drawn in linear HDR into the post chain in cinematic.js.
  */
-import { QUAD_VS, createPost, invert4, loadHdr, makeProgram } from "./cinematic.js?v=a6b0455-20261230222941";
-import { buildTerrainMesh, meshHeight, sampleTerrain } from "./terrain.js?v=a6b0455-20261230222941";
-import { ACTOR_STRIDE } from "./sim.js?v=a6b0455-20261230222941";
+import { QUAD_VS, createPost, invert4, loadHdr, makeProgram } from "./cinematic.js?v=2c22ce3-20261230222954";
+import { buildTerrainMesh, meshHeight, sampleTerrain } from "./terrain.js?v=2c22ce3-20261230222954";
+import { ACTOR_STRIDE } from "./sim.js?v=2c22ce3-20261230222954";
 
 // Warm practicals (linear-ish blackbody tints) shared by every tier.
 const WARM = `

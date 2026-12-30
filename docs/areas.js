@@ -381,7 +381,7 @@ function el(tag, props = {}, ...kids) {
 export async function initAreas(app) {
   let doc;
   try {
-    const res = await fetch(new URL("data/areas.json?v=a6b0455-20261230222941", import.meta.url).href);
+    const res = await fetch(new URL("data/areas.json?v=2c22ce3-20261230222954", import.meta.url).href);
     doc = res.ok ? await res.json() : null;
   } catch { doc = null; }
   const entries = buildEntries(doc, app.buildings);
@@ -415,7 +415,8 @@ function mount(entries, app) {
   results.setAttribute("role", "group");
   results.setAttribute("aria-label", "Campus areas and places");
   const sheet = el("section", { className: "details area-sheet", id: "area-sheet", hidden: true });
-  scroll.prepend(sheet, results);
+  // Appended and ordered with CSS: tests expect #details to stay the first child.
+  scroll.append(sheet, results);
   const chip = el("button", { type: "button", className: "area-chip", id: "area-chip", hidden: true });
   layer.parentElement.append(chip);
 
