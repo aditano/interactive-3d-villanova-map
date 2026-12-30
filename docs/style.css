@@ -23,22 +23,27 @@ html, body {
   overflow: hidden;
   color: var(--ink);
   font-family: var(--font);
-  background:
-    radial-gradient(1200px 700px at 12% -10%, rgba(183, 201, 184, 0.55), transparent 60%),
-    radial-gradient(900px 600px at 100% 0%, rgba(196, 163, 90, 0.18), transparent 55%),
-    linear-gradient(165deg, #e4eee8 0%, #eef2e8 42%, #dfe8df 100%);
+  /* Map-matching fill so Safari toolbar overscan is never white. */
+  background-color: #8fb088;
+  background: #8fb088;
 }
 
 body {
+  height: 100%;
   height: 100dvh;
+  max-height: 100%;
   max-height: 100dvh;
 }
 
 .shell {
+  /* UI chrome uses the dynamic viewport + safe-area so controls clear toolbars. */
+  height: 100%;
   height: 100dvh;
+  max-height: 100%;
   max-height: 100dvh;
   overflow: hidden;
   position: relative;
+  z-index: 1; /* keep chrome above the fixed, lvh-sized stage */
 }
 
 .top {
@@ -125,23 +130,34 @@ h1 {
 }
 
 .stage {
-  position: absolute;
+  /* Paint under Safari/Duo toolbars via the large viewport; UI stays on dvh. */
+  position: fixed;
   inset: 0;
-  min-height: 0;
+  width: 100%;
   height: 100%;
+  height: 100vh;
+  height: 100lvh;
+  min-height: 100%;
+  min-height: 100vh;
+  min-height: 100lvh;
   border-radius: 0;
   overflow: hidden;
   box-shadow: none;
   border: 0;
+  z-index: 0;
+  background-color: #8fb088;
   background: linear-gradient(180deg, #c5d4b8, #a8c49a 45%, #8fb088);
 }
 
 #view {
+  position: absolute;
+  inset: 0;
   width: 100%;
   height: 100%;
   display: block;
   touch-action: none;
   cursor: grab;
+  background-color: #8fb088;
 }
 
 #view:active { cursor: grabbing; }

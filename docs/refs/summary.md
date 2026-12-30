@@ -110,7 +110,7 @@ Former Augustinian seminary (1962) between the West Campus apartments and Garey 
 
 ### Saint Augustine Center for the Liberal Arts (SAC)
 
-Academic building south of the rail line next to the law school. Added in fix6 from OSM relation/1474025 with both courtyards open as multi-wing boxes. Height 16 m from fourth-floor room numbers — UNVERIFIED eave. Flat stone roofs; no Street View coverage at the building (Maps UI 2026-12-30). SAC Lot garage (OSM way/23547151) sits immediately southeast.
+Academic building south of the rail line next to the law school. Added in fix6 from OSM relation/1474025 with both courtyards open as multi-wing boxes. Height 16 m from fourth-floor room numbers — UNVERIFIED eave. Flat stone roofs; Street View not checked. SAC Lot garage (OSM way/23547151) sits immediately southeast.
 
 **Model from:** OpenStreetMap relation/1474025; DVRPC 2025 ortho (PASDA)
 

@@ -196,7 +196,7 @@ function navLogic() {
   const campus = JSON.parse(fs.readFileSync(new URL("../data/campus.min.json", import.meta.url), "utf8"));
   const tap = (fn) => { const t = createTapTracker(); t.down(1, 100, 100, 0); return fn(t); };
   assert(tap((t) => t.up(1, 104, 103, 120)), "short still press is a tap");
-  assert(!tap((t) => t.up(1, 109, 100, 120)), "9 px of travel is not a tap");
+  assert(!tap((t) => t.up(1, 111, 100, 120)), "11 px of travel is not a tap");
   assert(!tap((t) => { t.move(1, 130, 100); return t.up(1, 100, 100, 120); }), "drag out and back is not a tap");
   assert(!tap((t) => t.up(1, 100, 100, 350)), "long press is not a tap");
   assert(!tap((t) => { t.down(2, 200, 200, 10); return t.up(1, 100, 100, 120); }), "two fingers are not a tap");

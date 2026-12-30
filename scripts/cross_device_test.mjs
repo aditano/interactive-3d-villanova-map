@@ -271,11 +271,14 @@ async function uiSearchFilter(page) {
   checks.push(ok("search-no-results", none === 0, `count=${none}`));
   await page.locator("#search").fill("");
   await page.waitForTimeout(150);
-  await page.locator("#category").selectOption({ label: "Library" });
+  // Category select was removed in the PR #9 menu simplification; filter via search.
+  await page.locator("#search").fill("Library");
   await page.waitForTimeout(200);
   const lib = await page.locator(".b-item").count();
-  checks.push(ok("category-library", lib >= 1 && lib <= 8, `count=${lib}`));
-  await page.locator("#category").selectOption({ label: "All" });
+  const libNames = await page.locator(".b-item").allTextContents();
+  const allLib = libNames.every((t) => /library|falvey|maggitti/i.test(t));
+  checks.push(ok("category-library", lib >= 1 && lib <= 8 && allLib, `count=${lib} names=${libNames.join("|")}`));
+  await page.locator("#search").fill("");
   await page.waitForTimeout(100);
   return checks;
 }
@@ -300,8 +303,8 @@ async function uiRouteFlow(page) {
     checks.push(ok("route-options", false, "missing Tolentine/Falvey"));
     return checks;
   }
-  await page.locator("#route-from").selectOption({ label: tol.trim() });
-  await page.locator("#route-to").selectOption({ label: fal.trim() });
+  await selectRouteByName(page, "#route-from", tol);
+  await selectRouteByName(page, "#route-to", fal);
   await page.waitForTimeout(700);
   const routeText = await page.locator("#route").innerText();
   checks.push(ok("route-computed", /Walking route|m ·/i.test(routeText), routeText.slice(0, 80)));
@@ -318,7 +321,6 @@ async function uiRouteFlow(page) {
 async function selectBuildingByName(page, name) {
   await ensureSheetExpanded(page);
   await page.locator("#search").fill("");
-  await page.locator("#category").selectOption({ label: "All" }).catch(() => {});
   // Scroll + click in-page — Playwright scrollIntoViewIfNeeded can hang for tens of
   // seconds on nested panel scrollers above an animating WebGL canvas.
   await page.evaluate((want) => {
@@ -342,7 +344,6 @@ async function clearSelectionState(page) {
   await page.waitForTimeout(120);
   await ensureSheetExpanded(page);
   await page.locator("#search").fill("");
-  await page.locator("#category").selectOption({ label: "All" });
   const clear = page.locator("#clear-route");
   if (await clear.isVisible().catch(() => false)) {
     await clear.click({ noWaitAfter: true }).catch(() => {});
@@ -525,11 +526,12 @@ async function panelScrollCollapse(page) {
   return checks;
 }
 
-/** Assert search/category/From/To/clear are visible & sized in idle, selected, and route states. */
+/** Assert search/From/To/clear are visible & sized in idle, selected, and route states. */
 async function controlsReachableEveryState(page) {
   const checks = [];
   const probe = async (label) => page.evaluate((state) => {
-    const ids = ["search", "category", "route-from", "route-to", "clear-route"];
+    // #category was removed in the PR #9 menu simplification; search is the filter UI.
+    const ids = ["search", "route-from", "route-to", "clear-route"];
     const missing = [];
     for (const id of ids) {
       const el = document.getElementById(id);
@@ -563,14 +565,28 @@ async function controlsReachableEveryState(page) {
   const tol = fromOpts.find((t) => /Tolentine/i.test(t));
   const fal = toOpts.find((t) => /Falvey Memorial/i.test(t));
   if (tol && fal) {
-    await page.locator("#route-from").selectOption({ label: tol.trim() });
-    await page.locator("#route-to").selectOption({ label: fal.trim() });
+    await selectRouteByName(page, "#route-from", tol);
+    await selectRouteByName(page, "#route-to", fal);
     await page.waitForTimeout(500);
   }
   const routeProbe = await probe("route");
   checks.push(ok("controls-reachable-route", routeProbe.pass, routeProbe.detail));
   await page.locator("#clear-route").click({ noWaitAfter: true }).catch(() => {});
   return checks;
+}
+
+async function selectRouteByName(page, sel, name) {
+  await ensureSheetExpanded(page);
+  // Prefer value over label — Playwright label match can hang when the sheet
+  // scroller/WebGL canvas contend on WebKit and after long desktop runs.
+  const value = await page.evaluate(({ sel: s, want }) => {
+    const el = document.querySelector(s);
+    if (!el) return null;
+    const opt = [...el.options].find((o) => (o.textContent || "").trim() === want);
+    return opt ? opt.value : null;
+  }, { sel, want: name.trim() });
+  if (value == null) throw new Error(`no option ${name} in ${sel}`);
+  await page.locator(sel).selectOption({ value }, { timeout: 8000 });
 }
 
 async function randomRoutes(page, n = 12) {
@@ -585,17 +601,22 @@ async function randomRoutes(page, n = 12) {
     const a = usable[Math.floor(Math.random() * usable.length)];
     let b = usable[Math.floor(Math.random() * usable.length)];
     if (a === b) b = usable[(usable.indexOf(a) + 1) % usable.length];
-    await page.locator("#route-from").selectOption({ label: a });
-    await page.locator("#route-to").selectOption({ label: b });
-    await page.waitForTimeout(450);
-    const text = await page.locator("#route").innerText();
-    if (/Walking route/i.test(text) && /\d+\s*m/i.test(text)) okCount++;
-    else {
+    try {
+      await selectRouteByName(page, "#route-from", a);
+      await selectRouteByName(page, "#route-to", b);
+      await page.waitForTimeout(450);
+      const text = await page.locator("#route").innerText();
+      if (/Walking route/i.test(text) && /\d+\s*m/i.test(text)) okCount++;
+      else {
+        failCount++;
+        fails.push(`${a}→${b}: ${text.slice(0, 40)}`);
+      }
+    } catch (e) {
       failCount++;
-      fails.push(`${a}→${b}: ${text.slice(0, 40)}`);
+      fails.push(`${a}→${b}: ${String(e.message || e).slice(0, 60)}`);
     }
   }
-  await page.evaluate(() => document.getElementById("clear-route")?.click());
+  await page.evaluate(() => document.getElementById("clear-route")?.click()).catch(() => {});
   return ok("random-routes", failCount === 0, `ok=${okCount} fail=${failCount} ${fails.slice(0, 3).join("; ")}`);
 }
 
@@ -746,9 +767,15 @@ async function runDesktop(browserType, engineName, width, height) {
   checks.push(ok("load-no-console-errors", softConsole.length === 0, softConsole.slice(0, 3).join(" | ")));
   checks.push(ok("load-no-failed-requests", failedReqs.length === 0, failedReqs.slice(0, 3).join(" | ")));
 
-  const step = async (label, fn) => {
+  const step = async (label, fn, limitMs = 90000) => {
     const t0 = Date.now();
-    const out = await fn();
+    const out = await Promise.race([
+      fn(),
+      new Promise((_, rej) => setTimeout(
+        () => rej(new Error(`step ${label} timed out after ${limitMs}ms`)),
+        limitMs,
+      )),
+    ]);
     if (process.env.QUICK === "1") console.log(`  ${label} ${Date.now() - t0}ms`);
     return out;
   };

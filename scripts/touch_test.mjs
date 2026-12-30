@@ -121,8 +121,43 @@ try {
   check((await selected()) < 0, "pinch does not select");
 
   check(await selectByTap(), "tap on a building selects it");
-  check(await sheetOpen(), "tap opens the bottom sheet");
+  check(await sheetOpen(), "tap on a building opens the bottom sheet");
+
+  // One-finger orbit: horizontal drag changes yaw (view matrix).
+  await reset();
+  const orbitBefore = await page.evaluate(() => window.__vuViewProj.join());
+  p = await onField();
+  await drag(p, { x: p.x + 80, y: p.y }, 8);
+  // Drain a bit of inertia / settle.
+  for (let i = 0; i < 8; i++) {
+    await page.evaluate(() => window.__vuTickCameraMotion?.(performance.now(), 0.016));
+    await page.evaluate(() => window.__vuStep(0.016, { still: true }));
+  }
+  check(orbitBefore !== (await page.evaluate(() => window.__vuViewProj.join())), "one-finger drag orbits the camera");
+  check((await selected()) < 0, "one-finger orbit does not select");
+
+  // Tap-to-focus: ground tap moves the look-at toward the tapped spot.
+  await reset();
+  await page.evaluate(([x, z]) => window.__vuCameraPose(x, z, 0.2, 1.0, 260), [B.cx, B.cz + 80]);
+  await settle();
+  const focusField = await onField();
+  const beforeFocus = await page.evaluate(() => window.__vuOrbitPose());
+  await tap(focusField);
+  for (let i = 0; i < 30; i++) {
+    await page.evaluate(() => {
+      const now = performance.now();
+      window.__vuTickCameraMotion?.(now, 0.016);
+      window.__vuStep(0.016, { still: true });
+    });
+  }
+  const afterFocus = await page.evaluate(() => window.__vuOrbitPose());
+  const focusDelta = Math.hypot(afterFocus.tx - beforeFocus.tx, afterFocus.tz - beforeFocus.tz);
+  const towardField = Math.hypot(afterFocus.tx - FIELD.x, afterFocus.tz - FIELD.z)
+    < Math.hypot(beforeFocus.tx - FIELD.x, beforeFocus.tz - FIELD.z) - 4;
+  check(focusDelta > 8 && towardField, `tap on ground moves focus toward tap (Δ=${focusDelta.toFixed(1)})`);
+
   // Frame the field in the strip of map left above the open sheet.
+  await selectByTap();
   await page.evaluate(([x, z]) => window.__vuCameraPose(x, z + 60, 0, 1.0, 220), [FIELD.x, FIELD.z]);
   const field = await onField();
   const onMap = await page.evaluate(({ x, y }) => document.elementFromPoint(x, y)?.id, field);
