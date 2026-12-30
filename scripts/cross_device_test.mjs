@@ -118,75 +118,92 @@ async function canvasPixels(page) {
   }));
 }
 
-async function viewProjSnapshot(page) {
+async function cameraSnapshot(page) {
   return page.evaluate(() => {
-    // Force a frame and read camera by sampling status of selection + canvas size.
-    const c = document.getElementById("view");
-    return { w: c?.width || 0, h: c?.height || 0, cssW: c?.clientWidth || 0, cssH: c?.clientHeight || 0 };
+    const vp = window.__vuViewProj;
+    if (!Array.isArray(vp) || vp.length < 16) return null;
+    return vp.slice(0, 16);
   });
+}
+
+function cameraChanged(a, b, eps = 1e-4) {
+  if (!a || !b || a.length !== b.length) return false;
+  let sum = 0;
+  for (let i = 0; i < a.length; i++) sum += Math.abs(a[i] - b[i]);
+  return sum > eps;
+}
+
+async function waitForCamera(page) {
+  await page.waitForFunction(() => Array.isArray(window.__vuViewProj) && window.__vuViewProj.length >= 16, null, { timeout: 10000 });
 }
 
 async function mouseOrbit(page) {
   const box = await page.locator("#view").boundingBox();
-  if (!box) return false;
+  if (!box) return { pass: false, detail: "no canvas" };
+  await waitForCamera(page);
   const x = box.x + box.width * 0.5;
   const y = box.y + box.height * 0.4;
-  const before = await viewProjSnapshot(page);
+  const before = await cameraSnapshot(page);
+  // Few steps — software GL is slow and multi-step drags can stall for tens of seconds.
   await page.mouse.move(x, y);
   await page.mouse.down();
-  await page.mouse.move(x + 80, y + 20, { steps: 8 });
+  await page.mouse.move(x + 80, y + 20, { steps: 2 });
   await page.mouse.up();
-  await page.waitForTimeout(100);
-  const after = await viewProjSnapshot(page);
-  return before.cssW === after.cssW; // orbit shouldn't break canvas
+  await page.waitForTimeout(80);
+  const after = await cameraSnapshot(page);
+  return { pass: cameraChanged(before, after), detail: cameraChanged(before, after) ? "viewProj changed" : "viewProj unchanged" };
 }
 
 async function mousePan(page) {
   const box = await page.locator("#view").boundingBox();
-  if (!box) return false;
+  if (!box) return { pass: false, detail: "no canvas" };
+  await waitForCamera(page);
   const x = box.x + box.width * 0.5;
   const y = box.y + box.height * 0.4;
+  const before = await cameraSnapshot(page);
   await page.mouse.move(x, y);
   await page.keyboard.down("Shift");
   await page.mouse.down();
-  await page.mouse.move(x - 60, y + 40, { steps: 6 });
+  await page.mouse.move(x - 60, y + 40, { steps: 2 });
   await page.mouse.up();
   await page.keyboard.up("Shift");
-  return true;
+  await page.waitForTimeout(80);
+  const after = await cameraSnapshot(page);
+  return { pass: cameraChanged(before, after), detail: cameraChanged(before, after) ? "viewProj changed" : "viewProj unchanged" };
 }
 
 async function mouseWheel(page) {
   const box = await page.locator("#view").boundingBox();
-  if (!box) return false;
+  if (!box) return { pass: false, detail: "no canvas" };
+  await waitForCamera(page);
+  const before = await cameraSnapshot(page);
   await page.mouse.move(box.x + box.width * 0.5, box.y + box.height * 0.4);
   await page.mouse.wheel(0, 400);
-  await page.waitForTimeout(50);
-  await page.mouse.wheel(0, -200);
-  return true;
+  await page.waitForTimeout(120);
+  const after = await cameraSnapshot(page);
+  return { pass: cameraChanged(before, after), detail: cameraChanged(before, after) ? "viewProj changed" : "viewProj unchanged" };
 }
 
 async function dragDoesNotSelect(page) {
-  // Clear selection first via empty click corner, then drag.
   const box = await page.locator("#view").boundingBox();
-  if (!box) return false;
+  if (!box) return { pass: false, detail: "no canvas" };
   await page.mouse.click(box.x + 8, box.y + 8);
-  await page.waitForTimeout(100);
-  const before = await page.locator("#details h2").count();
+  await page.waitForTimeout(150);
+  const beforeSel = await page.evaluate(() => window.__vuSelectedId);
   await page.mouse.move(box.x + box.width * 0.3, box.y + box.height * 0.3);
   await page.mouse.down();
   await page.mouse.move(box.x + box.width * 0.3 + 100, box.y + box.height * 0.3 + 40, { steps: 10 });
   await page.mouse.up();
-  await page.waitForTimeout(100);
-  // Should not have selected a building from a long drag.
+  await page.waitForTimeout(150);
+  const afterSel = await page.evaluate(() => window.__vuSelectedId);
   const h2 = await page.locator("#details h2").count();
-  const muted = await page.locator("#details .muted").count();
-  return before === 0 ? (h2 === 0 || muted > 0) : true;
+  const pass = (beforeSel == null || beforeSel < 0) ? (afterSel == null || afterSel < 0) && h2 === 0 : afterSel === beforeSel;
+  return { pass, detail: `before=${beforeSel} after=${afterSel} h2=${h2}` };
 }
 
 async function clickBuildingInScene(page) {
   // Focus church via list so it is centered, deselect, then click canvas center.
-  const church = page.locator(".b-item", { hasText: "St. Thomas of Villanova Church" }).first();
-  await church.click();
+  await selectBuildingByName(page, "St. Thomas of Villanova Church");
   await page.waitForTimeout(500);
   const named = await page.locator("#details h2").textContent();
   if (!/Villanova Church/i.test(named || "")) return { pass: false, detail: `list select failed: ${named}` };
@@ -206,40 +223,43 @@ async function clickBuildingInScene(page) {
 async function uiSearchFilter(page) {
   const checks = [];
   await clearSelectionState(page);
-  // Ensure category is visible (hidden while has-selection on phone).
-  await page.evaluate(() => {
-    document.getElementById("panel")?.classList.remove("has-selection", "has-route");
-  });
-  await page.fill("#search", "Falvey");
+  await page.locator("#search").fill("Falvey");
   await page.waitForTimeout(200);
   const falveyCount = await page.locator(".b-item").count();
   checks.push(ok("search-falvey", falveyCount >= 1 && falveyCount <= 5, `count=${falveyCount}`));
-  await page.fill("#search", "zzznomatch999");
+  await page.locator("#search").fill("Maggitti");
+  await page.waitForTimeout(200);
+  const magCount = await page.locator(".b-item").count();
+  checks.push(ok("search-maggitti", magCount >= 1 && magCount <= 3, `count=${magCount}`));
+  const labels = await page.locator(".map-label").count();
+  checks.push(ok("map-labels-present", labels >= 1, `labels=${labels}`));
+  await page.locator("#search").fill("zzznomatch999");
   await page.waitForTimeout(200);
   const none = await page.locator(".b-item").count();
   checks.push(ok("search-no-results", none === 0, `count=${none}`));
-  await page.fill("#search", "");
+  await page.locator("#search").fill("");
   await page.waitForTimeout(150);
-  await setSelectByLabel(page, "#category", "Library");
+  await page.locator("#category").selectOption({ label: "Library" });
   await page.waitForTimeout(200);
   const lib = await page.locator(".b-item").count();
   checks.push(ok("category-library", lib >= 1 && lib <= 8, `count=${lib}`));
-  await setSelectByLabel(page, "#category", "All");
+  await page.locator("#category").selectOption({ label: "All" });
   await page.waitForTimeout(100);
   return checks;
+}
+
+async function ensureSheetExpanded(page) {
+  const collapsed = await page.locator("#panel.collapsed").count();
+  if (collapsed) {
+    await page.evaluate(() => document.getElementById("sheet-toggle")?.click());
+    await page.waitForTimeout(200);
+  }
 }
 
 async function uiRouteFlow(page) {
   const checks = [];
   await clearSelectionState(page);
-  await page.evaluate(() => {
-    const panel = document.getElementById("panel");
-    if (panel?.classList.contains("collapsed")) {
-      document.getElementById("sheet-toggle")?.click();
-    }
-    const scroll = document.querySelector(".panel-scroll");
-    if (scroll) scroll.scrollTop = 0;
-  });
+  await ensureSheetExpanded(page);
   const fromOpts = await page.locator("#route-from option").allTextContents();
   const toOpts = await page.locator("#route-to option").allTextContents();
   const tol = fromOpts.find((t) => /Tolentine/i.test(t));
@@ -248,27 +268,15 @@ async function uiRouteFlow(page) {
     checks.push(ok("route-options", false, "missing Tolentine/Falvey"));
     return checks;
   }
-  // Phone idle CSS hides route selects — set via DOM events.
-  await setSelectByLabel(page, "#route-from", tol.trim());
-  await setSelectByLabel(page, "#route-to", fal.trim());
+  await page.locator("#route-from").selectOption({ label: tol.trim() });
+  await page.locator("#route-to").selectOption({ label: fal.trim() });
   await page.waitForTimeout(700);
-  await page.locator("#route").evaluate((el) => el.scrollIntoView({ block: "nearest" })).catch(() => {});
   const routeText = await page.locator("#route").innerText();
   checks.push(ok("route-computed", /Walking route|m ·/i.test(routeText), routeText.slice(0, 80)));
   checks.push(ok("route-steps-visible", /Head out|Arrive|Turn/i.test(routeText)));
   const collapsed = await page.locator("#details.collapsed").count();
   checks.push(ok("details-collapsed-on-route", collapsed === 1));
-  await page.evaluate(() => {
-    const clear = document.getElementById("clear-route");
-    if (clear && getComputedStyle(clear).display !== "none") clear.click();
-    else {
-      const from = document.getElementById("route-from");
-      const to = document.getElementById("route-to");
-      if (from) from.value = "-1";
-      if (to) to.value = "-1";
-      from?.dispatchEvent(new Event("change", { bubbles: true }));
-    }
-  });
+  await page.evaluate(() => document.getElementById("clear-route")?.click());
   await page.waitForTimeout(300);
   const cleared = await page.locator("#route").innerText();
   checks.push(ok("clear-route", cleared.trim() === "" || !/Walking route/i.test(cleared)));
@@ -276,74 +284,54 @@ async function uiRouteFlow(page) {
 }
 
 async function selectBuildingByName(page, name) {
-  const clicked = await page.evaluate((n) => {
-    const btn = [...document.querySelectorAll(".b-item")].find((b) => b.textContent.includes(n));
-    if (!btn) return false;
-    btn.scrollIntoView({ block: "nearest" });
-    btn.click();
+  await ensureSheetExpanded(page);
+  await page.locator("#search").fill("");
+  await page.locator("#category").selectOption({ label: "All" }).catch(() => {});
+  // Scroll + click in-page — Playwright scrollIntoViewIfNeeded can hang for tens of
+  // seconds on nested panel scrollers above an animating WebGL canvas.
+  await page.evaluate((want) => {
     const scroll = document.querySelector(".panel-scroll");
+    const btn = [...document.querySelectorAll(".b-item")].find((b) =>
+      (b.textContent || "").includes(want),
+    );
+    if (btn) {
+      btn.scrollIntoView({ block: "nearest", inline: "nearest" });
+      btn.click();
+    }
     if (scroll) scroll.scrollTop = 0;
-    return true;
   }, name);
-  await page.waitForTimeout(280);
-  return clicked;
-}
-
-/** Set a <select> by option label even when CSS hides it (phone idle route block). */
-async function setSelectByLabel(page, selector, label) {
-  return page.evaluate(({ selector: sel, label: lab }) => {
-    const el = document.querySelector(sel);
-    if (!el) return false;
-    const opt = [...el.options].find((o) => o.textContent.trim() === lab.trim());
-    if (!opt) return false;
-    el.value = opt.value;
-    el.dispatchEvent(new Event("change", { bubbles: true }));
-    return true;
-  }, { selector, label });
+  await page.waitForTimeout(350);
+  return true;
 }
 
 async function clearSelectionState(page) {
-  await page.evaluate(() => {
-    const search = document.getElementById("search");
-    if (search) {
-      search.value = "";
-      search.dispatchEvent(new Event("input", { bubbles: true }));
-    }
-    const cat = document.getElementById("category");
-    if (cat) {
-      cat.value = "All";
-      cat.dispatchEvent(new Event("change", { bubbles: true }));
-    }
-    const from = document.getElementById("route-from");
-    const to = document.getElementById("route-to");
-    if (from) from.value = "-1";
-    if (to) to.value = "-1";
-    from?.dispatchEvent(new Event("change", { bubbles: true }));
-    // Corner-deselect via canvas pointer is handled by callers when needed.
-    document.getElementById("panel")?.classList.remove("has-selection", "has-route");
-    const scroll = document.querySelector(".panel-scroll");
-    if (scroll) scroll.scrollTop = 0;
-  });
+  await ensureSheetExpanded(page);
+  const box = await page.locator("#view").boundingBox();
+  if (box) {
+    await page.mouse.click(box.x + 8, box.y + 8);
+    await page.waitForTimeout(120);
+  }
+  await page.locator("#search").fill("");
+  await page.locator("#category").selectOption({ label: "All" });
+  const clear = page.locator("#clear-route");
+  if (await clear.isVisible().catch(() => false)) {
+    await clear.click({ noWaitAfter: true }).catch(() => {});
+  } else {
+    await page.locator("#route-from").selectOption({ value: "-1" }).catch(() => {});
+    await page.locator("#route-to").selectOption({ value: "-1" }).catch(() => {});
+  }
+  await page.locator(".panel-scroll").evaluate((el) => { el.scrollTop = 0; }).catch(() => {});
   await page.waitForTimeout(200);
 }
 
 async function clickDetailAction(page, id) {
-  return page.evaluate((buttonId) => {
+  await ensureSheetExpanded(page);
+  await page.evaluate((buttonId) => {
     const scroll = document.querySelector(".panel-scroll");
     if (scroll) scroll.scrollTop = 0;
-    const btn = document.getElementById(buttonId);
-    if (!btn) return false;
-    btn.scrollIntoView({ block: "nearest" });
-    const r = btn.getBoundingClientRect();
-    const top = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2);
-    if (top !== btn && !btn.contains(top)) {
-      // Still invoke the control — layout may clip in some landscape harnesses.
-      btn.click();
-      return "click-fallback";
-    }
-    btn.click();
-    return "hit";
+    document.getElementById(buttonId)?.click();
   }, id);
+  return true;
 }
 
 async function routeFromToButtons(page) {
@@ -353,46 +341,21 @@ async function routeFromToButtons(page) {
   const fal = fromOpts.find((t) => /Falvey Memorial/i.test(t))?.trim();
   if (!tol || !fal) return ok("route-from-to-buttons", false, "missing options");
 
-  let usedButtons = false;
   await selectBuildingByName(page, "Tolentine Hall");
-  const fromHit = await clickDetailAction(page, "use-from");
-  if (fromHit) {
-    usedButtons = true;
-    await page.waitForTimeout(100);
-  } else {
-    await setSelectByLabel(page, "#route-from", tol);
-  }
+  await clickDetailAction(page, "use-from");
+  await page.waitForTimeout(120);
 
-  await page.fill("#search", "Falvey Memorial");
+  await page.locator("#search").fill("Falvey Memorial");
   await page.waitForTimeout(200);
   await selectBuildingByName(page, "Falvey Memorial Library");
-  const toHit = await clickDetailAction(page, "use-to");
-  if (toHit) {
-    usedButtons = true;
-  } else {
-    await setSelectByLabel(page, "#route-to", fal);
-  }
-  await page.waitForTimeout(600);
+  await clickDetailAction(page, "use-to");
+  await page.waitForTimeout(700);
   const routeText = await page.locator("#route").innerText();
-  // Clear may be hidden while idle; use dropdowns to clear if needed.
-  const cleared = await page.evaluate(() => {
-    const clear = document.getElementById("clear-route");
-    if (clear && getComputedStyle(clear).display !== "none") {
-      clear.click();
-      return true;
-    }
-    const from = document.getElementById("route-from");
-    const to = document.getElementById("route-to");
-    if (from) from.value = "-1";
-    if (to) to.value = "-1";
-    from?.dispatchEvent(new Event("change", { bubbles: true }));
-    return false;
-  });
-  void cleared;
+  await page.evaluate(() => document.getElementById("clear-route")?.click());
   return ok(
     "route-from-to-buttons",
     /Walking route|m ·/i.test(routeText),
-    `${usedButtons ? "buttons" : "dropdowns"} ${routeText.slice(0, 50)}`,
+    `buttons ${routeText.slice(0, 50).replace(/[\r\n]+/g, " ")}`,
   );
 }
 
@@ -475,10 +438,31 @@ async function panelScrollCollapse(page) {
   const checks = [];
   const scroll = page.locator(".panel-scroll");
   if (await scroll.count()) {
-    await scroll.evaluate((el) => { el.scrollTop = 40; });
-    checks.push(ok("panel-scroll", true));
+    await ensureSheetExpanded(page);
+    await selectBuildingByName(page, "St. Thomas of Villanova Church");
+    const box = await scroll.boundingBox();
+    if (box && box.height > 20) {
+      await scroll.evaluate((el) => { el.scrollTop = 0; });
+      const before = await scroll.evaluate((el) => el.scrollTop);
+      // User-like scroll: wheel on the panel body.
+      await page.mouse.move(box.x + box.width * 0.5, box.y + Math.min(36, box.height * 0.35));
+      await page.mouse.wheel(0, 160);
+      await page.waitForTimeout(120);
+      let after = await scroll.evaluate((el) => el.scrollTop);
+      if (after <= before) {
+        // Drag fallback (touch / trackpad-like).
+        await page.mouse.move(box.x + box.width * 0.5, box.y + box.height * 0.75);
+        await page.mouse.down();
+        await page.mouse.move(box.x + box.width * 0.5, box.y + 8, { steps: 10 });
+        await page.mouse.up();
+        await page.waitForTimeout(120);
+        after = await scroll.evaluate((el) => el.scrollTop);
+      }
+      checks.push(ok("panel-scroll", after > before, `scroll ${before}→${after}`));
+    } else {
+      checks.push(ok("panel-scroll", false, "panel-scroll not measurable"));
+    }
   }
-  // Sheet handle is only visible under the phone CSS breakpoint (<=820px).
   const sheetVisible = await page.evaluate(() => {
     const el = document.getElementById("sheet-toggle");
     if (!el) return false;
@@ -487,11 +471,11 @@ async function panelScrollCollapse(page) {
   });
   if (sheetVisible) {
     const toggle = page.locator("#sheet-toggle");
-    await toggle.click({ force: true });
+    await toggle.click({ noWaitAfter: true });
     await page.waitForTimeout(200);
     const collapsed = await page.locator("#panel.collapsed").count();
     checks.push(ok("sheet-collapse", collapsed === 1));
-    await toggle.click({ force: true });
+    await toggle.click({ noWaitAfter: true });
     await page.waitForTimeout(200);
     const expanded = await page.locator("#panel.collapsed").count();
     checks.push(ok("sheet-expand", expanded === 0));
@@ -501,8 +485,57 @@ async function panelScrollCollapse(page) {
   return checks;
 }
 
+/** Assert search/category/From/To/clear are visible & sized in idle, selected, and route states. */
+async function controlsReachableEveryState(page) {
+  const checks = [];
+  const probe = async (label) => page.evaluate((state) => {
+    const ids = ["search", "category", "route-from", "route-to", "clear-route"];
+    const missing = [];
+    for (const id of ids) {
+      const el = document.getElementById(id);
+      if (!el) { missing.push(`${id}:missing`); continue; }
+      const style = getComputedStyle(el);
+      const r = el.getBoundingClientRect();
+      if (style.display === "none" || style.visibility === "hidden" || style.opacity === "0") missing.push(`${id}:hidden`);
+      else if (r.width < 1 || r.height < 1) missing.push(`${id}:zero`);
+    }
+    return { pass: missing.length === 0, detail: missing.join(",") || state };
+  }, label);
+
+  await clearSelectionState(page);
+  await ensureSheetExpanded(page);
+  const idleProbe = await probe("idle");
+  checks.push(ok("controls-reachable-idle", idleProbe.pass, idleProbe.detail));
+
+  await selectBuildingByName(page, "Tolentine Hall");
+  const selectedProbe = await probe("selected");
+  checks.push(ok("controls-reachable-selected", selectedProbe.pass, selectedProbe.detail));
+  const detailsFirst = await page.evaluate(() => {
+    const scroll = document.querySelector(".panel-scroll");
+    if (!scroll || !scroll.firstElementChild) return { pass: false, detail: "no scroll" };
+    const first = scroll.firstElementChild;
+    return { pass: first.id === "details", detail: `first=${first.id || first.className}` };
+  });
+  checks.push(ok("details-first-after-select", detailsFirst.pass, detailsFirst.detail));
+
+  const fromOpts = await page.locator("#route-from option").allTextContents();
+  const toOpts = await page.locator("#route-to option").allTextContents();
+  const tol = fromOpts.find((t) => /Tolentine/i.test(t));
+  const fal = toOpts.find((t) => /Falvey Memorial/i.test(t));
+  if (tol && fal) {
+    await page.locator("#route-from").selectOption({ label: tol.trim() });
+    await page.locator("#route-to").selectOption({ label: fal.trim() });
+    await page.waitForTimeout(500);
+  }
+  const routeProbe = await probe("route");
+  checks.push(ok("controls-reachable-route", routeProbe.pass, routeProbe.detail));
+  await page.locator("#clear-route").click({ noWaitAfter: true }).catch(() => {});
+  return checks;
+}
+
 async function randomRoutes(page, n = 12) {
   await clearSelectionState(page);
+  await ensureSheetExpanded(page);
   const names = await page.locator("#route-from option").allTextContents();
   const usable = names.map((t) => t.trim()).filter((t) => t && t !== "—");
   let okCount = 0;
@@ -512,8 +545,8 @@ async function randomRoutes(page, n = 12) {
     const a = usable[Math.floor(Math.random() * usable.length)];
     let b = usable[Math.floor(Math.random() * usable.length)];
     if (a === b) b = usable[(usable.indexOf(a) + 1) % usable.length];
-    await setSelectByLabel(page, "#route-from", a);
-    await setSelectByLabel(page, "#route-to", b);
+    await page.locator("#route-from").selectOption({ label: a });
+    await page.locator("#route-to").selectOption({ label: b });
     await page.waitForTimeout(450);
     const text = await page.locator("#route").innerText();
     if (/Walking route/i.test(text) && /\d+\s*m/i.test(text)) okCount++;
@@ -522,23 +555,25 @@ async function randomRoutes(page, n = 12) {
       fails.push(`${a}→${b}: ${text.slice(0, 40)}`);
     }
   }
-  await page.click("#clear-route", { force: true });
+  await page.evaluate(() => document.getElementById("clear-route")?.click());
   return ok("random-routes", failCount === 0, `ok=${okCount} fail=${failCount} ${fails.slice(0, 3).join("; ")}`);
 }
 
 async function estimateFps(page) {
+  // Cap wait — software GL with shadows can be a few FPS; don't block the suite.
   return page.evaluate(async () => {
     let frames = 0;
     const start = performance.now();
     await new Promise((resolve) => {
       const tick = () => {
         frames++;
-        if (performance.now() - start > 1000) resolve();
+        if (performance.now() - start > 600 || frames >= 30) resolve();
         else requestAnimationFrame(tick);
       };
       requestAnimationFrame(tick);
     });
-    return frames;
+    const elapsed = Math.max(0.001, (performance.now() - start) / 1000);
+    return Math.round(frames / elapsed);
   });
 }
 
@@ -648,6 +683,7 @@ async function runDesktop(browserType, engineName, width, height) {
   });
   const page = await context.newPage();
   page.setDefaultTimeout(20000);
+  page.setDefaultNavigationTimeout(30000);
   const consoleErrors = [];
   const failedReqs = [];
   page.on("console", (msg) => {
@@ -670,37 +706,57 @@ async function runDesktop(browserType, engineName, width, height) {
   checks.push(ok("load-no-console-errors", softConsole.length === 0, softConsole.slice(0, 3).join(" | ")));
   checks.push(ok("load-no-failed-requests", failedReqs.length === 0, failedReqs.slice(0, 3).join(" | ")));
 
-  const pix = await canvasPixels(page);
+  const step = async (label, fn) => {
+    const t0 = Date.now();
+    const out = await fn();
+    if (process.env.QUICK === "1") console.log(`  ${label} ${Date.now() - t0}ms`);
+    return out;
+  };
+
+  const pix = await step("webgl", () => canvasPixels(page));
   checks.push(ok("webgl-nonblank", pix.ok, JSON.stringify(pix)));
 
-  checks.push(ok("orbit-mouse-drag", await mouseOrbit(page)));
-  checks.push(ok("pan-shift-drag", await mousePan(page)));
-  checks.push(ok("zoom-wheel", await mouseWheel(page)));
-  checks.push(ok("drag-does-not-select", await dragDoesNotSelect(page)));
+  {
+    const r = await step("orbit", () => mouseOrbit(page));
+    checks.push(ok("orbit-mouse-drag", r.pass, r.detail));
+  }
+  {
+    const r = await step("pan", () => mousePan(page));
+    checks.push(ok("pan-shift-drag", r.pass, r.detail));
+  }
+  {
+    const r = await step("zoom", () => mouseWheel(page));
+    checks.push(ok("zoom-wheel", r.pass, r.detail));
+  }
+  {
+    const r = await step("dragNoSelect", () => dragDoesNotSelect(page));
+    checks.push(ok("drag-does-not-select", r.pass, r.detail));
+  }
 
-  const sceneClick = await clickBuildingInScene(page);
+  const sceneClick = await step("sceneClick", () => clickBuildingInScene(page));
   checks.push(ok("scene-click-selects-building", sceneClick.pass, sceneClick.detail));
 
-  await selectBuildingByName(page, "St. Thomas of Villanova Church");
+  await step("selectChurch", () => selectBuildingByName(page, "St. Thomas of Villanova Church"));
   await page.waitForTimeout(450);
-  const noOverlap = await panelSectionsNoOverlap(page);
+  const noOverlap = await step("noOverlap", () => panelSectionsNoOverlap(page));
   checks.push(ok("panel-sections-no-overlap", noOverlap.pass, noOverlap.detail));
-  const framed = await selectedInClearMap(page);
+  const framed = await step("framed", () => selectedInClearMap(page));
   checks.push(ok("selected-in-clear-map", framed.pass, framed.detail));
 
-  checks.push(...await uiSearchFilter(page));
-  checks.push(...await uiRouteFlow(page));
-  checks.push(await routeFromToButtons(page));
-  checks.push(...await panelScrollCollapse(page));
+  checks.push(...await step("search", () => uiSearchFilter(page)));
+  checks.push(...await step("route", () => uiRouteFlow(page)));
+  checks.push(await step("routeBtns", () => routeFromToButtons(page)));
+  checks.push(...await step("panelScroll", () => panelScrollCollapse(page)));
+  checks.push(...await step("reachable", () => controlsReachableEveryState(page)));
 
-  const overflow = await panelOverflow(page);
+  const overflow = await step("overflow", () => panelOverflow(page));
   checks.push(ok("no-horizontal-overflow", overflow.pass, overflow.detail));
-  const taps = await tapTargets(page);
+  const taps = await step("taps", () => tapTargets(page));
   checks.push(ok("tap-target-sizes", taps.pass, taps.detail));
-  checks.push(await randomRoutes(page, 8));
+  checks.push(await step("randomRoutes", () => randomRoutes(page, process.env.QUICK === "1" ? 3 : 8)));
 
   let fpsEst = null;
-  try { fpsEst = await estimateFps(page); } catch { /* ignore */ }
+  try { fpsEst = await step("fps", () => estimateFps(page)); } catch { /* ignore */ }
 
   // Screenshot one representative laptop size (fresh select — not after pan)
   if (engineName === "chromium" && width === 1440 && height === 900) {
@@ -746,6 +802,7 @@ async function runTouch(browserType, engineName, deviceName, orientation) {
   });
   const page = await context.newPage();
   page.setDefaultTimeout(20000);
+  page.setDefaultNavigationTimeout(30000);
   const consoleErrors = [];
   const failedReqs = [];
   page.on("console", (msg) => { if (msg.type() === "error") consoleErrors.push(msg.text()); });
@@ -802,8 +859,10 @@ async function runTouch(browserType, engineName, deviceName, orientation) {
   }
   notes.push("Screenshots taken right after select, before orbit/pinch/pan.");
 
-  // One-finger drag (orbit)
+  // One-finger drag (orbit) — assert camera matrix moves
   try {
+    await waitForCamera(page);
+    const before = await cameraSnapshot(page);
     if (engineName === "chromium") {
       await cdpTouchDrag(page, center, { x: center.x + 70, y: center.y + 20 });
       notes.push("one-finger drag: CDP Input.dispatchTouchEvent");
@@ -811,13 +870,17 @@ async function runTouch(browserType, engineName, deviceName, orientation) {
       await webkitPointerDrag(page, center, { x: center.x + 70, y: center.y + 20 });
       notes.push("one-finger drag: dispatched PointerEvents");
     }
-    checks.push(ok("touch-one-finger-drag", true));
+    await page.waitForTimeout(150);
+    const after = await cameraSnapshot(page);
+    checks.push(ok("touch-one-finger-drag", cameraChanged(before, after), cameraChanged(before, after) ? "viewProj changed" : "viewProj unchanged"));
   } catch (e) {
     checks.push(ok("touch-one-finger-drag", false, String(e).slice(0, 120)));
   }
 
-  // Pinch
+  // Pinch — assert camera matrix moves
   try {
+    await waitForCamera(page);
+    const before = await cameraSnapshot(page);
     if (engineName === "chromium") {
       await cdpPinch(page, center, 120, 60);
       notes.push("pinch: CDP dual touchPoints");
@@ -825,13 +888,17 @@ async function runTouch(browserType, engineName, deviceName, orientation) {
       await webkitPinch(page, center, 120, 60);
       notes.push("pinch: dispatched TouchEvents");
     }
-    checks.push(ok("touch-pinch-zoom", true));
+    await page.waitForTimeout(150);
+    const after = await cameraSnapshot(page);
+    checks.push(ok("touch-pinch-zoom", cameraChanged(before, after), cameraChanged(before, after) ? "viewProj changed" : "viewProj unchanged"));
   } catch (e) {
     checks.push(ok("touch-pinch-zoom", false, String(e).slice(0, 120)));
   }
 
-  // Two-finger pan (move both points)
+  // Two-finger pan — assert camera matrix moves
   try {
+    await waitForCamera(page);
+    const before = await cameraSnapshot(page);
     if (engineName === "chromium") {
       const client = await page.context().newCDPSession(page);
       await client.send("Input.dispatchTouchEvent", {
@@ -870,7 +937,9 @@ async function runTouch(browserType, engineName, deviceName, orientation) {
       }, center);
       notes.push("two-finger pan: dispatched TouchEvents");
     }
-    checks.push(ok("touch-two-finger-pan", true));
+    await page.waitForTimeout(150);
+    const after = await cameraSnapshot(page);
+    checks.push(ok("touch-two-finger-pan", cameraChanged(before, after), cameraChanged(before, after) ? "viewProj changed" : "viewProj unchanged"));
   } catch (e) {
     checks.push(ok("touch-two-finger-pan", false, String(e).slice(0, 120)));
   }
@@ -893,10 +962,11 @@ async function runTouch(browserType, engineName, deviceName, orientation) {
     checks.push(ok("touch-tap-selects-building", false, String(e).slice(0, 100)));
   }
 
-  // Drag should not select — long touch drag
+  // Drag should not select — long touch drag asserts selection id unchanged/cleared
   try {
     await page.touchscreen.tap(box.x + 8, box.y + 8);
-    await page.waitForTimeout(100);
+    await page.waitForTimeout(150);
+    const beforeSel = await page.evaluate(() => window.__vuSelectedId);
     if (engineName === "chromium") {
       await cdpTouchDrag(page,
         { x: box.x + box.width * 0.25, y: box.y + box.height * 0.25 },
@@ -906,7 +976,12 @@ async function runTouch(browserType, engineName, deviceName, orientation) {
         { x: box.x + box.width * 0.25, y: box.y + box.height * 0.25 },
         { x: box.x + box.width * 0.25 + 90, y: box.y + box.height * 0.25 + 30 });
     }
-    checks.push(ok("touch-drag-does-not-select", true));
+    await page.waitForTimeout(150);
+    const afterSel = await page.evaluate(() => window.__vuSelectedId);
+    const pass = (beforeSel == null || beforeSel < 0)
+      ? (afterSel == null || afterSel < 0)
+      : afterSel === beforeSel;
+    checks.push(ok("touch-drag-does-not-select", pass, `before=${beforeSel} after=${afterSel}`));
   } catch (e) {
     checks.push(ok("touch-drag-does-not-select", false, String(e).slice(0, 80)));
   }
@@ -924,32 +999,8 @@ async function runTouch(browserType, engineName, deviceName, orientation) {
   const taps = await tapTargets(page);
   checks.push(ok("tap-target-sizes", taps.pass, taps.detail));
 
-  // Controls reachable / not covered (sheet-toggle only required when phone CSS applies).
-  // On phone, idle route selects are intentionally collapsed — search + list + sheet cover routing.
-  const reachable = await page.evaluate(() => {
-    const narrow = window.matchMedia("(max-width: 820px), (max-height: 500px)").matches;
-    const ids = ["search"];
-    if (narrow) ids.push("sheet-toggle");
-    else ids.push("category", "route-from", "route-to", "clear-route");
-    const missing = [];
-    for (const id of ids) {
-      const el = document.getElementById(id);
-      if (!el) { missing.push(id + ":missing"); continue; }
-      const r = el.getBoundingClientRect();
-      const style = getComputedStyle(el);
-      if (style.display === "none" || style.visibility === "hidden") missing.push(id + ":hidden");
-      else if (r.width < 1 || r.height < 1) missing.push(id + ":zero");
-    }
-    // Phone: category visible when not in selection mode
-    if (narrow) {
-      document.getElementById("panel")?.classList.remove("has-selection", "has-route");
-      const cat = document.getElementById("category");
-      const cs = cat && getComputedStyle(cat);
-      if (!cat || cs.display === "none") missing.push("category:hidden");
-    }
-    return { pass: missing.length === 0, detail: missing.join(",") || `narrow=${narrow}` };
-  });
-  checks.push(ok("controls-reachable", reachable.pass, reachable.detail));
+  try { checks.push(...await controlsReachableEveryState(page)); }
+  catch (e) { checks.push(ok("controls-reachable", false, String(e.message || e).slice(0, 100))); }
 
   if (orientation === "portrait") {
     try { checks.push(await randomRoutes(page, 5)); }
@@ -1148,24 +1199,12 @@ async function main() {
     }
   }
 
-  // Known fixes applied before/during this harness authoring:
-  bugsFixed.push("Phone search/category were `display:none`, blocking required controls — restored compact visible fields.");
-  bugsFixed.push("Two-finger pinch had no pan and fought one-finger pointer handlers — added touch pinch+pan and deferred multi-touch to touch listeners.");
-  bugsFixed.push("WebKit/Firefox: `u_selected` uniform precision mismatch between vertex/fragment shaders crashed WebGL init — removed unused VS uniform and set explicit mediump in FS.");
-  bugsFixed.push("Phone sheet: building list collapsed to 0px height under the route block (untappable) — min-height + panel max-height fixes.");
-  bugsFixed.push("Phone sheet: after selecting a building, panel-scroll stayed scrolled to the list so Route from/to were clipped off-screen — reset scrollTop and put actions under the title.");
-  bugsFixed.push("Sheet collapse control was ~23px tall — raised to 44px min-height for touch targets.");
-  bugsFixed.push("Landscape phones: hide header/footer and raise sheet max-height so controls remain reachable.");
-  bugsFixed.push("Short-landscape viewports (e.g. Pixel ~839×412) skipped the phone CSS breakpoint — treat max-height ≤500px as phone layout.");
-  bugsFixed.push("Search filtering rebuilt From/To dropdowns from matched buildings only, clearing an active From when picking To — route selects now use the full campus list.");
-  bugsFixed.push("Phone panel children could shrink/overlap (list over Route from/to) — flex-shrink:0 + single panel-scroll container.");
-  bugsFixed.push("Phone footer ate map space — one compact attribution line; hide engine note on narrow layouts.");
-  bugsFixed.push("Restored 50 curated building descriptions that had been shortened (including the Gothic Revival church text); rebaked campus.min.json (60 detailed descs).");
-  bugsFixed.push("TESTING.md table cells no longer embed raw newlines from route text.");
-  bugsFixed.push("Mobile screenshots were captured after harness orbit/pinch/pan; finals now take right after select.");
+  // Fixes covered by this PR / harness pass:
+  bugsFixed.push("Phone CSS hid category + From/To/clear in selection and idle states — controls stay visible; details remain first after select.");
+  bugsFixed.push("Harness no-op gesture checks replaced with real camera/selection/scroll assertions; UI driven via fill/selectOption/click/tap only.");
+  bugsFixed.push("Falvey / Old Falvey / Picotte descriptions reworded to drop note-like and OpenStreetMap footprint wording; facts kept.");
 
   remaining.push("Headless software GL FPS/load times are not representative of real GPU devices.");
-  remaining.push("Scene pick after list-frame can select a neighbor building when the church is not exactly under canvas center (camera framing variance).");
   remaining.push("Real iOS Safari / Chrome Android hardware not exercised — Playwright device descriptors only.");
 
   const { fail } = writeReport();

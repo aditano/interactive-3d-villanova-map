@@ -8,9 +8,64 @@ import {
   readJson,
   readViewProj,
   readRouteInfo,
+  readSunPosition,
   asI32,
 } from "./glue.js";
 import { createRenderer } from "./gl.js";
+
+const NY_TZ = "America/New_York";
+
+function nyParts(date = new Date()) {
+  const parts = Object.fromEntries(
+    new Intl.DateTimeFormat("en-US", {
+      timeZone: NY_TZ,
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+      hour: "2-digit",
+      minute: "2-digit",
+      second: "2-digit",
+      hourCycle: "h23",
+    })
+      .formatToParts(date)
+      .filter((p) => p.type !== "literal")
+      .map((p) => [p.type, p.value]),
+  );
+  return {
+    year: Number(parts.year),
+    month: Number(parts.month),
+    day: Number(parts.day),
+    hour: Number(parts.hour),
+    minute: Number(parts.minute),
+    second: Number(parts.second),
+  };
+}
+
+/** Convert a civil America/New_York wall time to a UTC Date. */
+function nyWallToUtcDate(year, month, day, hour, minute, second = 0) {
+  const utcGuess = new Date(Date.UTC(year, month - 1, day, hour, minute, second));
+  const shown = nyParts(utcGuess);
+  const asShown = Date.UTC(shown.year, shown.month - 1, shown.day, shown.hour, shown.minute, shown.second);
+  const desired = Date.UTC(year, month - 1, day, hour, minute, second);
+  return new Date(utcGuess.getTime() + (desired - asShown));
+}
+
+function parseTimeParam(raw) {
+  if (!raw) return null;
+  const m = String(raw).trim().match(/^(\d{1,2}):(\d{2})$/);
+  if (!m) return null;
+  const hh = Number(m[1]);
+  const mm = Number(m[2]);
+  if (hh < 0 || hh > 23 || mm < 0 || mm > 59) return null;
+  return hh * 60 + mm;
+}
+
+function formatHm(minutes) {
+  const m = ((minutes % 1440) + 1440) % 1440;
+  const hh = Math.floor(m / 60);
+  const mm = m % 60;
+  return `${String(hh).padStart(2, "0")}:${String(mm).padStart(2, "0")}`;
+}
 
 function $(id) {
   return document.getElementById(id);
@@ -30,20 +85,9 @@ function status(msg) {
 }
 
 function sortBuildings(items) {
-  const landmark = (n) => {
-    const s = String(n || "").toLowerCase();
-    if (s.includes("st. thomas of villanova church")) return 0;
-    if (s.includes("finneran")) return 1;
-    if (s.includes("falvey memorial")) return 2;
-    if (s.includes("tolentine")) return 3;
-    if (s.includes("connelly")) return 4;
-    if (s.includes("bartley")) return 5;
-    if (s.includes("mendel")) return 6;
-    return 50;
-  };
   return [...items].sort((a, b) => {
-    const la = landmark(a.name);
-    const lb = landmark(b.name);
+    const la = labelPriority(a.name);
+    const lb = labelPriority(b.name);
     if (la !== lb) return la - lb;
     return String(a.name || "").localeCompare(String(b.name || ""), undefined, { sensitivity: "base" });
   });
@@ -58,16 +102,63 @@ function sourceDomain(url) {
   }
 }
 
-/**
- * Short labels for a few OSM-verified landmarks (non-overlapping).
- * Mendel Hall (way/23529508) is correct in data but reads wrong in the 3D view, so it is omitted.
- */
-const LABEL_RULES = [
-  { match: /st\.?\s*thomas of villanova church/i, short: "Church", osm: "way/837494917" },
-  { match: /falvey memorial/i, short: "Falvey", osm: "way/23529512" },
-  { match: /tolentine/i, short: "Tolentine", osm: "way/23547093" },
-  { match: /finneran/i, short: "Pavilion", osm: "way/27925504" },
-];
+/** Lower = shown first when zoomed out (collision losers drop). */
+function labelPriority(name) {
+  const s = String(name || "").toLowerCase();
+  if (/st\.?\s*thomas of villanova church/.test(s)) return 0;
+  if (/stadium/.test(s)) return 1;
+  if (/finneran|pavilion/.test(s)) return 2;
+  if (/maggitti|falvey memorial/.test(s)) return 3;
+  if (/tolentine/.test(s)) return 4;
+  if (/connelly/.test(s)) return 5;
+  if (/bartley/.test(s)) return 6;
+  if (/mendel/.test(s)) return 7;
+  if (/drosdick|scarpa|law/.test(s)) return 8;
+  if (/stanford|monastery|mullen/.test(s)) return 9;
+  return 40;
+}
+
+/** Short roof label text for long official names. */
+function shortLabel(name) {
+  const n = String(name || "").trim();
+  if (!n) return "";
+  const rules = [
+    [/st\.?\s*thomas of villanova church/i, "Church"],
+    [/vic maggitti/i, "Maggitti"],
+    [/falvey memorial library/i, "Falvey"],
+    [/old falvey/i, "Old Falvey"],
+    [/finneran pavilion/i, "Pavilion"],
+    [/villanova stadium/i, "Stadium"],
+    [/john f\.?\s*scarpa hall/i, "Scarpa"],
+    [/charles widger/i, "Scarpa"],
+    [/andrew j\.?\s*talley/i, "Talley"],
+    [/jake nevin/i, "Nevin"],
+    [/davis center/i, "Davis"],
+    [/mullen center/i, "Mullen"],
+    [/mendel science center/i, "Mendel"],
+    [/faris structural/i, "Faris Lab"],
+    [/health services/i, "HSB"],
+    [/technology services/i, "TSB"],
+    [/st\.?\s*augustine center/i, "SAC"],
+    [/st\.?\s*thomas of villanova monastery/i, "Monastery"],
+    [/st\.?\s*katharine/i, "St. Katharine"],
+    [/st\.?\s*monica/i, "St. Monica"],
+    [/st\.?\s*clare/i, "St. Clare"],
+    [/st\.?\s*rita/i, "St. Rita"],
+    [/st\.?\s*mary/i, "St. Mary"],
+    [/picotte hall/i, "Picotte"],
+    [/good counsel/i, "Good Counsel"],
+  ];
+  for (const [re, short] of rules) {
+    if (re.test(n)) return short;
+  }
+  return n
+    .replace(/\s+Hall$/i, "")
+    .replace(/\s+Building$/i, "")
+    .replace(/\s+Center$/i, "")
+    .replace(/\s+Library$/i, "")
+    .trim() || n;
+}
 
 function projectWorld(vp, x, y, z, cssW, cssH) {
   const clipX = vp[0] * x + vp[4] * y + vp[8] * z + vp[12];
@@ -76,16 +167,25 @@ function projectWorld(vp, x, y, z, cssW, cssH) {
   if (Math.abs(clipW) < 1e-5) return null;
   const ndcX = clipX / clipW;
   const ndcY = clipY / clipW;
-  if (ndcX < -1.15 || ndcX > 1.15 || ndcY < -1.15 || ndcY > 1.15) return null;
+  if (ndcX < -1.2 || ndcX > 1.2 || ndcY < -1.2 || ndcY > 1.2) return null;
   return {
     x: (ndcX * 0.5 + 0.5) * cssW,
     y: (1 - (ndcY * 0.5 + 0.5)) * cssH,
   };
 }
 
-function labelsOverlap(a, b, pad = 8) {
+function labelsOverlap(a, b, pad = 6) {
   return Math.abs(a.x - b.x) < (a.w + b.w) * 0.5 + pad &&
     Math.abs(a.y - b.y) < (a.h + b.h) * 0.5 + pad;
+}
+
+/** Max labels by camera distance (metres); closer → more labels. */
+function labelBudget(camDist) {
+  if (camDist <= 220) return 1000; // every named building
+  if (camDist <= 360) return 36;
+  if (camDist <= 520) return 18;
+  if (camDist <= 720) return 10;
+  return 6;
 }
 
 async function main() {
@@ -359,31 +459,46 @@ async function main() {
   function updateLabels(vp) {
     if (!labelsEl || !vp) return;
     const { w, h } = cssSize();
+    const camDist = Number(window.__vuCamDist) || 480;
+    const budget = labelBudget(camDist);
+    const selectedId = window.__vuSelectedId;
     const candidates = [];
-    for (const rule of LABEL_RULES) {
-      const b = buildings.find((x) => rule.match.test(x.name || ""));
-      if (!b || b.cx_cm == null || b.cz_cm == null) continue;
+    for (const b of buildings) {
+      if (!b?.name || b.cx_cm == null || b.cz_cm == null) continue;
       const x = b.cx_cm / 100;
       const z = b.cz_cm / 100;
-      const y = Math.max(8, (b.h_cm || 1000) / 100) + 4;
+      const y = Math.max(8, (b.h_cm || 1000) / 100) + 3.5;
       const p = projectWorld(vp, x, y, z, w, h);
       if (!p) continue;
+      // Cull labels that sit under the phone sheet.
+      if (isPhone() && !panel?.classList.contains("collapsed")) {
+        const sheetTop = panel.getBoundingClientRect().top;
+        const stageTop = canvas.getBoundingClientRect().top;
+        if (p.y + stageTop > sheetTop - 8) continue;
+      }
+      const text = shortLabel(b.name);
+      const isSelected = selectedId != null && selectedId >= 0 && b.i === selectedId;
       candidates.push({
-        text: rule.short,
+        text,
+        full: b.name,
         x: p.x,
         y: p.y,
-        w: rule.short.length * 7 + 16,
-        h: 18,
+        w: Math.min(text.length * 6.6 + 14, isPhone() ? 110 : 140),
+        h: isPhone() ? 15 : 17,
+        priority: isSelected ? -1 : labelPriority(b.name),
+        selected: isSelected,
       });
     }
-    // Greedy non-overlap: keep earlier (higher priority) labels.
+    candidates.sort((a, b) => a.priority - b.priority || a.full.localeCompare(b.full));
     const kept = [];
     for (const c of candidates) {
-      if (kept.some((k) => labelsOverlap(c, k))) continue;
+      if (!c.selected && kept.length >= budget) continue;
+      if (!c.selected && kept.some((k) => labelsOverlap(c, k))) continue;
       kept.push(c);
     }
+    // Selected always wins: if dropped by sheet cull, still try to keep a marker.
     labelsEl.innerHTML = kept.map((c) =>
-      `<span class="map-label" style="left:${c.x.toFixed(1)}px;top:${c.y.toFixed(1)}px">${escapeHtml(c.text)}</span>`
+      `<span class="map-label${c.selected ? " is-selected" : ""}" title="${escapeHtml(c.full)}" style="left:${c.x.toFixed(1)}px;top:${c.y.toFixed(1)}px">${escapeHtml(c.text)}</span>`
     ).join("");
   }
 
@@ -528,13 +643,142 @@ async function main() {
   }
   status("");
 
-  function frame() {
+  // --- Villanova time-of-day (America/New_York), live by default ---
+  const todClock = $("tod-clock");
+  const todScrub = $("tod-scrub");
+  const todLiveBtn = $("tod-live");
+  let liveTime = true;
+  let scrubMinutes = nyParts().hour * 60 + nyParts().minute;
+  /** Optional YYYY-MM-DD override (America/New_York calendar day) for testing. */
+  let dateOverride = null;
+  const urlParams = new URL(location.href).searchParams;
+  const urlTime = parseTimeParam(urlParams.get("time"));
+  const urlDate = String(urlParams.get("date") || "").trim();
+  if (/^\d{4}-\d{2}-\d{2}$/.test(urlDate)) {
+    const [yy, mm, dd] = urlDate.split("-").map(Number);
+    dateOverride = { year: yy, month: mm, day: dd };
+  }
+  if (urlTime != null) {
+    liveTime = false;
+    scrubMinutes = urlTime;
+  }
+  if (todScrub) todScrub.value = String(scrubMinutes);
+  let lastScrubSynced = scrubMinutes;
+
+  function setLive(on) {
+    liveTime = !!on;
+    todLiveBtn?.classList.toggle("is-live", liveTime);
+    if (liveTime) {
+      const p = nyParts();
+      scrubMinutes = p.hour * 60 + p.minute;
+      if (todScrub) todScrub.value = String(scrubMinutes);
+      const url = new URL(location.href);
+      url.searchParams.delete("time");
+      history.replaceState(null, "", url.pathname + url.search + url.hash);
+    }
+  }
+
+  todLiveBtn?.addEventListener("click", () => setLive(true));
+  todScrub?.addEventListener("input", () => {
+    liveTime = false;
+    todLiveBtn?.classList.remove("is-live");
+    scrubMinutes = Number(todScrub.value) | 0;
+    lastScrubSynced = -1; // force lighting refresh on next frame
+    const url = new URL(location.href);
+    url.searchParams.set("time", formatHm(scrubMinutes));
+    history.replaceState(null, "", url.pathname + url.search + url.hash);
+  });
+
+  function currentNyCivil() {
+    if (liveTime) return nyParts();
+    const today = dateOverride || nyParts();
+    const hh = Math.floor(scrubMinutes / 60);
+    const mm = scrubMinutes % 60;
+    return {
+      year: today.year,
+      month: today.month,
+      day: today.day,
+      hour: hh,
+      minute: mm,
+      second: 0,
+    };
+  }
+
+  function syncSunLighting() {
+    const civil = currentNyCivil();
+    const utc = nyWallToUtcDate(
+      civil.year,
+      civil.month,
+      civil.day,
+      civil.hour,
+      civil.minute,
+      civil.second,
+    );
+    const sun = readSunPosition(
+      exp,
+      handle,
+      utc.getUTCFullYear(),
+      utc.getUTCMonth() + 1,
+      utc.getUTCDate(),
+      utc.getUTCHours(),
+      utc.getUTCMinutes(),
+      utc.getUTCSeconds(),
+    );
+    let lighting = null;
+    if (sun) {
+      lighting = renderer.setSun({ dir: sun.dir, elevation: sun.elevation });
+      window.__vuSun = {
+        azimuth: sun.azimuth,
+        elevation: sun.elevation,
+        dir: sun.dir,
+        ny: `${formatHm(civil.hour * 60 + civil.minute)}`,
+        live: liveTime,
+      };
+    }
+    if (todClock) {
+      const label = formatHm(civil.hour * 60 + civil.minute);
+      todClock.textContent = label;
+      todClock.dateTime = `${civil.year}-${String(civil.month).padStart(2, "0")}-${String(civil.day).padStart(2, "0")}T${label}:00`;
+    }
+    if (todScrub && liveTime) {
+      const mins = civil.hour * 60 + civil.minute;
+      if (Number(todScrub.value) !== mins) todScrub.value = String(mins);
+      scrubMinutes = mins;
+    }
+    todLiveBtn?.classList.toggle("is-live", liveTime);
+    if (lighting?.phase) {
+      document.body.dataset.tod = lighting.phase;
+    }
+    return lighting;
+  }
+
+  setLive(liveTime);
+  syncSunLighting();
+
+  let lastSunSync = 0;
+  function frame(now) {
     syncViewport();
+    // Live clock: refresh sun/clock about once a second.
+    // Scrub: only when the slider value changes (avoid per-frame WASM/DOM work).
+    if (liveTime && now - lastSunSync > 1000) {
+      syncSunLighting();
+      lastSunSync = now;
+    } else if (!liveTime && scrubMinutes !== lastScrubSynced) {
+      syncSunLighting();
+      lastScrubSynced = scrubMinutes;
+      lastSunSync = now;
+    }
     const vp = readViewProj(exp, handle);
     if (vp) {
       renderer.draw(new Float32Array(vp), selected >= 0 ? selected + 1 : 0);
       updateLabels(vp);
       publishSelectedScreen(vp);
+      // Test/debug hooks: camera matrix + selection for Playwright assertions.
+      window.__vuViewProj = Array.from(vp);
+      window.__vuSelectedId = selected;
+      if (typeof exp.vm_camera_distance === "function") {
+        window.__vuCamDist = Number(exp.vm_camera_distance(handle)) || 480;
+      }
     }
     requestAnimationFrame(frame);
   }

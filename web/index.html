@@ -27,6 +27,15 @@
       <canvas id="view" tabindex="0" aria-label="3D campus map"></canvas>
       <div id="labels" class="labels" aria-hidden="true"></div>
 
+      <div class="tod-control" id="tod-control" aria-label="Villanova time of day">
+        <div class="tod-row">
+          <time id="tod-clock" datetime="">--:--</time>
+          <span class="tod-tz" title="America/New_York">ET</span>
+          <button type="button" id="tod-live" class="tod-live is-live" title="Use live Villanova time">Live</button>
+        </div>
+        <input id="tod-scrub" type="range" min="0" max="1439" step="1" value="720" aria-label="Scrub time of day" />
+      </div>
+
       <aside class="panel" id="panel" aria-label="Campus controls">
         <button type="button" class="sheet-handle" id="sheet-toggle" aria-expanded="true" aria-controls="panel-body" title="Collapse panel">
           <span class="sheet-bar" aria-hidden="true"></span>

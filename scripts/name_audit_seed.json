@@ -1,0 +1,135 @@
+[
+  {
+    "osm": "way/26314841",
+    "old_name": "Center for Engineering Education and Research",
+    "new_name": "Drosdick Hall",
+    "source": "Villanova Official Campus Map July 2024 + VU sources",
+    "action": "rename"
+  },
+  {
+    "osm": "way/575589669",
+    "old_name": "Charles Widger School of Law",
+    "new_name": "John F. Scarpa Hall",
+    "source": "Villanova Official Campus Map July 2024 + VU sources",
+    "action": "rename"
+  },
+  {
+    "osm": "way/28807390",
+    "old_name": "Alumni House",
+    "new_name": "Griffin Hall",
+    "source": "Villanova Official Campus Map July 2024 + VU sources",
+    "action": "rename"
+  },
+  {
+    "osm": "way/23557515",
+    "old_name": "Katharine Hall",
+    "new_name": "St. Katharine Hall",
+    "source": "Villanova Official Campus Map July 2024 + VU sources",
+    "action": "rename"
+  },
+  {
+    "osm": "way/23131435",
+    "old_name": "Saint Monica Hall",
+    "new_name": "St. Monica Hall",
+    "source": "Villanova Official Campus Map July 2024 + VU sources",
+    "action": "rename"
+  },
+  {
+    "osm": "way/23764444",
+    "old_name": "Saint Clare Hall",
+    "new_name": "St. Clare Hall",
+    "source": "Villanova Official Campus Map July 2024 + VU sources",
+    "action": "rename"
+  },
+  {
+    "osm": "way/29009045",
+    "old_name": "Saint Rita Hall",
+    "new_name": "St. Rita Hall",
+    "source": "Villanova Official Campus Map July 2024 + VU sources",
+    "action": "rename"
+  },
+  {
+    "osm": "way/28457376",
+    "old_name": "Saint Thomas of Villanova Monastery",
+    "new_name": "St. Thomas of Villanova Monastery",
+    "source": "Villanova Official Campus Map July 2024 + VU sources",
+    "action": "rename"
+  },
+  {
+    "osm": "way/27030931",
+    "old_name": "Moriarity Hall",
+    "new_name": "Moriarty Hall",
+    "source": "Villanova Official Campus Map July 2024 + VU sources",
+    "action": "rename"
+  },
+  {
+    "osm": "way/23529521",
+    "old_name": "Old Falvey Hall",
+    "new_name": "Old Falvey Library",
+    "source": "Villanova Official Campus Map July 2024 + VU sources",
+    "action": "rename"
+  },
+  {
+    "osm": "way/23529508",
+    "old_name": "Mendel Hall",
+    "new_name": "Mendel Science Center",
+    "source": "Villanova Official Campus Map July 2024 + VU sources",
+    "action": "rename"
+  },
+  {
+    "osm": "way/29007904",
+    "old_name": "Structural Engineering Teaching and Research Laboratory",
+    "new_name": "Faris Structural Engineering Teaching and Research Laboratory",
+    "source": "Villanova Official Campus Map July 2024 + VU sources",
+    "action": "rename"
+  },
+  {
+    "osm": "way/575589677",
+    "old_name": "Davis Center for Athletics & Fitness",
+    "new_name": "Davis Center for Athletics and Fitness",
+    "source": "Villanova Official Campus Map July 2024 + VU sources",
+    "action": "rename"
+  },
+  {
+    "osm": "way/28355173",
+    "old_name": "Kennedy Hall",
+    "new_name": "Vic Maggitti Hall",
+    "source": "Villanova Official Campus Map July 2024 + VU sources",
+    "action": "rename"
+  },
+  {
+    "osm": "way/28355173",
+    "old_name": "Kennedy Hall",
+    "new_name": "Vic Maggitti Hall",
+    "source": "VU press release 2026-10-19 (Maggitti replaced Kennedy site)",
+    "action": "rename"
+  },
+  {
+    "osm": "way/48564812",
+    "old_name": "Sovereign Bank",
+    "new_name": "",
+    "source": "Neighboring business; not a Villanova campus building on the official map",
+    "action": "unlabel"
+  },
+  {
+    "osm": "way/1097356725",
+    "old_name": "The Agnes Irwin School",
+    "new_name": "",
+    "source": "Neighboring school; not Villanova",
+    "action": "unlabel"
+  },
+  {
+    "osm": "way/1032365108",
+    "old_name": "Augustinian Province of Saint Thomas of Villanova",
+    "new_name": "",
+    "source": "Off the official Villanova campus map key; left as unlabeled background",
+    "action": "unlabel"
+  },
+  {
+    "osm": "way/575589678",
+    "old_name": "(unnamed)",
+    "new_name": "Jake Nevin Field House",
+    "source": "https://www.villanova.edu/content/dam/villanova/conferenceservices/documents/Campus%20Map%20and%20Directions%202024.pdf",
+    "action": "name"
+  }
+]

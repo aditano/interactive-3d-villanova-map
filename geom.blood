@@ -141,12 +141,10 @@ priv fn emit_walls(mut m: Mesh, ring: [Pt2], y0: f32, y1: f32, col: FamilyColor,
         let len = std.f32.sqrt(nx * nx + nz * nz)
         let nnx: f32 = if len > 1.0e-5 { nx / len } else { 0.0 }
         let nnz: f32 = if len > 1.0e-5 { nz / len } else { 1.0 }
-        // Sunlit vs shaded faces for readable massing.
-        let sun = 0.55 + 0.45 * std.num.clamp(nnx * 0.55 + nnz * 0.35, -1.0, 1.0)
-        let shade = 0.62 + 0.38 * sun
-        let cr = col.r * shade
-        let cg = col.g * shade
-        let cb = col.b * shade
+        // Albedo only — dynamic Villanova sun drives shading in the WebGL pass.
+        let cr = col.r
+        let cg = col.g
+        let cb = col.b
         let i0 = push_v(mut m, Vertex { x: a.x, y: y0, z: a.z, nx: nnx, ny: 0.0, nz: nnz, r: cr, g: cg, b: cb, pick: pick })
         let i1 = push_v(mut m, Vertex { x: b.x, y: y0, z: b.z, nx: nnx, ny: 0.0, nz: nnz, r: cr, g: cg, b: cb, pick: pick })
         let i2 = push_v(mut m, Vertex { x: b.x, y: y1, z: b.z, nx: nnx, ny: 0.0, nz: nnz, r: cr, g: cg, b: cb, pick: pick })

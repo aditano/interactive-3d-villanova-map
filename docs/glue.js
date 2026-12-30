@@ -158,3 +158,34 @@ export function asI32(n) {
   if (typeof n === "bigint") return Number(n);
   return n | 0;
 }
+
+/**
+ * Solar position from Blood for a UTC civil time at the loaded campus origin.
+ * @returns {{ azimuth: number, elevation: number, dir: number[] } | null}
+ */
+export function readSunPosition(exp, handle, year, month, day, hour, minute = 0, second = 0) {
+  if (typeof exp.vm_sun_position !== "function") return null;
+  const block = allocF32(exp, 5);
+  try {
+    const ok = exp.vm_sun_position(
+      handle,
+      year | 0,
+      month | 0,
+      day | 0,
+      Number(hour) || 0,
+      Number(minute) || 0,
+      Number(second) || 0,
+      block.ptr,
+      block.count,
+    );
+    if (!ok) return null;
+    const a = new Float32Array(exp.memory.buffer, block.ptr, 5);
+    return {
+      azimuth: a[0],
+      elevation: a[1],
+      dir: [a[2], a[3], a[4]],
+    };
+  } finally {
+    free(exp, block);
+  }
+}
