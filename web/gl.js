@@ -158,7 +158,7 @@ void main(){
   vec3 n = normalize(vN);
   if (dot(n, V) < 0.0 && abs(n.y) < 0.5) n = -n;
   vec3 gn = n;
-  bool ground = vEx.y < 0.5 && (m == 0 || (m >= 7 && m <= 10) || m == 14 || (m >= 21 && m <= 29) || (m >= 44 && m <= 53));
+  bool ground = vEx.y < 0.5 && (m == 0 || (m >= 7 && m <= 10) || m == 14 || (m >= 21 && m <= 29) || (m >= 44 && m <= 53) || m == 80 || m == 81);
   vec2 uv = vUv;
   vec2 wuv = ground ? vP.xz : uv;
   gdx = dFdx(wuv); gdy = dFdy(wuv);
@@ -236,10 +236,16 @@ void main(){
       vec3 d = det(5.0, wuv, 1.5);
       alb = lin(vec3(0.30, 0.23, 0.17)) * (1.0 + d.z * 0.8 + (vn(vP.xz * 6.0) - 0.5) * 0.4);
       bump = d.xy; rough = 1.0;
-    } else if (m == 51) {
+    } else if (m == 51 || m == 80) {
       vec3 d = det(5.0, wuv, 6.0);
-      alb = lin(vec3(0.86)) * (1.0 + d.z * 0.25);
+      alb = lin(m == 80 ? vec3(0.86, 0.62, 0.16) : vec3(0.86)) * (1.0 + d.z * 0.25);
       rough = 0.7; wetK = 1.0;
+    } else if (m == 81) {
+      // Cobble / gravel strip.
+      vec3 d = det(0.0, wuv, 2.0);
+      vec2 b = blocks(uv, vec2(0.22, 0.16), 0.5, aa);
+      alb = lin(vec3(0.58, 0.57, 0.55)) * (1.0 + b.x * 0.5 + d.z * 0.5) * (1.0 - 0.4 * b.y);
+      bump = d.xy; wetK = 0.6;
     } else if (m == 21) {
       vec3 d = det(1.0, wuv, 3.0);
       alb = lin(vec3(0.56, 0.39, 0.33)) * (1.0 + d.z * 0.5 + (macro - 0.5) * 0.25);
@@ -380,6 +386,19 @@ void main(){
       alb *= 1.0 - 0.45 * ink;
     }
     else if (m == 62) { d = det(4.0, uv, 6.0); alb = lin(vec3(0.72, 0.70, 0.66)) * (1.0 + d.z * 0.25); }
+    // Traffic hardware at Lancaster & Ithan.
+    else if (m == 82) { alb = lin(vec3(0.93, 0.68, 0.10)); rough = 0.45; }
+    else if (m == 83) { alb = lin(vec3(0.9, 0.1, 0.05)); emit = vec3(4.0, 0.25, 0.1); }
+    else if (m == 84) { alb = lin(vec3(0.1, 0.9, 0.6)); emit = vec3(0.1, 3.2, 1.6); }
+    else if (m == 85) { alb = lin(vec3(0.95, 0.5, 0.1)); emit = vec3(3.0, 1.1, 0.15); }
+    else if (m == 86) { alb = lin(vec3(0.08, 0.25, 0.62)); rough = 0.5; }
+    else if (m == 87) { alb = lin(vec3(0.94)); rough = 0.5; }
+    else if (m == 88) { alb = lin(vec3(0.10, 0.10, 0.11)); rough = 0.3; }
+    else if (m == 89) {
+      float leaf = vn(uv * 9.0) * 0.6 + vn(uv * 23.0) * 0.4;
+      alb = mix(lin(vec3(0.22, 0.32, 0.14)) * (0.55 + 0.9 * leaf), lin(vec3(0.94, 0.93, 0.9)), step(0.4, vn(uv * 14.0)));
+      ao = 0.6 + 0.4 * clamp(gn.y, 0.0, 1.0); rough = 0.9;
+    }
 
     if (kind > 0 && L > 1.8) {
       float bay = m == 39 ? 3.0 : 3.4;
@@ -496,6 +515,15 @@ void main(){
   else if (m == 50.0) alb = vec3(0.08, 0.05, 0.03);
   else if (m == 51.0 || m == 61.0) alb = vec3(0.7);
   else if (m >= 56.0 && m <= 59.0) alb = vec3(0.05, 0.09, 0.03);
+  else if (m == 80.0 || m == 82.0) alb = vec3(0.8, 0.45, 0.03);
+  else if (m == 81.0) alb = vec3(0.28);
+  else if (m == 83.0) alb = vec3(1.5, 0.1, 0.05);
+  else if (m == 84.0) alb = vec3(0.1, 1.3, 0.6);
+  else if (m == 85.0) alb = vec3(1.3, 0.5, 0.05);
+  else if (m == 86.0) alb = vec3(0.02, 0.07, 0.35);
+  else if (m == 87.0) alb = vec3(0.85);
+  else if (m == 88.0) alb = vec3(0.02);
+  else if (m == 89.0) alb = vec3(0.4, 0.45, 0.35);
   else if (m == 18.0) alb = vec3(0.8, 0.5, 0.1);
   else if (m == 5.0 || m == 17.0) alb = vec3(0.13, 0.14, 0.16);
   else if (m == 3.0 || m == 39.0 || m == 40.0 || m == 15.0 || m == 30.0) alb = vec3(0.62, 0.60, 0.55);
@@ -1284,6 +1312,17 @@ export function createRenderer(canvas, options = {}) {
       return { vp, eye, target, dist: d, near, far, tanY, tanX: tanY * aspect };
     },
 
+    /** Straight-down orthographic camera over a world rectangle (capture only). */
+    topCamera(x0, z0, x1, z1, y = 0) {
+      const cx = (x0 + x1) / 2, cz = (z0 + z1) / 2, hw = (x1 - x0) / 2, hh = (z1 - z0) / 2;
+      const near = 10, far = 700, d = 400;
+      const eye = [cx, y + d, cz], target = [cx, y, cz];
+      const P = ortho(hh, near, far);
+      P[0] = 1 / hw;
+      const vp = mul4(P, lookAt(eye, target, [0, 0, -1]));
+      return { vp, eye, target, dist: d, near, far, tanY: hh / d, tanX: hw / d, top: true };
+    },
+
     draw(cam, selected, opts = {}) {
       const now = performance.now() / 1000;
       const dt = opts.dt ?? Math.min(0.1, lastTime ? now - lastTime : 0.016);
@@ -1291,10 +1330,10 @@ export function createRenderer(canvas, options = {}) {
       clock += dt;
       lodEye = cam.eye;
       lodFixed(cam.eye);
-      const fx = cine && !low;
+      const fx = cine && !low && !cam.top;
       // Full desktop always samples HDRI for glass/water; phones and low skip it.
       const ibl = full && !phone;
-      const R = low ? 700 : cam.dist < 120 ? 160 : cam.dist < 450 ? 360 : 800;
+      const R = low ? 700 : cam.top ? Math.ceil(cam.tanY * cam.dist * 1.6 + 100) : cam.dist < 120 ? 160 : cam.dist < 450 ? 360 : 800;
       const fwd = norm3(sub3(cam.target, cam.eye));
       if (!low) renderShadow([cam.target[0] + fwd[0] * R * 0.3, cam.target[1], cam.target[2] + fwd[2] * R * 0.3], R);
 
@@ -1416,7 +1455,7 @@ export function createRenderer(canvas, options = {}) {
       post.end({
         cine: fx, vp: cam.vp, invVP, near: cam.near, far: cam.far, tanX: cam.tanX, tanY: cam.tanY,
         time: clock, exposure: L.exposure, bloomThresh: 1.6 - L.night * 0.8,
-        rays: onScreen * L.golden * 0.22, sunUv: [su, sv], rayCol: L.sun,
+        rays: cam.top ? 0 : onScreen * L.golden * 0.22, sunUv: [su, sv], rayCol: L.sun,
         warm: L.golden, sat: fx ? 0.98 + L.golden * 0.12 : 0.92, motion: opts.still ? 0 : motion, objMotion: movers.length && !opts.still ? 0.6 : 0, dof: opts.dof || 0,
       });
     },

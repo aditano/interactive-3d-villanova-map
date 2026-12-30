@@ -11,7 +11,7 @@ fs.mkdirSync(OUT, { recursive: true });
 
 export const launch = () => chromium.launch({ args: ["--ignore-gpu-blocklist", "--enable-webgl", "--use-gl=swiftshader", "--enable-unsafe-swiftshader"] });
 
-export const HIDE_UI = "#panel,#tod-control,#sim-control,#labels,.top,.foot{display:none!important}";
+export const HIDE_UI = "#panel,#tod-control,#sim-control,#labels,#about-toggle,#drawer-tab,.top,.foot{display:none!important}";
 
 export async function open(browser, { date = "2026-06-17", time = "13:00", query = "", w = 1280, h = 720, quality = "full", ui = false, mobile = false } = {}) {
   const page = await browser.newPage({ viewport: { width: w, height: h }, isMobile: mobile, hasTouch: mobile });

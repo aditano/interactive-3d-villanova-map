@@ -787,13 +787,13 @@
   {
     "building": "Lancaster Ave & Ithan Ave main entrance (Ithan Ave. Entrance)",
     "image": "DVRPC 2025 ortho crop (PASDA) \u2014 Mullen PAC intersection recrop",
-    "date_taken": "2025-12-30",
-    "date_source": "traced",
+    "date_taken": "2025",
+    "date_source": "aerial_year",
     "url": "https://www.pasda.psu.edu/uci/DataSummary.aspx?dataset=3224",
     "local_path": "/tmp/ledger/aerial/dvrpc2025-john-and-joan-mullen-center-for-the-performing-arts.jpg",
-    "status": "used",
-    "why": "Main campus entrance intersection hardscape for scripts/bake_sites.py site lancaster_ithan.",
-    "notes": "Junction cx=339.32 cz=253.04; supplementary /tmp/ledger/aerial/google-z20-john-and-joan-mullen-center-for-the-performing-arts.jpg; OSM widths only \u2014 lane counts UNVERIFIED; artifacts /opt/cursor/artifacts/fix4_intersection*.jpg"
+    "status": "rejected",
+    "why": "fix4 crop was misregistered and showed a roof; the median and islands traced from it do not exist. Replaced by the fix5 crop centred on OSM node 109770688.",
+    "notes": ""
   },
   {
     "building": "St. Mary's Hall",
@@ -915,5 +915,225 @@
     "status": "used",
     "why": "PA 320 / North Spring Mill Road crosses over the Keystone Corridor; platforms connect via pedestrian tunnel under the tracks. Modeled as road_over_rail deck + tunnel in bake_sites/site.js.",
     "notes": "Identification from OSM bridge=yes layer=1 and aerial. Exact deck clearance UNVERIFIED against surveyed elevation."
+  },
+  {
+    "building": "Lancaster Ave & Ithan Ave main entrance (Ithan Ave. Entrance)",
+    "image": "OpenStreetMap node 109770688",
+    "date_taken": "2011-03-13",
+    "date_source": "osm_last_edit",
+    "url": "https://www.openstreetmap.org/node/109770688",
+    "local_path": "",
+    "status": "used",
+    "why": "Junction centre 40.0337069, -75.3393088, highway=traffic_signals.",
+    "notes": "Model x=339.32 z=253.04."
+  },
+  {
+    "building": "Lancaster Ave & Ithan Ave main entrance (Ithan Ave. Entrance)",
+    "image": "OpenStreetMap ways 423650574 and 423650575",
+    "date_taken": "2026-12-30",
+    "date_source": "osm_api_fetch",
+    "url": "https://www.openstreetmap.org/way/423650574",
+    "local_path": "",
+    "status": "used",
+    "why": "Lancaster Ave lanes=5, three on each approach with turn:lanes=left||.",
+    "notes": "https://www.openstreetmap.org/way/423650575"
+  },
+  {
+    "building": "Lancaster Ave & Ithan Ave main entrance (Ithan Ave. Entrance)",
+    "image": "DVRPC 2025 ortho crop (PASDA), centred on node 109770688",
+    "date_taken": "2025",
+    "date_source": "aerial_year",
+    "url": "https://imagery.pasda.psu.edu/arcgis/rest/services/pasda/DVRPC2025/MapServer/export?bbox=-8386903.286383899,4870671.892823013,-8386563.701484615,4871011.4777222965&bboxSR=3857&imageSR=3857&size=1300,1300&format=jpg&transparent=false&f=image",
+    "local_path": "",
+    "status": "used",
+    "why": "Curbs, lane lines, stop bars, four crosswalks, walks, plazas and verges traced in scripts/bake_intersection.py.",
+    "notes": "No median on any leg."
+  },
+  {
+    "building": "Lancaster Ave & Ithan Ave main entrance (Ithan Ave. Entrance)",
+    "image": "Google satellite tiles z=20",
+    "date_taken": "unknown",
+    "date_source": "undated",
+    "url": "https://www.google.com/maps/@40.0337069,-75.3393088,80m/data=!3m1!1e3",
+    "local_path": "",
+    "status": "used",
+    "why": "Supplement only, to read faint lane markings.",
+    "notes": "Proprietary reference; not shipped."
+  },
+  {
+    "building": "Lancaster Ave & Ithan Ave main entrance (Ithan Ave. Entrance)",
+    "image": "Google Street View p1 (heading 120)",
+    "date_taken": "2024-09",
+    "date_source": "street_view_capture",
+    "url": "https://www.google.com/maps/@40.0338785,-75.3396764,3a,90y,120h,85t/data=!3m4!1e1!3m2!1s72GXFMZsBFasRJ4BWSSkrg!2e0?hl=en",
+    "local_path": "",
+    "status": "used",
+    "why": "Eastbound Lancaster Ave approach, about 37 m before the intersection. Left-turn lane and two through lanes with a staggered stop bar; grass verge and sidewalk on the campus side (left); Mullen Center ahead right; west-corner mast arm pole on the right. Camera lat/lon is Google's reported panorama position.",
+    "notes": "Proprietary reference; not shipped. Notes in refs/intersection/notes.md."
+  },
+  {
+    "building": "Lancaster Ave & Ithan Ave main entrance (Ithan Ave. Entrance)",
+    "image": "Google Street View p2 (heading 115)",
+    "date_taken": "2024-09",
+    "date_source": "street_view_capture",
+    "url": "https://www.google.com/maps/@40.0340011,-75.3399548,3a,80y,115h,80t/data=!3m4!1e1!3m2!1sRt-9MkPn8aRtvTQjfljtig!2e0?hl=en",
+    "local_path": "",
+    "status": "used",
+    "why": "Eastbound Lancaster Ave approach, about 64 m out. ONLY text and left-turn arrow in the left-turn lane, double yellow centerline, solid white lane lines, black iron fencing on both sides, grass verge and sidewalk on the campus side. Camera lat/lon is Google's reported panorama position.",
+    "notes": "Proprietary reference; not shipped. Notes in refs/intersection/notes.md."
+  },
+  {
+    "building": "Lancaster Ave & Ithan Ave main entrance (Ithan Ave. Entrance)",
+    "image": "Google Street View p3 (heading 142)",
+    "date_taken": "2024-09",
+    "date_source": "street_view_capture",
+    "url": "https://www.google.com/maps/@40.0338192,-75.3395466,3a,45y,142h,95t/data=!3m4!1e1!3m2!1sjkTbCyCGOn59K8ULVkTdJQ!2e0?hl=en",
+    "local_path": "",
+    "status": "used",
+    "why": "Eastbound Lancaster Ave, zoomed view (45 deg FOV) of the far-side mast arm on the south corner: 5-section left-turn head, LEFT TURN YIELD ON GREEN, 3-section head, NO TURN ON RED, Ithan Ave blade. Mullen Center curved facade and skewed crosswalks. Camera lat/lon is Google's reported panorama position.",
+    "notes": "Proprietary reference; not shipped. Notes in refs/intersection/notes.md."
+  },
+  {
+    "building": "Lancaster Ave & Ithan Ave main entrance (Ithan Ave. Entrance)",
+    "image": "Google Street View p4 (heading 299)",
+    "date_taken": "2024-09",
+    "date_source": "street_view_capture",
+    "url": "https://www.google.com/maps/@40.0335169,-75.3388625,3a,90y,299h,88t/data=!3m4!1e1!3m2!1scAIGDjQbYZg53o3y1Rc2Pw!2e0?hl=en",
+    "local_path": "",
+    "status": "used",
+    "why": "Westbound Lancaster Ave approach, about 43 m out. Three approach lanes, white edge line, grass verge, sidewalk and black iron fence on the campus side (right); Mullen Center on the left; the Commons ahead left. Camera lat/lon is Google's reported panorama position.",
+    "notes": "Proprietary reference; not shipped. Notes in refs/intersection/notes.md."
+  },
+  {
+    "building": "Lancaster Ave & Ithan Ave main entrance (Ithan Ave. Entrance)",
+    "image": "Google Street View p5 (heading 304)",
+    "date_taken": "2024-09",
+    "date_source": "street_view_capture",
+    "url": "https://www.google.com/maps/@40.0333806,-75.3386396,3a,90y,304h,85t/data=!3m4!1e1!3m2!1swMrUDqL20G9dmDT6a1hftg!2e0?hl=en",
+    "local_path": "",
+    "status": "used",
+    "why": "Westbound Lancaster Ave approach, about 67 m out. ONLY text in the left-turn lane, double yellow centerline, solid white lane and edge lines, grass verge, sidewalk, black iron fence and banner lamp post on the campus side. Camera lat/lon is Google's reported panorama position.",
+    "notes": "Proprietary reference; not shipped. Notes in refs/intersection/notes.md."
+  },
+  {
+    "building": "Lancaster Ave & Ithan Ave main entrance (Ithan Ave. Entrance)",
+    "image": "Google Street View p6 (heading 297)",
+    "date_taken": "2024-09",
+    "date_source": "street_view_capture",
+    "url": "https://www.google.com/maps/@40.0335752,-75.3389639,3a,75y,297h,90t/data=!3m4!1e1!3m2!1sJVDy_unr4hg8oBpSLsplTQ!2e0?hl=en",
+    "local_path": "",
+    "status": "used",
+    "why": "Westbound Lancaster Ave at the stop bar (75 deg FOV). Crosswalk across Lancaster, east-corner mast arm and pedestrian push-button post, wide paved plaza on the right, Villanova entrance wall across North Ithan. Camera lat/lon is Google's reported panorama position.",
+    "notes": "Proprietary reference; not shipped. Notes in refs/intersection/notes.md."
+  },
+  {
+    "building": "Lancaster Ave & Ithan Ave main entrance (Ithan Ave. Entrance)",
+    "image": "Google Street View p7 (heading 301)",
+    "date_taken": "2024-09",
+    "date_source": "street_view_capture",
+    "url": "https://www.google.com/maps/@40.0335752,-75.3389639,3a,35y,301h,96t/data=!3m4!1e1!3m2!1sJVDy_unr4hg8oBpSLsplTQ!2e0?hl=en",
+    "local_path": "",
+    "status": "used",
+    "why": "Westbound Lancaster Ave, zoomed view (35 deg FOV) of the far-side mast arm on the north corner: 5-section left-turn head, LEFT TURN YIELD ON GREEN, 3-section head, NO TURN ON RED, Ithan Ave blade; VILLANOVA UNIVERSITY wall at right. Camera lat/lon is Google's reported panorama position.",
+    "notes": "Proprietary reference; not shipped. Notes in refs/intersection/notes.md."
+  },
+  {
+    "building": "Lancaster Ave & Ithan Ave main entrance (Ithan Ave. Entrance)",
+    "image": "Google Street View p8 (heading 58)",
+    "date_taken": "2024-09",
+    "date_source": "street_view_capture",
+    "url": "https://www.google.com/maps/@40.0335138,-75.3397099,3a,90y,58h,88t/data=!3m4!1e1!3m2!1sJUz9L2wRwuPmBdwyGwdpMg!2e0?hl=en",
+    "local_path": "",
+    "status": "used",
+    "why": "South Ithan Ave (northbound) approach, about 40 m out. Two approach lanes with staggered stop bars, double yellow centerline, grass verge on the left, wide sidewalk and Mullen Center on the right, west-corner mast arm with a near-side supplemental head. Camera lat/lon is Google's reported panorama position.",
+    "notes": "Proprietary reference; not shipped. Notes in refs/intersection/notes.md."
+  },
+  {
+    "building": "Lancaster Ave & Ithan Ave main entrance (Ithan Ave. Entrance)",
+    "image": "Google Street View p9 (heading 57)",
+    "date_taken": "2024-09",
+    "date_source": "street_view_capture",
+    "url": "https://www.google.com/maps/@40.0335577,-75.3395666,3a,90y,57h,88t/data=!3m4!1e1!3m2!1sAA-WLwdLjICVPoWCNkxhUQ!2e0?hl=en",
+    "local_path": "",
+    "status": "used",
+    "why": "South Ithan Ave (northbound) approach, about 27 m out. LEFT LANE MUST TURN LEFT sign, right-lane stop bar just before the crosswalk, wide concrete sidewalk on the south corner, far-side signals over North Ithan. Camera lat/lon is Google's reported panorama position.",
+    "notes": "Proprietary reference; not shipped. Notes in refs/intersection/notes.md."
+  },
+  {
+    "building": "Lancaster Ave & Ithan Ave main entrance (Ithan Ave. Entrance)",
+    "image": "Google Street View p10 (heading 62)",
+    "date_taken": "2024-09",
+    "date_source": "street_view_capture",
+    "url": "https://www.google.com/maps/@40.0335138,-75.3397099,3a,40y,62h,95t/data=!3m4!1e1!3m2!1sJUz9L2wRwuPmBdwyGwdpMg!2e0?hl=en",
+    "local_path": "",
+    "status": "used",
+    "why": "South Ithan Ave (northbound), zoomed view (40 deg FOV). Near-side supplemental signal head on the west-corner arm, far-side east-corner arm with two heads, NO TURN ON RED and Lancaster Ave blade, stone entrance wall on the far left. Camera lat/lon is Google's reported panorama position.",
+    "notes": "Proprietary reference; not shipped. Notes in refs/intersection/notes.md."
+  },
+  {
+    "building": "Lancaster Ave & Ithan Ave main entrance (Ithan Ave. Entrance)",
+    "image": "Google Street View p11 (heading 244)",
+    "date_taken": "2024-09",
+    "date_source": "street_view_capture",
+    "url": "https://www.google.com/maps/@40.0338864,-75.3388744,3a,90y,244h,88t/data=!3m4!1e1!3m2!1speoJi0Z0Mr2ywG-bx9YPew!2e0?hl=en",
+    "local_path": "",
+    "status": "used",
+    "why": "North Ithan Ave (southbound) approach, about 42 m out. Two approach lanes, double yellow centerline, grass verges on both sides, blue construction screening on the right, Mullen Center ahead left. Camera lat/lon is Google's reported panorama position.",
+    "notes": "Proprietary reference; not shipped. Notes in refs/intersection/notes.md."
+  },
+  {
+    "building": "Lancaster Ave & Ithan Ave main entrance (Ithan Ave. Entrance)",
+    "image": "Google Street View p12 (heading 245)",
+    "date_taken": "2024-09",
+    "date_source": "street_view_capture",
+    "url": "https://www.google.com/maps/@40.0338436,-75.3389664,3a,90y,245h,88t/data=!3m4!1e1!3m2!1s_0ebCgRsGd0WhwJQNGDwfA!2e0?hl=en",
+    "local_path": "",
+    "status": "used",
+    "why": "North Ithan Ave (southbound) approach, about 33 m out. Left-lane stop bar set back from the crosswalk, gravel strip along the right curb, side of the stone entrance wall, east-corner mast arm with a near-side supplemental head. Camera lat/lon is Google's reported panorama position.",
+    "notes": "Proprietary reference; not shipped. Notes in refs/intersection/notes.md."
+  },
+  {
+    "building": "Lancaster Ave & Ithan Ave main entrance (Ithan Ave. Entrance)",
+    "image": "Google Street View p13 (heading 245)",
+    "date_taken": "2024-09",
+    "date_source": "street_view_capture",
+    "url": "https://www.google.com/maps/@40.0338864,-75.3388744,3a,45y,245h,95t/data=!3m4!1e1!3m2!1speoJi0Z0Mr2ywG-bx9YPew!2e0?hl=en",
+    "local_path": "",
+    "status": "used",
+    "why": "North Ithan Ave (southbound), zoomed view (45 deg FOV). Near-side supplemental head on the east-corner arm and the far-side west-corner arm with two heads, NO TURN ON RED and Lancaster Ave blade; the Commons on the right. Camera lat/lon is Google's reported panorama position.",
+    "notes": "Proprietary reference; not shipped. Notes in refs/intersection/notes.md."
+  },
+  {
+    "building": "Lancaster Ave & Ithan Ave main entrance (Ithan Ave. Entrance)",
+    "image": "Google Street View p14 (heading 14)",
+    "date_taken": "2024-09",
+    "date_source": "street_view_capture",
+    "url": "https://www.google.com/maps/@40.0337348,-75.3393275,3a,90y,14h,88t/data=!3m4!1e1!3m2!1sem9gsyYaLJ0meI_jAqc0IQ!2e0?hl=en",
+    "local_path": "",
+    "status": "used",
+    "why": "From the middle of the intersection toward the north corner: curved VILLANOVA UNIVERSITY stone wall, paved plaza, gravel strip, curb ramps, north-corner mast arm with Ithan Ave blade and NO TURN ON RED, grass verge and iron fence along Lancaster. Camera lat/lon is Google's reported panorama position.",
+    "notes": "Proprietary reference; not shipped. Notes in refs/intersection/notes.md."
+  },
+  {
+    "building": "Lancaster Ave & Ithan Ave main entrance (Ithan Ave. Entrance)",
+    "image": "Google Street View p15 (heading 76)",
+    "date_taken": "2024-09",
+    "date_source": "street_view_capture",
+    "url": "https://www.google.com/maps/@40.0337947,-75.3393721,3a,60y,76h,95t/data=!3m4!1e1!3m2!1sDrMU5BSNTjLIy8TqCjZ5fw!2e0?hl=en",
+    "local_path": "",
+    "status": "used",
+    "why": "Closer view (60 deg FOV) of the curved VILLANOVA UNIVERSITY stone wall on the north corner, looking up North Ithan, with the east-corner mast arm and the North Ithan crosswalk on the right. Camera lat/lon is Google's reported panorama position.",
+    "notes": "Proprietary reference; not shipped. Notes in refs/intersection/notes.md."
+  },
+  {
+    "building": "Lancaster Ave & Ithan Ave main entrance (Ithan Ave. Entrance)",
+    "image": "Google Street View p16 (heading 259)",
+    "date_taken": "2024-09",
+    "date_source": "street_view_capture",
+    "url": "https://www.google.com/maps/@40.0337348,-75.3393275,3a,90y,259h,90t/data=!3m4!1e1!3m2!1sem9gsyYaLJ0meI_jAqc0IQ!2e0?hl=en",
+    "local_path": "",
+    "status": "used",
+    "why": "From the middle of the intersection toward the west corner: the Commons, the west-corner mast arm facing North Ithan traffic, crosswalks over South Ithan and Lancaster, and the 5-section westbound left-turn head overhead. Camera lat/lon is Google's reported panorama position.",
+    "notes": "Proprietary reference; not shipped. Notes in refs/intersection/notes.md."
   }
 ]

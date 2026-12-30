@@ -434,7 +434,7 @@ async function selectedInClearMap(page) {
     if (!stage || !panel || !p) return { pass: false, detail: `missing stage/panel/proj p=${JSON.stringify(p)}` };
     const x = stage.left + p.x;
     const y = stage.top + p.y;
-    const phone = window.matchMedia("(max-width: 820px), (max-height: 500px)").matches;
+    const phone = window.matchMedia("(max-width: 699px), (max-height: 500px)").matches;
     const clear = phone
       ? { left: stage.left, top: stage.top, right: stage.right, bottom: panel.top - 4 }
       : { left: stage.left, top: stage.top, right: panel.left - 4, bottom: stage.bottom };

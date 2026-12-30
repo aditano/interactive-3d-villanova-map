@@ -155,3 +155,10 @@ Aerial frames: `frame` is `[ox, oz, degrees]`; world `x = ox + u*cos + v*sin`,
 - Credit: High Concrete Group
 - License: Unknown (assume all rights reserved)
 - Notes: Carved "1842" panel over the crown of the arch, limestone coping and black picket fence.
+
+# Lancaster Avenue and Ithan Avenue intersection sources
+
+- OSM node 109770688: https://www.openstreetmap.org/node/109770688
+- DVRPC 2025 orthophoto: https://www.pasda.psu.edu/uci/DataSummary.aspx?dataset=3224 (crop in `refs/intersection/aerial.json`)
+- Google Street View, September 2024, 16 views: `refs/intersection/photos.json`. License: proprietary, reference only, not shipped.
+- Observations: `refs/intersection/notes.md`

@@ -17,7 +17,7 @@ import { createCampusLife } from "./sim.js";
 import { prepareMesh, prepareTerrain, sampleTerrain } from "./terrain.js";
 import { addSites, createSiteLevels, gradeSites, siteTrees, stationDeckAt } from "./site.js";
 import { createTapTracker, formatRoute, geoToWorld, groundHit, isOnCampus, routeRibbon } from "./nav.js";
-import { startWeather } from "./weather.js";
+import { kindFromParam, startWeather, weatherIcon } from "./weather.js";
 
 const NY_TZ = "America/New_York";
 
@@ -269,6 +269,29 @@ async function main() {
   if (typeof renderer.setSnow === "function") renderer.setSnow(0);
   if (typeof renderer.setStorm === "function") renderer.setStorm(0);
   const weatherChip = $("weather-chip");
+  const weatherIconEl = $("weather-icon");
+  const weatherDebug = kindFromParam(params.get("weather"));
+  let weatherIconKey = "";
+  /** Debug text only under ?weather=; otherwise an icon for real readings only. */
+  function showWeather() {
+    const debug = !!weatherDebug && weatherState.source === "param";
+    if (weatherChip) {
+      weatherChip.hidden = !debug;
+      weatherChip.textContent = debug ? weatherState.label : "";
+    }
+    if (!weatherIconEl) return;
+    const live = weatherState.source === "open-meteo" || weatherState.source === "nws";
+    weatherIconEl.hidden = !live;
+    if (!live) return;
+    const night = window.__vuSun ? window.__vuSun.elevation < 0 : !!weatherState.night;
+    const key = `${weatherState.icon}|${night}|${weatherState.label}`;
+    if (key === weatherIconKey) return;
+    weatherIconKey = key;
+    weatherIconEl.innerHTML = weatherIcon(weatherState.icon, night);
+    weatherIconEl.dataset.icon = weatherState.icon;
+    weatherIconEl.title = weatherState.label;
+    weatherIconEl.setAttribute("aria-label", weatherState.label);
+  }
   const weatherFlash = $("weather-flash");
   let thunderUnlocked = false;
   let thunderAudio = null;
@@ -277,7 +300,7 @@ async function main() {
     renderer.setWet(state.wet);
     if (typeof renderer.setSnow === "function") renderer.setSnow(state.snow);
     if (typeof renderer.setStorm === "function") renderer.setStorm(state.storm);
-    if (weatherChip) weatherChip.textContent = state.label;
+    showWeather();
     window.__vuWeather = state;
     window.__vuRain = state.wet > 0.2;
     invalidate();
@@ -352,7 +375,7 @@ async function main() {
   document.body.append(fromSel, toSel);
 
   function isPhone() {
-    return window.matchMedia("(max-width: 820px), (max-height: 500px)").matches;
+    return window.matchMedia("(max-width: 699px), (max-height: 500px)").matches;
   }
 
   function syncPanelMode() {
@@ -362,7 +385,10 @@ async function main() {
     if (typeof exp.vm_set_panel_mode === "function") {
       exp.vm_set_panel_mode(handle, mode >>> 0);
     }
+    const parked = sheetCollapsed && !isPhone();
+    if (parked && panel?.contains(document.activeElement)) drawerTab?.focus({ preventScroll: true });
     panel?.classList.toggle("collapsed", sheetCollapsed);
+    if (panel) panel.inert = parked;
     document.body.classList.toggle("drawer-open", !sheetCollapsed);
     camKey = "";
     if (sheetToggle) {
@@ -372,6 +398,7 @@ async function main() {
     }
     if (drawerTab) {
       drawerTab.setAttribute("aria-expanded", String(!sheetCollapsed));
+      drawerTab.title = sheetCollapsed ? "Open campus search and directions" : "Close campus search and directions";
       const caret = drawerTab.querySelector(".drawer-caret");
       if (caret) caret.textContent = sheetCollapsed ? "‹" : "›";
     }
@@ -386,7 +413,7 @@ async function main() {
     if (!attrib || !meta) return;
     attrib.textContent =
       `${meta.copyright || "© OpenStreetMap contributors"} · ${meta.license || "ODbL"}. ` +
-      `Geometry from OpenStreetMap; textures Poly Haven CC0; weather Open-Meteo; map logic in Blood.`;
+      `Geometry from OpenStreetMap; textures Poly Haven CC0; weather Open-Meteo and the National Weather Service; map logic in Blood.`;
   }
 
   function syncAbout() {
@@ -487,8 +514,18 @@ async function main() {
     }
   }
 
+  function closeDrawer() {
+    if (sheetCollapsed) return;
+    sheetCollapsed = true;
+    syncPanelMode();
+  }
+
+  // Desktop: a building tapped while a route is active shows its own actions.
+  let detailsOverRoute = false;
+
   function selectBuilding(i) {
     go = null;
+    detailsOverRoute = hasRoute && !isPhone();
     openSheet();
     exp.vm_select(handle, i | 0);
     selected = asI32(exp.vm_selected(handle));
@@ -571,7 +608,12 @@ async function main() {
     panel?.classList.toggle("has-route", hasRoute);
     // No route + selection: details first so phone sheet shows them above the fold.
     // Active route: directions first; details stay collapsed.
-    if (hasRoute) {
+    if (hasRoute && detailsOverRoute && selected >= 0) {
+      scroll.appendChild(details);
+      scroll.appendChild(routeSection);
+      scroll.appendChild(listEl);
+      details.classList.remove("collapsed");
+    } else if (hasRoute) {
       scroll.appendChild(routeSection);
       scroll.appendChild(listEl);
       scroll.appendChild(details);
@@ -672,11 +714,11 @@ async function main() {
         updateDetails();
       }
     });
-    if (!hasRoute) {
+    if (!hasRoute || detailsOverRoute) {
       requestAnimationFrame(() => {
         const scroll = document.querySelector(".panel-scroll");
         if (scroll) scroll.scrollTop = 0;
-        details.scrollIntoView({ block: "start", behavior: "auto" });
+        if (isPhone()) details.scrollIntoView({ block: "start", behavior: "auto" });
       });
     }
   }
@@ -839,6 +881,7 @@ async function main() {
   }
 
   function maybeRoute() {
+    detailsOverRoute = false;
     routeFrom = Number(fromSel.value);
     routeTo = Number(toSel.value);
     if (routeFrom >= 0) routeStart = null;
@@ -971,6 +1014,12 @@ async function main() {
 
   window.addEventListener("keydown", (e) => {
     if (e.key !== "Escape") return;
+    if (!isPhone()) {
+      if (aboutOpen) { aboutOpen = false; syncAbout(); return; }
+      if (selected >= 0 || go) deselect();
+      closeDrawer();
+      return;
+    }
     if (go) cancelGo();
     else if (selected >= 0) deselect();
   });
@@ -1062,8 +1111,9 @@ async function main() {
       if (g) goFromPoint(g.x, g.z, "Chosen spot");
       return;
     }
-    if (hit >= 0) selectBuilding(hit);
-    else if (selected >= 0) deselect();
+    if (hit >= 0) { selectBuilding(hit); return; }
+    if (selected >= 0) deselect();
+    if (!isPhone()) closeDrawer();
   }
 
   canvas.addEventListener("pointerdown", (e) => {
@@ -1241,6 +1291,7 @@ async function main() {
     }
     if (liveTime) scrubMinutes = civil.hour * 60 + civil.minute;
     if (lighting?.phase) document.body.dataset.tod = lighting.phase;
+    showWeather();
     // Occasional lightning during storms.
     if (weatherState.storm > 0.5 && Math.random() < 0.002) window.__vuFlashStorm?.();
     return lighting;
@@ -1250,6 +1301,10 @@ async function main() {
 
   /** Camera from Blood, raised onto the terrain under its target. */
   function currentCamera() {
+    if (window.__vuTopCamera) {
+      const [x0, z0, x1, z1] = window.__vuTopCamera;
+      return renderer.topCamera(x0, z0, x1, z1, heightAt((x0 + x1) / 2, (z0 + z1) / 2));
+    }
     if (window.__vuFreeCamera) {
       const { w, h } = cssSize();
       return renderer.camera(...window.__vuFreeCamera, w / Math.max(1, h));
@@ -1286,7 +1341,7 @@ async function main() {
 
   function renderFrame(cam, dt, opts) {
     if (!window.__vuSimFrozen) life.tick(dt, hourNow);
-    renderer.setActors(life.instances(hourNow));
+    renderer.setActors(opts?.noActors ? new Float32Array(0) : life.instances(hourNow));
     window.__vuSimMoving = life.movingCount(hourNow);
     window.__vuSimDebug = life.debugActors(hourNow);
     const dof = cam.dist < 40 && !opts?.noDof ? cam.dist : 0;
@@ -1306,6 +1361,8 @@ async function main() {
   window.__vuWalkHeightAt = levels.walkAt;
   // Capture hook: free camera [eye, target, fov] in absolute coordinates.
   window.__vuFreeCamera = null;
+  // Capture hook: orthographic top-down view of [x0, z0, x1, z1], north up.
+  window.__vuTopCamera = null;
 
   let lastSunSync = 0;
   function frame(now) {

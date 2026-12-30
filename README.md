@@ -24,29 +24,30 @@ WebAssembly builds need `wasm-ld` (LLVM LLD) and a wasm32-capable Clang.
 | Footprint extrusion, landmark massing, path/road ribbons | WebGL2 draw of Blood vertex/index buffers |
 | Orbit / pan / zoom camera + view-projection matrix | Pointer / wheel / pinch forwarding |
 | Building footprint picking | Tap recognition (`web/nav.js`) and canvas events |
-| Pedestrian graph + A* walking routes + turn text | Search/category/details/route panels, geolocation, glowing route line |
+| Pedestrian graph + A* walking routes + turn text | Search/details/route panels, geolocation, live weather, glowing route line |
 | Search / category filter state | DOM bindings |
 | Hand-modelled landmarks (`hero.blood`) | Terrain draping, lighting, post-processing |
 | Sun position | Campus simulation (`web/sim.js`) |
-| | Traced site work and the Lancaster bridge (`web/site.js`) |
+| | Traced site work, traffic signals and the Lancaster bridge (`web/site.js`) |
 
 Blood cannot drive a full PBR campus renderer through `ui.web` today (that package is a 2D UI host). **Blood owns the scene geometry and interaction math; JavaScript and WebGL2 own rendering and the ambient simulation.**
 
 ## Features
 
-- Orbit, pan (shift-drag), and zoom with mouse and touch (including Safari)
+- Pan with left-drag, orbit with right-drag, and zoom with the wheel, plus touch gestures (including Safari)
 - Main, south, and west campus plus the Commons from OpenStreetMap footprints, paths, roads, rail, greens, water, plazas, and stadium bowl (Cabrini campus in Radnor is out of scope)
-- Dynamic Villanova time-of-day lighting: Blood computes real sun azimuth/elevation from campus coordinates; WebGL shading, cast shadows, sky/ambient, and night windows follow it. Default is live America/New_York time; scrub with the compact clock control or `?time=HH:MM` (optional `?date=YYYY-MM-DD` for testing)
+- Dynamic Villanova time-of-day lighting: Blood computes real sun azimuth/elevation from campus coordinates; WebGL shading, cast shadows, sky/ambient, and night windows follow it. The clock always follows America/New_York; `?time=HH:MM` and `?date=YYYY-MM-DD` pin it for testing
 - Click or tap a named building to open a sheet with its name, what it is, a short description and a sourced year when one is published. Dragging, pinching and long presses never select. Tap empty ground, swipe the sheet down, press × or press Escape to deselect
-- Search + category filter (landmark-aware building list; former names such as "CEER" and "Law School" also match)
-- **Go** navigation: start from your location or from a building or spot you pick, then follow a glowing A* route along OSM footways and over the Lancaster bridge, with distance and walking time at 1.4 m/s
+- Search (landmark-aware building list; former names such as "CEER" and "Law School" also match). On desktop and tablet the search and directions drawer starts off-screen: the caret at the right edge opens and closes it, and Escape or a click on the map closes it. Phones keep the bottom sheet
+- **Route from here** and **Route to here** on every building: start from your location or from a building or spot you pick, then follow a glowing A* route along OSM footways and over the Lancaster bridge, with distance and walking time at 1.4 m/s
 - Ear-clipped roofs for concave footprints; hand-modelled St. Thomas church, Drosdick Hall, Vic Maggitti Hall, Villanova Stadium and the Oreo
-- Walks, roads, curbs, beds and furniture in front of Drosdick Hall and the church, plus mulch beds at Mendel Field, Falvey, Connelly, Bartley and the Oreo
+- Walks, roads, curbs, beds and furniture in front of Drosdick Hall and the church, plus mulch beds at Falvey, Connelly and Bartley
+- Lancaster Avenue & Ithan Avenue intersection traced from the DVRPC 2025 orthophoto: lanes, turn lanes, crosswalks, signal mast arms, signs and verges
 - Campus accuracy overrides in `data/building_overrides.json`; dated reference ledger in `refs/ledger.json` / `refs/LEDGER.md`
 - Roof labels for every named building (collision + zoom LOD)
 - **Textured 3D** look: Poly Haven CC0 stone/brick/slate/grass textures, pitched roofs near the historic core, terracotta Alumni Hall roof, twin-spire St. Thomas church, instanced trees, distance haze, and a tint-and-outline selection that keeps materials visible. The phone tier thins trees and lowers resolution.
-- **Campus life** with a Simulation toggle: Wildcat Shuttle buses on the Villanova Campus Loop (weekdays 7:30–22:30, with dwell at each stop), lane-following traffic, and pedestrians whose numbers follow class-change times. Phones cap the counts, and the simulation pauses in hidden tabs.
-- **Cinematic** quality toggle (on by default, `?cine=0` to start without it): CC0 Poly Haven HDRI sky blended across dawn, day, golden hour, dusk, and night; terrain relief; normal and roughness variation; SSAO; PCSS soft shadows; screen-space reflections; leaf translucency; subtle particles; god rays; motion blur; film grade, bloom, grain, and vignette. Phones keep the grade, bloom, AO-lite, and soft shadows, and skip SSR, god rays, and motion blur. Optional **After rain** toggle wets roads. UI and labels stay sharp. Software renderers fall back to a low tier with flat shading and no post-processing; force a tier with `?quality=full|phone|low`.
+- **Campus life**, always on: Wildcat Shuttle buses on the Villanova Campus Loop (weekdays 7:30–22:30, with dwell at each stop), lane-following traffic, and pedestrians whose numbers follow class-change times. Phones cap the counts, and the simulation pauses in hidden tabs.
+- **Cinematic** rendering, chosen automatically from the GPU and frame time: CC0 Poly Haven HDRI sky blended across dawn, day, golden hour, dusk, and night; terrain relief; normal and roughness variation; SSAO; PCSS soft shadows; screen-space reflections; leaf translucency; subtle particles; god rays; motion blur; film grade, bloom, grain, and vignette. Phones keep the grade, bloom, AO-lite, and soft shadows, and skip SSR, god rays, and motion blur. Live weather from Open-Meteo (National Weather Service as backup) shows as an icon beside the clock and wets roads in rain; `?weather=clear|clouds|rain|snow|storm` forces a condition and shows a debug label. UI and labels stay sharp. Software renderers fall back to a low tier with flat shading and no post-processing; force a tier with `?quality=full|phone|low`.
 
 ## Build
 
@@ -65,6 +66,7 @@ Refresh OSM-derived data (optional; needs network):
 python3 scripts/bake_campus.py
 python3 scripts/bake_geometry.py   # roofs, base heights, lots and fields
 python3 scripts/bake_sites.py      # traced fronts, bridge graph, aliases
+(cd scripts && python3 bake_intersection.py)  # only the Lancaster & Ithan site
 ./scripts/build_site.sh
 ```
 
@@ -87,6 +89,9 @@ Browser tests (Playwright in `.tools/`, site served at `MAP_BASE`, default port 
 node scripts/layout_sim_test.mjs
 node scripts/touch_test.mjs
 node scripts/go_test.mjs
+node scripts/drawer_test.mjs
+python3 scripts/test_planting_beds.py
+python3 scripts/test_site_integrity.py
 node scripts/cross_device_test.mjs
 ```
 
@@ -111,6 +116,8 @@ web/                   Source static host (copied into docs/)
 docs/                  GitHub Pages site
 scripts/bake_campus.py Data bake
 scripts/bake_sites.py  Traced Drosdick and church fronts
+scripts/bake_intersection.py  Lancaster & Ithan intersection
+scripts/aerial_compare.py  Model vs DVRPC 2025 orthophoto
 refs/                  Reference sources and observation notes
 scripts/build_site.sh  WASM + docs staging
 scripts/capture_final.mjs  Screenshot and video capture

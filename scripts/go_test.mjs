@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-/** Building sheet and Go navigation, driven through the UI. */
+/** Building sheet and Route from / Route to navigation, driven through the UI. */
 import fs from "node:fs";
 import { chromium } from "../.tools/node_modules/playwright/index.mjs";
 
@@ -34,7 +34,9 @@ const snap = async (page, name) => {
   await page.screenshot({ path: `${SHOTS}/fix_${name}.png` });
 };
 // Every route point lands on screen and clear of the panel.
-const framed = (page) => page.evaluate(() => {
+const framed = (page) => page.evaluate(async () => {
+  await new Promise((r) => requestAnimationFrame(r));
+  await Promise.all(document.getElementById("panel").getAnimations().map((a) => a.finished.catch(() => {})));
   const m = window.__vuViewProj, P = document.getElementById("panel").getBoundingClientRect();
   return window.__vuRoute.pts.every(({ x, z }) => {
     const y = window.__vuWalkHeightAt(x, z), w = m[3] * x + m[7] * y + m[11] * z + m[15];
@@ -44,7 +46,7 @@ const framed = (page) => page.evaluate(() => {
   });
 });
 const pick = async (page, q) => {
-  await page.locator("#go").click();
+  await page.locator("#use-to").click();
   await page.locator("#go-pick").click();
   await page.locator("#go-search").fill(q);
   await page.locator("#go-results button").first().click();
@@ -60,7 +62,7 @@ try {
   check(/1998/.test(await page.textContent("#detail-year")) && (await page.locator("#detail-year a").count()) === 1, "sheet shows a sourced year");
   await snap(page, "sheet");
 
-  await page.locator("#go").click();
+  await page.locator("#use-to").click();
   await snap(page, "go_ask");
   await page.locator("#go-locate").click();
   await page.locator("#go-search").waitFor();
@@ -92,7 +94,7 @@ try {
 
   // Pick a spot on the map.
   await select(page, "Drosdick");
-  await page.locator("#go").click();
+  await page.locator("#use-to").click();
   await page.locator("#go-pick").click();
   await page.evaluate(() => window.__vuCameraPose(-10, -90, 0, 1.0, 220));
   const spot = await page.evaluate(() => {
@@ -107,7 +109,7 @@ try {
 
   const here = await open({ permissions: ["geolocation"], geolocation: geo(-10, -150) });
   await select(here.page, "Drosdick");
-  await here.page.locator("#go").click();
+  await here.page.locator("#use-to").click();
   await here.page.locator("#go-locate").click();
   r = await route(here.page);
   check(r.from === "My location" && Math.hypot(r.pts[0].x + 10, r.pts[0].z + 150) < 80, "location snaps to a nearby path");
@@ -115,7 +117,7 @@ try {
 
   const away = await open({ permissions: ["geolocation"], geolocation: { latitude: 39.95, longitude: -75.16 } });
   await select(away.page, "Drosdick");
-  await away.page.locator("#go").click();
+  await away.page.locator("#use-to").click();
   await away.page.locator("#go-locate").click();
   await away.page.locator("#go-search").waitFor();
   check(/off campus/.test(await away.page.textContent("#go-note")), "off-campus location falls back to picking");
@@ -128,6 +130,14 @@ try {
   await desk.page.locator("#route-clear").click();
   await desk.page.keyboard.press("Escape");
   check(await desk.page.evaluate(() => !window.__vuRoute && window.__vuSelectedId < 0), "desktop clear and Escape work");
+  await select(desk.page, "Drosdick");
+  await desk.page.locator("#use-from").click();
+  check((await desk.page.textContent("#title")) === "Where to?", "Route from here asks for a destination");
+  await desk.page.locator("#go-pick").click();
+  await desk.page.locator("#go-search").fill("Villanova Church");
+  await desk.page.locator("#go-results button").first().click();
+  r = await route(desk.page);
+  check(r.from === "Drosdick Hall" && /Church/.test(r.to), `Route from here keeps the start (${r.from} to ${r.to})`);
   await desk.ctx.close();
 } finally {
   await browser.close();

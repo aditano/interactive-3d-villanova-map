@@ -1,7 +1,8 @@
 /**
  * Hand-traced site work: the Drosdick and church fronts (data/sites.json from
  * scripts/bake_sites.py), the Lancaster Avenue pedestrian bridge, and the
- * North Spring Mill Road bridge over the tracks at Villanova Station.
+ * North Spring Mill Road bridge over the tracks at Villanova Station, and the
+ * Lancaster Avenue & Ithan Avenue intersection.
  * Output is merged into the mesh prepared by terrain.js.
  */
 import { MESH_STRIDE, meshHeight, normalAt } from "./terrain.js";
@@ -12,6 +13,7 @@ const M = {
   road: 28, curb: 29, arterial: 44,
   lawn: 45, pavers: 52, granite: 54, field: 55, shrub: 56, grass: 57, flower: 58, perennial: 59,
   lamp: 60, date: 61, soffit: 62,
+  metal: 13, yellow: 82, red: 83, green: 84, amber: 85, blue: 86, white: 87, black: 88, blossom: 89,
 };
 
 function frame([ox, oz, c, s]) {
@@ -362,7 +364,7 @@ function buildSite(B, s, grid, detail) {
       B.beam(P[i - 1], P[i], w.t / 2 + 0.05, a + w.h, a + w.h + 0.12, b + w.h, b + w.h + 0.12, w.c);
     }
   }
-  const kinds = [M.shrub, M.grass, M.flower, M.perennial];
+  const kinds = [M.shrub, M.grass, M.flower, M.perennial, M.blossom];
   for (let i = 0, k = 0; i < s.shrubs.length; i += 5, k++) {
     if (!detail && k % 2) continue;
     const [u, v, r, h, kind] = s.shrubs.slice(i, i + 5);
@@ -375,6 +377,158 @@ function buildSite(B, s, grid, detail) {
     const y = g([u, v]);
     B.box(u - hu, v - hv, u + hu, v + hv, y + (y0 > 0 ? y0 : -0.2), y + y1, m, { bottom: y0 > 0 });
   }
+  if (s.signals) buildSignals(B, s, g, detail);
+}
+
+// ---- Lancaster & Ithan signals and entrance wall --------------------------
+
+// Stroke font on a 4x6 grid; strokes split by spaces, each point two digits.
+const FONT = {
+  A: "002640 1133", C: "4536160501103041", D: "00062644422000", E: "46060040 0333", F: "460600 0333",
+  G: "45361605011030414323", H: "0006 4046 0343", I: "1030 2026 1636", L: "060040", N: "00064046",
+  O: "100105163645413010", R: "00063645443303 2340", S: "453616050413334241301001", T: "0646 2620",
+  U: "060110304146", V: "062046", Y: "062346 2320",
+};
+
+/** Lettering centred on a plane. `at(x, y)` maps plane offsets to a local point. */
+function lettering(B, text, h, w, at, inside, m, weight = 0.13) {
+  const adv = w * 1.45, x0 = -((text.length - 1) * adv + w) / 2, t = (h * weight) / 2;
+  [...text.toUpperCase()].forEach((ch, i) => {
+    for (const s of (FONT[ch] || "").split(" ")) {
+      for (let k = 2; k < s.length; k += 2) {
+        const ax = x0 + i * adv + (s[k - 2] / 4) * w, ay = (s[k - 1] / 6 - 0.5) * h;
+        const bx = x0 + i * adv + (s[k] / 4) * w, by = (s[k + 1] / 6 - 0.5) * h;
+        const l = Math.hypot(bx - ax, by - ay) || 1, dx = ((bx - ax) / l) * t, dy = ((by - ay) / l) * t;
+        B.quad(at(ax - dx - dy, ay - dy + dx), at(bx + dx - dy, by + dy + dx), at(bx + dx + dy, by + dy - dx), at(ax - dx + dy, ay - dy - dx), m, inside);
+      }
+    }
+  });
+}
+
+/** Upright panel frame at c facing f. `at(x, y, o)`: x to the viewer's right, o toward the viewer. */
+function panelAt(B, c, f, y) {
+  const r = [-f[1], f[0]];
+  const at = (x, h, o = 0) => [c[0] + r[0] * x + f[0] * o, c[1] + r[1] * x + f[1] * o, y + h];
+  const slab = (x0, x1, y0, y1, o0, o1, m) => {
+    const ring = (h) => [at(x0, h, o0), at(x1, h, o0), at(x1, h, o1), at(x0, h, o1)];
+    B.hexa(ring(y0), ring(y1), m, { bottom: true });
+  };
+  const face = (x0, x1, y0, y1, o, m) => B.quad(at(x0, y0, o), at(x1, y0, o), at(x1, y1, o), at(x0, y1, o), m, at(0, 0, o - 1));
+  const disc = (x, h, rad, o, m) => {
+    const p = (k) => at(x + rad * Math.cos(k * 0.7854), h + rad * Math.sin(k * 0.7854), o);
+    for (let k = 0; k < 8; k += 2) B.quad(at(x, h, o), p(k), p(k + 1), p(k + 2), m, at(x, h, o - 1));
+  };
+  const text = (s, h, size, w, o, m) => lettering(B, s, size, w, (x, dy) => at(x, h + dy, o), at(0, h, o - 1), m);
+  return { at, slab, face, disc, text };
+}
+
+function signalHead(B, c, f, y, lit, dog, border) {
+  const P = panelAt(B, c, f, y), hw = dog ? 0.36 : 0.19;
+  if (border) P.slab(-hw - 0.17, hw + 0.17, -0.7, 0.7, -0.03, 0, M.yellow);
+  P.slab(-hw - 0.12, hw + 0.12, -0.65, 0.65, 0, 0.03, M.black);
+  P.slab(-0.19, 0.19, -0.53, 0.53, 0.03, 0.27, M.yellow);
+  if (dog) P.slab(-hw, hw, -0.53, 0.17, 0.03, 0.26, M.yellow);
+  const lens = (x, h, on) => P.disc(x, h, 0.14, 0.29, on || M.black);
+  lens(0, 0.34, lit === "r" && M.red);
+  for (const x of dog ? [-0.17, 0.17] : [0]) {
+    lens(x, 0, 0);
+    lens(x, -0.34, lit === "g" && M.green);
+  }
+}
+
+function buildSignals(B, s, g, detail) {
+  for (const m of s.signals) {
+    const y0 = g(m.p), yA = Math.max(y0, g(m.t)) + 5.9;
+    const L = Math.hypot(m.t[0] - m.p[0], m.t[1] - m.p[1]);
+    const along = (k) => [lerp(m.p[0], m.t[0], k), lerp(m.p[1], m.t[1], k)];
+    B.box(m.p[0] - 0.35, m.p[1] - 0.35, m.p[0] + 0.35, m.p[1] + 0.35, y0 - 0.3, y0 + 0.3, M.granite);
+    B.cyl(m.p[0], m.p[1], 0.2, 0.13, y0, yA + 2.6, M.iron, 10);
+    B.beam(m.p, along(1.04), 0.09, yA - 0.12, yA + 0.12, yA - 0.06, yA + 0.1, M.iron, { bottom: true });
+    // Curved street-light arm above the signal arm.
+    const reach = Math.min(4.5, L * 0.5) / L, top = yA + 2.3;
+    const arc = (k) => top + 0.9 * Math.sin(k * 1.5);
+    for (let k = 0; k < 6; k++) {
+      const a = k / 6, b = (k + 1) / 6;
+      B.beam(along(a * reach), along(b * reach), 0.05, arc(a), arc(a) + 0.1, arc(b), arc(b) + 0.1, M.iron, { bottom: true });
+    }
+    B.beam(along(reach), along(reach + 0.7 / L), 0.16, arc(1) - 0.05, arc(1) + 0.12, arc(1) - 0.05, arc(1) + 0.1, M.lamp, { top: M.iron, bottom: true });
+    if (m.mast) B.post(...along(reach * 0.9), 0.03, arc(0.9), arc(0.9) + 1.8, M.iron);
+
+    const back = [-m.f[0], -m.f[1]];
+    for (const [k, kind] of m.fit) {
+      const c = along(k), P = panelAt(B, c, m.f, yA);
+      if (kind === "head" || kind === "dog") signalHead(B, c, m.f, yA, m.lit, kind === "dog", m.border);
+      else if (kind === "back") signalHead(B, c, back, yA, m.lit, false, false);
+      else if (kind === "blade") {
+        const hw = m.name.length > 10 ? 1.5 : 1.15;
+        P.slab(-hw, hw, -0.25, 0.25, 0.12, 0.16, M.blue);
+        P.text(m.name, 0, 0.26, 0.13, 0.18, M.white);
+      } else {
+        P.slab(-0.32, 0.32, -0.42, 0.42, 0.12, 0.16, M.white);
+        if (!detail) continue;
+        const rows = kind === "ntor" ? ["NO", "TURN", "ON RED"] : ["LEFT", "TURN", "YIELD", "ON", "GREEN"];
+        const step = 0.72 / rows.length;
+        rows.forEach((r, i) => P.text(r, 0.36 - step * (i + 0.5), step * 0.68, Math.min(0.09, 0.54 / (r.length * 1.45)), 0.18, M.black));
+      }
+    }
+  }
+  for (const [u, v, fu, fv, onPole] of s.peds || []) {
+    const y = g([u, v]), o = onPole ? 0.15 : 0;
+    if (!onPole) B.cyl(u, v, 0.07, 0.06, y - 0.2, y + 3.0, M.iron, 8);
+    const P = panelAt(B, [u + fu * o, v + fv * o], [fu, fv], y + 2.75);
+    P.slab(-0.22, 0.22, -0.22, 0.22, 0.06, 0.26, M.yellow);
+    P.face(-0.18, 0.18, -0.18, 0.18, 0.28, M.black);
+    P.face(-0.07, 0.07, -0.1, 0.1, 0.3, M.amber);
+    P.slab(-0.07, 0.07, -1.8, -1.55, 0.05, 0.12, M.yellow);
+  }
+  for (const [u, v, fu, fv] of s.signs || []) {
+    const y = g([u, v]);
+    B.post(u, v, 0.035, y - 0.2, y + 2.7, M.metal);
+    panelAt(B, [u, v], [fu, fv], y + 2.4).slab(-0.3, 0.3, -0.38, 0.38, 0.04, 0.07, M.white);
+  }
+  for (const p of s.banners || []) {
+    const y = g(p), P = panelAt(B, p, [1, 0], y + 2.75);
+    P.slab(0.1, 0.75, -0.55, 0.55, -0.01, 0.01, M.blue);
+    P.slab(0, 0.8, 0.55, 0.59, -0.02, 0.02, M.iron);
+  }
+  if (s.entrance) buildEntrance(B, pairs(s.entrance), g, detail);
+}
+
+/** Piers with crosses, a pediment and the carved name on the entrance wall. */
+function buildEntrance(B, W, g, detail) {
+  const len = [0];
+  for (let i = 1; i < W.length; i++) len.push(len[i - 1] + Math.hypot(W[i][0] - W[i - 1][0], W[i][1] - W[i - 1][1]));
+  const total = len[len.length - 1], y = g(W[W.length >> 1]);
+  // Point `d` along the wall, `o` out from its face (right of travel).
+  const on = (d, h, o) => {
+    let i = 1;
+    while (i < W.length - 1 && len[i] < d) i++;
+    const a = W[i - 1], b = W[i], l = len[i] - len[i - 1] || 1, t = (d - len[i - 1]) / l;
+    const nu = (b[1] - a[1]) / l, nv = -(b[0] - a[0]) / l;
+    return [lerp(a[0], b[0], t) + nu * o, lerp(a[1], b[1], t) + nv * o, y + h];
+  };
+  for (const d of [0, total]) {
+    const [u, v] = on(d, 0, 0), [eu, ev] = on(d, 0, 1);
+    const P = panelAt(B, [u, v], [eu - u, ev - v], y);
+    P.slab(-0.5, 0.5, -0.6, 2.2, -0.5, 0.5, M.field);
+    P.slab(-0.6, 0.6, 2.2, 2.4, -0.6, 0.6, M.lime);
+    P.slab(-0.4, 0.4, 2.4, 2.55, -0.4, 0.4, M.lime);
+    P.slab(-0.08, 0.08, 2.55, 3.15, -0.08, 0.08, M.lime);
+    P.slab(-0.22, 0.22, 2.88, 3.02, -0.08, 0.08, M.lime);
+  }
+  const mid = total / 2, n = 24;
+  for (let k = 0; k < n; k++) {
+    const a = lerp(0.5, total - 0.5, k / n), b = lerp(0.5, total - 0.5, (k + 1) / n);
+    B.quad(on(a, 0.7, 0.4), on(b, 0.7, 0.4), on(b, 1.65, 0.4), on(a, 1.65, 0.4), M.lime, on(a, 1, 0));
+    const rise = (d) => 1.85 + Math.max(0, 0.8 - Math.abs(d - mid) * 0.32);
+    const ra = rise(a), rb = rise(b);
+    if (ra > 1.85 || rb > 1.85) {
+      const ring = (ha, hb) => [on(a, ha, -0.3), on(b, hb, -0.3), on(b, hb, 0.3), on(a, ha, 0.3)];
+      B.hexa(ring(1.75, 1.75), ring(ra, rb), M.lime);
+    }
+  }
+  B.cross(...on(mid, 0, 0).slice(0, 2), y + 2.6, 0.5, M.lime, true);
+  lettering(B, "VILLANOVA UNIVERSITY", 0.4, 0.26, (x, h) => on(mid + x, 1.2 + h, 0.44), on(mid, 1.2, -5), M.black, 0.16);
 }
 
 // ---- church plaza ---------------------------------------------------------

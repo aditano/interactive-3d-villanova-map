@@ -71,7 +71,7 @@ Reference images are used for modeling only and are **not** committed as texture
 - Benches, waste baskets, bicycle parking, picnic tables, artwork, fountain: OpenStreetMap Overpass extract (`data/raw/osm_amenities.json`), ODbL.
 - Street lamps: no `highway=street_lamp` nodes in the campus bbox. Posts at Drosdick Hall and the church approach follow ground photos; the rest are spaced beside paths and roads in `web/sim.js`, clear of road surfaces.
 - Adirondack chairs on Mendel Field and the Riley Ellipse: movable seating that OSM does not map, so positions are illustrative.
-- Mulch beds and shrubs at Mendel Field, Falvey, Connelly, Bartley and the Oreo plaza: traced from aerial imagery in `scripts/bake_sites.py` (see `refs/ledger.json`).
+- Mulch beds and shrubs at Falvey, Connelly and Bartley: traced from aerial imagery in `scripts/bake_sites.py` (see `refs/ledger.json`).
 
 ## Drosdick and church fronts, Lancaster bridge
 Walks, plazas, roads, curbs, lawns and planting beds in `data/sites.json` were traced by hand
@@ -90,6 +90,21 @@ follow ground photos. Every source is listed in `refs/SOURCES.md`.
   https://bowman.com/projects/villanova-pedestrian-bridge and
   https://www.highconcrete.com/portfolio/projects/villanova-bridge/. The steps at the south end
   (`way/672695723`) are a simplified stand-in for the rest of the crossing.
+
+## Lancaster Avenue and Ithan Avenue intersection
+`scripts/bake_intersection.py` centres the intersection on OSM node `109770688`
+(40.0337069, -75.3393088). Curbs, lane lines, stop bars, crosswalks, sidewalks, verges and
+plazas were traced from the DVRPC 2025 orthophoto (PASDA). Lane counts on Lancaster Avenue
+match OSM `way/423650574` and `way/423650575`. Signal mast arms, signs, fences and the
+entrance wall follow 16 Google Street View views captured in September 2024, listed in
+`refs/intersection/photos.json` and described in `refs/intersection/notes.md`. Those images
+are not shipped. The left-turn use of the inner southbound Ithan lane is inferred from the
+layout; no sign or marking confirmed it. Pole and sign heights are approximate.
+
+## Weather
+Live conditions come from [Open-Meteo](https://open-meteo.com/) (CC BY 4.0). If that request
+fails, the latest observation for station KLOM from the
+[National Weather Service API](https://www.weather.gov/documentation/services-web-api) is used.
 
 ## Building information
 `data/building_info.json` holds each building's kind, summary and, where one is published, its

@@ -131,3 +131,9 @@ Limestone hall now Public Safety/Career Center. Aerial-primary.
 12 ft black marble disk with two circular openings plus three white travertine pylons on Riley Ellipse (moved 2011 from Connelly). Reject pre-2011 Connelly-site photos for current model.
 
 **Model from:** Villanovan Riley Ellipse (current site); DVRPC 2025 ortho crop (PASDA); Google satellite tile z=20 (center)
+
+### Lancaster Ave & Ithan Ave main entrance
+
+Centred on OSM node 109770688. Five lanes on Lancaster (left turn plus two through lanes per approach) and three on each Ithan approach, separated by a double yellow line with no median. Four skewed continental crosswalks, four mast arms with ten vehicle heads, grass verges and the curved Villanova University entrance wall. The fix4 crop was misregistered and is rejected.
+
+**Model from:** DVRPC 2025 ortho crop centred on node 109770688; Google Street View September 2024; OSM ways 423650574 and 423650575

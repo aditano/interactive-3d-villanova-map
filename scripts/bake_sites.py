@@ -20,6 +20,8 @@ from shapely import affinity
 from shapely.geometry import LineString, Point, Polygon, box
 from shapely.ops import substring, unary_union
 
+import bake_intersection
+
 ROOT = Path(__file__).resolve().parents[1]
 CAMPUS, PROPS, SITES = (ROOT / "data" / n for n in ("campus.min.json", "props.json", "sites.json"))
 
@@ -57,8 +59,6 @@ class Frame:
 DROS = Frame(-204.56, -75.29, 58.34)
 CHURCH = Frame(0.0, 0.0, 13.56)
 AXIS = -1.6  # church axis in the model
-LANC_BEAR = 51.28  # East Lancaster Avenue at the Ithan entrance (OSM)
-LANC_ITHAN = Frame(339.32, 253.04, LANC_BEAR)
 
 
 def curve(P, step=1.5):
@@ -308,7 +308,8 @@ class Site:
                 "zone": flat(self.zone.exterior.coords), "layers": layers, "curbs": self.curbs,
                 "walls": self.walls, "shrubs": self.shrubs, "boxes": self.boxes,
                 "road": [flat(p.simplify(0.1).exterior.coords) for p in polys(self.road)],
-                **({"clear": flat(self.clear.exterior.coords)} if self.clear else {})}
+                **({"clear": flat(self.clear.exterior.coords)} if self.clear else {}),
+                **getattr(self, "extra", {})}
 
 
 # ---- Drosdick Hall -------------------------------------------------------
@@ -491,74 +492,6 @@ def church():
         S.tree(44.8, v - 3, 1.4, 5.0)
     for t in [(-37, -31, 2.6, 8), (-31, -36, 2.2, 7), (-34, -76, 7.5, 16), (-36, -91, 3.0, 8), (39, -8, 4.5, 11)]:
         S.tree(*t)
-    return S
-
-
-# ---- Lancaster Avenue & Ithan Avenue main entrance -----------------------
-
-
-def _roads_near(C, names, hub, radius=72.0):
-    hub_p = Point(hub)
-    want = set(names)
-    for r in C.get("roads") or []:
-        if r.get("name") not in want:
-            continue
-        pts = xy(r["pts"])
-        if len(pts) < 2:
-            continue
-        line = LineString(pts)
-        if line.distance(hub_p) > radius:
-            continue
-        yield line, float(r.get("width") or (14 if "Lancaster" in r["name"] else 8))
-
-
-def lancaster_ithan(C):
-    """Ithan Ave. entrance signalized intersection (sim.js hub at 339.32, 253.04)."""
-    hub = (LANC_ITHAN.ox, LANC_ITHAN.oz)
-    zone = Polygon([LANC_ITHAN.l(x, z) for x, z in [
-        (302, 278), (316, 232), (360, 222), (378, 268), (360, 286), (318, 290),
-    ]])
-    S = Site("lancaster_ithan", LANC_ITHAN, zone)
-    S.paint(LAWN, zone)
-
-    lanc_loc, ith_loc = [], []
-    for line, width in _roads_near(C, {"East Lancaster Avenue"}, hub):
-        ll = LineString([LANC_ITHAN.l(*p) for p in line.coords])
-        lanc_loc.append((ll, width))
-    for line, width in _roads_near(C, {"North Ithan Avenue", "South Ithan Avenue"}, hub):
-        ll = LineString([LANC_ITHAN.l(*p) for p in line.coords])
-        ith_loc.append((ll, width))
-
-    lanc_asph = unary_union([between(ll, -width / 2, width / 2) for ll, width in lanc_loc])
-    ith_asph = unary_union([between(ll, -width / 2, width / 2) for ll, width in ith_loc])
-    # OSM uses w=14 trunk and w=8 tertiary; lane counts per direction are UNVERIFIED.
-    main_lanc = max((ll for ll, _w in lanc_loc), key=lambda g: g.length, default=LineString([(0, 0), (1, 0)]))
-    median = soft(between(main_lanc, -1.15, 1.15), 0.6)
-    pave = soft(unary_union([lanc_asph, ith_asph]).difference(median), 1.0).intersection(zone)
-    S.road = pave
-    S.paint(ASPHALT, pave)
-
-    corners = [
-        Polygon([(13, 9), (24, 6), (20, 14)]),
-        Polygon([(-13, 9), (-24, 6), (-20, 14)]),
-        Polygon([(13, -9), (24, -6), (20, -14)]),
-        Polygon([(-13, -9), (-24, -6), (-20, -14)]),
-    ]
-    islands = soft(unary_union(corners), 0.8)
-    S.paint(LAWN, islands)
-    S.paint(LAWN, median.intersection(zone))
-
-    walk_pad = soft(pave.buffer(3.8, join_style=2), 0.8).difference(pave.buffer(1.6, join_style=2))
-    walk_pad = walk_pad.intersection(zone)
-    S.paint(CONCRETE, walk_pad)
-
-    gaps = unary_union([
-        S.crosswalk((-7.2, 12.2), (7.2, 12.2), depth=2.5),
-        S.crosswalk((-7.2, -12.2), (7.2, -12.2), depth=2.5),
-        S.crosswalk((-12.2, -6.8), (-12.2, 6.8), depth=2.5),
-        S.crosswalk((12.2, -6.8), (12.2, 6.8), depth=2.5),
-    ])
-    S.curb(pave, gaps)
     return S
 
 
@@ -875,7 +808,7 @@ def main():
     PR = json.loads(PROPS.read_text())
     D, road, aisle = drosdick()
     K = church()
-    LI = lancaster_ithan(C)
+    LI = bake_intersection.build(C)
     extra, bed_meta = bed_sites(C)
     sites = [D, K, LI, *extra]
     # Path/prop cleanup zones: Drosdick and church only. Extra planting sites
@@ -918,12 +851,9 @@ def main():
         "by a pedestrian tunnel under the tracks (OSM ways 705834881, 26944744, "
         "705834880)."
     )
-    src["lancaster_ithan"] = (
-        "Ithan Ave. Entrance signalized junction (339.32, 253.04). Lane/median/crosswalk sketch from "
-        "OSM road widths + DVRPC 2025 Mullen crop; per-direction lane counts UNVERIFIED."
-    )
+    src["lancaster_ithan"] = bake_intersection.SOURCE
 
-    trees = D.trees + K.trees
+    trees = D.trees + K.trees + LI.trees
     for s in extra:
         trees += s.trees
     SITES.write_text(json.dumps({"sites": [s.out() for s in sites], "trees": trees,
