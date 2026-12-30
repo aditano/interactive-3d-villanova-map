@@ -240,11 +240,12 @@ async function clickBuildingInScene(page) {
   if (!/Villanova Church/i.test(named || "")) return { pass: false, detail: `list select failed: ${named}` };
 
   const box = await page.locator("#view").boundingBox();
-  // Deselect via corner click
-  await page.mouse.click(box.x + 6, box.y + 6);
+  const at = await page.evaluate(() => window.__vuSelectedScreen);
+  // Deselect via the close button
+  await page.evaluate(() => document.getElementById("close-details")?.click());
   await page.waitForTimeout(200);
-  // Click center — church should be framed there
-  await page.mouse.click(box.x + box.width * 0.5, box.y + box.height * 0.42);
+  // Click where the church is framed
+  await page.mouse.click(box.x + at.x, box.y + at.y);
   await page.waitForTimeout(400);
   const after = await page.locator("#details h2").textContent().catch(() => "");
   const pass = /Villanova Church|Falvey|Tolentine|Alumni|Mendel|Connelly/i.test(after || "");
@@ -337,11 +338,9 @@ async function selectBuildingByName(page, name) {
 
 async function clearSelectionState(page) {
   await ensureSheetExpanded(page);
-  const box = await page.locator("#view").boundingBox();
-  if (box) {
-    await page.mouse.click(box.x + 8, box.y + 8);
-    await page.waitForTimeout(120);
-  }
+  await page.keyboard.press("Escape");
+  await page.waitForTimeout(120);
+  await ensureSheetExpanded(page);
   await page.locator("#search").fill("");
   await page.locator("#category").selectOption({ label: "All" });
   const clear = page.locator("#clear-route");
@@ -1047,10 +1046,11 @@ async function runTouch(browserType, engineName, deviceName, orientation, opts =
     await selectBuildingByName(page, "St. Thomas of Villanova Church");
     await page.waitForTimeout(350);
     const named = await page.locator("#details h2").textContent().catch(() => "");
-    // Deselect via canvas corner, then tap center where church should be framed
-    await page.touchscreen.tap(box.x + 8, box.y + 8);
+    // Deselect, then tap where the church is framed
+    const at = await page.evaluate(() => window.__vuSelectedScreen);
+    await page.keyboard.press("Escape");
     await page.waitForTimeout(150);
-    await page.touchscreen.tap(center.x, center.y - 20);
+    await page.touchscreen.tap(box.x + at.x, box.y + at.y);
     await page.waitForTimeout(350);
     const h2 = await page.locator("#details h2").textContent().catch(() => "");
     const pass = /Church|Falvey|Tolentine|Hall|Alumni|Connelly/i.test(h2 || "") ||

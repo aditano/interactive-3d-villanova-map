@@ -122,8 +122,12 @@ try {
 
   check(await selectByTap(), "tap on a building selects it");
   check(await sheetOpen(), "tap opens the bottom sheet");
-  await pose();
-  await tap(await onField());
+  // Frame the field in the strip of map left above the open sheet.
+  await page.evaluate(([x, z]) => window.__vuCameraPose(x, z + 60, 0, 1.0, 220), [FIELD.x, FIELD.z]);
+  const field = await onField();
+  const onMap = await page.evaluate(({ x, y }) => document.elementFromPoint(x, y)?.id, field);
+  check(onMap === "view", `empty ground is visible above the sheet (${onMap})`);
+  await tap(field);
   check((await selected()) < 0, "tap on empty ground deselects");
   check(!(await sheetOpen()), "deselecting closes the sheet");
 

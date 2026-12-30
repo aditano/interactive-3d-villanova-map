@@ -1,0 +1,788 @@
+{
+ "23131431": {
+  "name": "Stanford Hall",
+  "kind": "Residence hall",
+  "summary": "Residence hall rooms, lounges, and a basement fitness center",
+  "year": "1971",
+  "year_label": "Built",
+  "year_source": "https://exhibits.library.villanova.edu/archive/sesquicentennial-celebration-historical-exhibit/1968-1985/good-counsel-hall-1969",
+  "sources": [
+   "https://www.villanova.edu/university/residence-life/residence-halls/stanford-hall.html"
+  ]
+ },
+ "23131435": {
+  "name": "St. Monica Hall",
+  "kind": "Residence hall",
+  "summary": "Residence hall rooms and floor lounges",
+  "year": "1985",
+  "year_label": "Opened",
+  "year_source": "https://www.villanova.edu/university/residence-life/residence-halls/st-monica-hall.html",
+  "sources": [
+   "https://www.villanova.edu/university/residence-life/residence-halls/st-monica-hall.html"
+  ]
+ },
+ "23529504": {
+  "name": "Bartley Hall",
+  "kind": "Academic building",
+  "summary": "Villanova School of Business offices, classrooms, and atrium",
+  "year": "",
+  "year_label": "",
+  "year_source": "",
+  "sources": [
+   "https://www.villanova.edu/university/business/about-vsb/contact.html",
+   "https://www.villanova.edu/content/dam/villanova/conferenceservices/documents/Campus%20Map%20and%20Directions%202024.pdf",
+   "https://www.villanova.edu/university/business/academics/undergraduate-programs/professional-development/annual-corporate-sponsorship-program.html"
+  ]
+ },
+ "23529508": {
+  "name": "Mendel Science Center",
+  "kind": "Academic building",
+  "summary": "Science teaching and research labs, including Biology and Astrophysics facilities",
+  "year": "",
+  "year_label": "",
+  "year_source": "",
+  "sources": [
+   "https://www.villanova.edu/university/events/mendel-medal/legacy.html",
+   "https://www.villanova.edu/university/liberal-arts-sciences/programs/biology.html",
+   "https://www.villanova.edu/university/liberal-arts-sciences/programs/astrophysics-planetary-science/undergraduate-program.html",
+   "https://www.villanova.edu/content/dam/villanova/conferenceservices/documents/Campus%20Map%20and%20Directions%202024.pdf"
+  ]
+ },
+ "23529512": {
+  "name": "Falvey Memorial Library",
+  "kind": "Library",
+  "summary": "Former library building; Falvey Library now occupies Vic Maggitti Hall",
+  "year": "1968",
+  "year_label": "Dedicated",
+  "year_source": "https://library.villanova.edu/about-falvey/overview/falvey-library-history",
+  "sources": [
+   "https://www.villanova.edu/university/media/press-releases/2026/vmh.html",
+   "https://www.villanova.edu/university/strategic-plan/vic-maggitti-hall.html",
+   "https://library.villanova.edu/"
+  ]
+ },
+ "23529521": {
+  "name": "Old Falvey Library",
+  "kind": "Library",
+  "summary": "Former library wing; Idea Lab listed at Old Falvey",
+  "year": "1949",
+  "year_label": "Opened",
+  "year_source": "https://library.villanova.edu/about-falvey/overview/falvey-library-history",
+  "sources": [
+   "https://www.villanova.edu/university/events/planning/venue-vu/area-contacts.html",
+   "https://www.villanova.edu/content/dam/villanova/conferenceservices/documents/Campus%20Map%20and%20Directions%202024.pdf",
+   "https://library.villanova.edu/using-the-library/access/falvey-library-building-locations-directions"
+  ]
+ },
+ "23547093": {
+  "name": "Tolentine Hall",
+  "kind": "Academic building",
+  "summary": "Office of the President and Office of the Provost",
+  "year": "",
+  "year_label": "",
+  "year_source": "",
+  "sources": [
+   "https://exhibits.library.villanova.edu/archive/sesquicentennial-celebration-historical-exhibit/1895-1910/tolentine-hall-originally-called-college-hall-and-later-mendel-hall",
+   "https://www.villanova.edu/content/dam/villanova/conferenceservices/documents/Campus%20Map%20and%20Directions%202024.pdf"
+  ]
+ },
+ "23547271": {
+  "name": "Dougherty Hall",
+  "kind": "Dining hall",
+  "summary": "Dougherty Dining Hall and Cafe Nova",
+  "year": "1955",
+  "year_label": "Dedicated",
+  "year_source": "https://digital.library.villanova.edu/Item/vudl:747641",
+  "sources": [
+   "https://www.villanova.edu/university/dining/where-to-eat/dougherty-hall.html",
+   "https://www.villanova.edu/university/dining/where-to-eat/cafe-nova.html",
+   "https://www.villanova.edu/university/dining/where-to-eat.html"
+  ]
+ },
+ "23547361": {
+  "name": "Vasey Hall",
+  "kind": "Academic building",
+  "summary": "Graduate and adult-learner hub for the College of Professional Studies",
+  "year": "1930",
+  "year_label": "Built",
+  "year_source": "https://exhibits.library.villanova.edu/archive/sesquicentennial-celebration-historical-exhibit/1920-1932/vasey-hall-built-1930",
+  "sources": [
+   "https://exhibits.library.villanova.edu/archive/sesquicentennial-celebration-historical-exhibit/1920-1932/vasey-hall-built-1930",
+   "https://www.villanova.edu/university/campus-transformation.html",
+   "https://www.villanova.edu/content/dam/villanova/conferenceservices/documents/Campus%20Map%20and%20Directions%202024.pdf"
+  ]
+ },
+ "23547547": {
+  "name": "Connelly Center",
+  "kind": "Dining hall",
+  "summary": "Lounges, cinema, event rooms, and dining venues",
+  "year": "1980",
+  "year_label": "Dedicated",
+  "year_source": "https://exhibits.library.villanova.edu/archive/sesquicentennial-celebration-historical-exhibit/1968-1985/connelly-center-designed-architects-vincent-g-kling-and-partners",
+  "sources": [
+   "https://www.villanova.edu/university/auxiliary/connelly-center.html",
+   "https://www.villanova.edu/university/conference-services/university-facilities.html"
+  ]
+ },
+ "23547566": {
+  "name": "Alumni Hall",
+  "kind": "Residence hall",
+  "summary": "Residence hall rooms and study lounges",
+  "year": "1848",
+  "year_label": "Built",
+  "year_source": "https://www.villanova.edu/university/residence-life/residence-halls/alumni-hall.html",
+  "sources": [
+   "https://www.villanova.edu/university/residence-life/residence-halls/alumni-hall.html",
+   "https://www.villanova.edu/university/residence-life/residence-halls.html"
+  ]
+ },
+ "23557508": {
+  "name": "Fedigan Hall",
+  "kind": "Residence hall",
+  "summary": "Residence hall rooms and a first-floor study lounge",
+  "year": "1929",
+  "year_label": "Built",
+  "year_source": "https://www.villanova.edu/university/residence-life/residence-halls/fedigan-hall.html",
+  "sources": [
+   "https://www.villanova.edu/university/residence-life/residence-halls/fedigan-hall.html"
+  ]
+ },
+ "23557515": {
+  "name": "St. Katharine Hall",
+  "kind": "Residence hall",
+  "summary": "Residence hall rooms and floor lounges",
+  "year": "1985",
+  "year_label": "Opened",
+  "year_source": "https://www.villanova.edu/university/residence-life/residence-halls/katharine-hall.html",
+  "sources": [
+   "https://www.villanova.edu/university/residence-life/residence-halls/katharine-hall.html"
+  ]
+ },
+ "23764444": {
+  "name": "St. Clare Hall",
+  "kind": "Residence hall",
+  "summary": "Upperclass apartment units",
+  "year": "2000",
+  "year_label": "Built",
+  "year_source": "https://blog.library.villanova.edu/2015/08/20/class-of-2019-how-theyve-experienced-our-world/",
+  "sources": [
+   "https://www.villanova.edu/university/residence-life/residence-halls/st-clare-hall.html"
+  ]
+ },
+ "24007121": {
+  "name": "McGuire Hall",
+  "kind": "Residence hall",
+  "summary": "Residence hall rooms and a first-floor lounge",
+  "year": "1988",
+  "year_label": "Opened",
+  "year_source": "https://www.villanova.edu/university/residence-life/residence-halls/mcguire-hall.html",
+  "sources": [
+   "https://www.villanova.edu/university/residence-life/residence-halls/mcguire-hall.html"
+  ]
+ },
+ "24007125": {
+  "name": "Donahue Hall",
+  "kind": "Dining hall",
+  "summary": "The Court at Donahue and Donahue Market",
+  "year": "",
+  "year_label": "",
+  "year_source": "",
+  "sources": [
+   "https://www.villanova.edu/university/dining/where-to-eat.html"
+  ]
+ },
+ "24007126": {
+  "name": "Good Counsel Hall",
+  "kind": "Residence hall",
+  "summary": "Residence hall rooms and lounges",
+  "year": "1969",
+  "year_label": "Built",
+  "year_source": "https://www.villanova.edu/university/residence-life/residence-halls/good-counsel-hall.html",
+  "sources": [
+   "https://www.villanova.edu/university/residence-life/residence-halls/good-counsel-hall.html"
+  ]
+ },
+ "26314841": {
+  "name": "Drosdick Hall",
+  "kind": "Academic building",
+  "summary": "Engineering labs, the Drosdick Innovation Lab, and the Jones Family Student Learning Commons",
+  "year": "1998",
+  "year_label": "Dedicated",
+  "year_source": "https://www.villanova.edu/content/dam/villanova/provost/Catalogs/2019-21-ug-coursecatalog.pdf",
+  "sources": [
+   "https://www.villanova.edu/university/strategic-plan/ceer-expansion.html",
+   "https://www.villanova.edu/university/media/press-releases/2024/drosdick-opening.html"
+  ]
+ },
+ "26314863": {
+  "name": "John Barry Hall",
+  "kind": "Academic building",
+  "summary": "NROTC Naval Science offices and classrooms",
+  "year": "1949",
+  "year_label": "Dedicated",
+  "year_source": "https://www.hmdb.org/m.asp?m=146305",
+  "sources": [
+   "https://www.villanova.edu/university/mission-ministry/prayer-worship/sacred-spaces.html",
+   "https://villanova.edu/villanova/artsci/nrotc/prospective_students.html",
+   "https://villanova.edu/villanova/media/pressreleases/2009/0506.html"
+  ]
+ },
+ "26944735": {
+  "name": "Health Services Building",
+  "kind": "Administrative building",
+  "summary": "Student Health Center",
+  "year": "2002",
+  "year_label": "Built",
+  "year_source": "https://blog.library.villanova.edu/2015/08/20/class-of-2019-how-theyve-experienced-our-world/",
+  "sources": [
+   "https://www.villanova.edu/university/health-services/health-center.html"
+  ]
+ },
+ "26944736": {
+  "name": "Sullivan Hall",
+  "kind": "Residence hall",
+  "summary": "Residence hall rooms and study lounge",
+  "year": "1954",
+  "year_label": "Built",
+  "year_source": "https://www.villanova.edu/university/residence-life/residence-halls/sullivan-hall.html",
+  "sources": [
+   "https://www.villanova.edu/university/residence-life/residence-halls/sullivan-hall.html"
+  ]
+ },
+ "26944737": {
+  "name": "Sheehan Hall",
+  "kind": "Residence hall",
+  "summary": "Residence hall rooms and study lounge",
+  "year": "1957",
+  "year_label": "Built",
+  "year_source": "https://www.villanova.edu/university/residence-life/residence-halls/sheehan-hall.html",
+  "sources": [
+   "https://www.villanova.edu/university/residence-life/residence-halls/sheehan-hall.html"
+  ]
+ },
+ "27030845": {
+  "name": "Austin Hall",
+  "kind": "Residence hall",
+  "summary": "Residence rooms and the Office of Undergraduate Admission",
+  "year": "1924",
+  "year_label": "Completed",
+  "year_source": "https://exhibits.library.villanova.edu/archive/sesquicentennial-celebration-historical-exhibit/1920-1932/austin-hall",
+  "sources": [
+   "https://www.villanova.edu/university/residence-life/residence-halls/austin-hall.html"
+  ]
+ },
+ "27030931": {
+  "name": "Moriarty Hall",
+  "kind": "Residence hall",
+  "summary": "Residence hall rooms and a first-floor study lounge",
+  "year": "",
+  "year_label": "",
+  "year_source": "",
+  "sources": [
+   "https://www.villanova.edu/university/residence-life/residence-halls/moriarty-hall.html"
+  ]
+ },
+ "27896183": {
+  "name": "Jackson Hall",
+  "kind": "Residence hall",
+  "summary": "Upperclass apartment units",
+  "year": "2000",
+  "year_label": "Built",
+  "year_source": "https://blog.library.villanova.edu/2015/08/20/class-of-2019-how-theyve-experienced-our-world/",
+  "sources": [
+   "https://www.villanova.edu/university/residence-life/residence-halls/jackson-hall.html"
+  ]
+ },
+ "27896227": {
+  "name": "Picotte Hall at Dundale",
+  "kind": "Administrative building",
+  "summary": "General Counsel offices and a first-floor event space",
+  "year": "1890",
+  "year_label": "Built",
+  "year_source": "https://www.loc.gov/item/pa2958/",
+  "sources": [
+   "https://www.villanova.edu/villanova/generalcounsel.html",
+   "https://www.villanova.edu/university/events/planning/venue-vu/area-contacts.html"
+  ]
+ },
+ "27896232": {
+  "name": "Rudolph Hall",
+  "kind": "Residence hall",
+  "summary": "Upperclass apartment units",
+  "year": "1994",
+  "year_label": "Dedicated",
+  "year_source": "https://digital.library.villanova.edu/Item/vudl:655514",
+  "sources": [
+   "https://www.villanova.edu/university/residence-life/residence-halls/rudolph-hall.html"
+  ]
+ },
+ "27896234": {
+  "name": "Welsh Hall",
+  "kind": "Residence hall",
+  "summary": "Upperclass apartment units",
+  "year": "1994",
+  "year_label": "Dedicated",
+  "year_source": "https://digital.library.villanova.edu/Item/vudl:655514",
+  "sources": [
+   "https://www.villanova.edu/university/residence-life/residence-halls/welsh-hall.html"
+  ]
+ },
+ "27925432": {
+  "name": "Simpson Hall",
+  "kind": "Residence hall",
+  "summary": "Residence hall rooms and a third-floor study lounge",
+  "year": "",
+  "year_label": "",
+  "year_source": "",
+  "sources": [
+   "https://www.villanova.edu/university/residence-life/residence-halls/simpson-hall.html"
+  ]
+ },
+ "27925454": {
+  "name": "Caughlin Hall",
+  "kind": "Residence hall",
+  "summary": "Residence hall rooms",
+  "year": "1988",
+  "year_label": "Opened",
+  "year_source": "https://www.villanova.edu/university/residence-life/residence-halls/caughlin-hall.html",
+  "sources": [
+   "https://www.villanova.edu/university/residence-life/residence-halls/caughlin-hall.html"
+  ]
+ },
+ "27925504": {
+  "name": "Finneran Pavilion",
+  "kind": "Athletics facility",
+  "summary": "Basketball arena, Hall of Fame, and 360-degree concourse",
+  "year": "1986",
+  "year_label": "Opened",
+  "year_source": "https://villanova.com/sports/2024/8/5/finneran-pavilion.aspx",
+  "sources": [
+   "https://villanova.com/sports/2024/8/5/finneran-pavilion.aspx",
+   "https://www.villanova.edu/university/campus-transformation/past-projects.html"
+  ]
+ },
+ "28355173": {
+  "name": "Vic Maggitti Hall",
+  "kind": "Library",
+  "summary": "Falvey Library and academic support",
+  "year": "2026",
+  "year_label": "Opened",
+  "year_source": "https://www.villanova.edu/university/media/press-releases/2026/vmh.html",
+  "sources": [
+   "https://www.villanova.edu/university/media/press-releases/2026/vmh.html",
+   "https://www.villanova.edu/university/strategic-plan/vic-maggitti-hall.html"
+  ]
+ },
+ "28355186": {
+  "name": "Gallen Hall",
+  "kind": "Residence hall",
+  "summary": "Upperclass apartment units",
+  "year": "2000",
+  "year_label": "Built",
+  "year_source": "https://blog.library.villanova.edu/2015/08/20/class-of-2019-how-theyve-experienced-our-world/",
+  "sources": [
+   "https://www.villanova.edu/university/residence-life/residence-halls/gallen-hall.html"
+  ]
+ },
+ "28457376": {
+  "name": "St. Thomas of Villanova Monastery",
+  "kind": "Religious building",
+  "summary": "Augustinian friary and Augustinian Heritage Room",
+  "year": "1934",
+  "year_label": "Completed",
+  "year_source": "https://exhibits.library.villanova.edu/archive/sesquicentennial-celebration-historical-exhibit/1920-1932/saint-thomas-villanova-monastery",
+  "sources": [
+   "https://www.villanova.edu/university/mission-ministry/prayer-worship/sacred-spaces.html"
+  ]
+ },
+ "28800392": {
+  "name": "Moulden Hall",
+  "kind": "Residence hall",
+  "summary": "Upperclass apartment units",
+  "year": "1994",
+  "year_label": "Dedicated",
+  "year_source": "https://digital.library.villanova.edu/Item/vudl:655514",
+  "sources": [
+   "https://www.villanova.edu/university/residence-life/residence-halls/moulden-hall.html"
+  ]
+ },
+ "28800398": {
+  "name": "Klekotka Hall",
+  "kind": "Residence hall",
+  "summary": "Upperclass apartment units",
+  "year": "1994",
+  "year_label": "Dedicated",
+  "year_source": "https://digital.library.villanova.edu/Item/vudl:655514",
+  "sources": [
+   "https://www.villanova.edu/university/residence-life/residence-halls/klekotka-hall.html"
+  ]
+ },
+ "28800407": {
+  "name": "Farley Hall",
+  "kind": "Residence hall",
+  "summary": "Upperclass apartment units, lounges, and a basement fitness center",
+  "year": "2000",
+  "year_label": "Built",
+  "year_source": "https://blog.library.villanova.edu/2015/08/20/class-of-2019-how-theyve-experienced-our-world/",
+  "sources": [
+   "https://www.villanova.edu/university/residence-life/residence-halls/farley-hall.html"
+  ]
+ },
+ "28807365": {
+  "name": "Farrell Hall",
+  "kind": "Academic building",
+  "summary": "Farrell Hall on the Villanova University campus.",
+  "year": "",
+  "year_label": "",
+  "year_source": "",
+  "sources": []
+ },
+ "28807367": {
+  "name": "Geraghty Hall",
+  "kind": "Academic building",
+  "summary": "Geraghty Hall on the Villanova University campus.",
+  "year": "",
+  "year_label": "",
+  "year_source": "",
+  "sources": []
+ },
+ "28807377": {
+  "name": "Stone Hall",
+  "kind": "Administrative building",
+  "summary": "Environmental Health and Safety department",
+  "year": "",
+  "year_label": "",
+  "year_source": "",
+  "sources": [
+   "https://www.villanova.edu/villanova/fmo/ehs.html",
+   "https://www.villanova.edu/content/dam/villanova/conferenceservices/documents/Campus%20Map%20and%20Directions%202024.pdf"
+  ]
+ },
+ "28807390": {
+  "name": "Griffin Hall",
+  "kind": "Campus building",
+  "summary": "University Communication offices",
+  "year": "",
+  "year_label": "",
+  "year_source": "",
+  "sources": [
+   "https://www.villanova.edu/content/dam/villanova/ucomm/documents/VM_Spring2012.pdf",
+   "https://www.villanova.edu/content/dam/villanova/conferenceservices/documents/Campus%20Map%20and%20Directions%202024.pdf"
+  ]
+ },
+ "28807398": {
+  "name": "Technology Services Building",
+  "kind": "Administrative building",
+  "summary": "Bursar's Office and Office of Financial Assistance",
+  "year": "",
+  "year_label": "",
+  "year_source": "",
+  "sources": [
+   "https://www.villanova.edu/university/contact-us.html",
+   "https://www.villanova.edu/content/dam/villanova/conferenceservices/documents/Campus%20Map%20and%20Directions%202024.pdf"
+  ]
+ },
+ "28807481": {
+  "name": "Delurey Hall",
+  "kind": "Residence hall",
+  "summary": "Residence hall rooms and study lounges",
+  "year": "",
+  "year_label": "",
+  "year_source": "",
+  "sources": [
+   "https://www.villanova.edu/university/residence-life/residence-halls/delurey-hall.html"
+  ]
+ },
+ "28807482": {
+  "name": "Military Sciences Building",
+  "kind": "Academic building",
+  "summary": "Army ROTC offices and classrooms",
+  "year": "",
+  "year_label": "",
+  "year_source": "",
+  "sources": [
+   "https://www.villanova.edu/content/dam/villanova/provost/Catalogs/undergraduate-catalog-2425.pdf",
+   "https://www.villanova.edu/content/dam/villanova/conferenceservices/documents/Campus%20Map%20and%20Directions%202024.pdf"
+  ]
+ },
+ "28807485": {
+  "name": "O'Dwyer Hall",
+  "kind": "Residence hall",
+  "summary": "Residence hall rooms and a first-floor study lounge",
+  "year": "",
+  "year_label": "",
+  "year_source": "",
+  "sources": [
+   "https://www.villanova.edu/university/residence-life/residence-halls/odwyer-hall.html"
+  ]
+ },
+ "28807527": {
+  "name": "Middleton Hall",
+  "kind": "Academic building",
+  "summary": "Office of International Studies and research administration offices",
+  "year": "",
+  "year_label": "",
+  "year_source": "",
+  "sources": [
+   "https://library.villanova.edu/about-falvey/overview/falvey-library-history",
+   "https://www.villanova.edu/university/research-scholarship/research-administration.html"
+  ]
+ },
+ "29007841": {
+  "name": "Facilities Management Building",
+  "kind": "Administrative building",
+  "summary": "Facilities Management Building on the Villanova University campus.",
+  "year": "",
+  "year_label": "",
+  "year_source": "",
+  "sources": [
+   "https://www.villanova.edu/villanova/fmo.html",
+   "https://www.villanova.edu/content/dam/villanova/conferenceservices/documents/Campus%20Map%20and%20Directions%202024.pdf"
+  ]
+ },
+ "29007904": {
+  "name": "Faris Structural Engineering Teaching and Research Laboratory",
+  "kind": "Academic building",
+  "summary": "Reaction floor, test frames, and materials labs",
+  "year": "2005",
+  "year_label": "Built",
+  "year_source": "https://blog.library.villanova.edu/2015/08/20/class-of-2019-how-theyve-experienced-our-world/",
+  "sources": [
+   "https://www.villanova.edu/villanova/engineering/research/SETRL/setrl2.html",
+   "https://www.villanova.edu/university/engineering/academic-programs/civil-environmental/research-facilities.html"
+  ]
+ },
+ "29007920": {
+  "name": "Steam Plant",
+  "kind": "Campus building",
+  "summary": "Steam Plant on the Villanova University campus.",
+  "year": "",
+  "year_label": "",
+  "year_source": "",
+  "sources": [
+   "https://www.villanova.edu/content/dam/villanova/conferenceservices/documents/Campus%20Map%20and%20Directions%202024.pdf"
+  ]
+ },
+ "29008082": {
+  "name": "Garey Hall",
+  "kind": "Administrative building",
+  "summary": "Public Safety, Career Management, and parking offices",
+  "year": "1957",
+  "year_label": "Dedicated",
+  "year_source": "https://findingaids.archives.villanova.edu/repositories/6/resources/116",
+  "sources": [
+   "https://exhibits.library.villanova.edu/archive/sesquicentennial-celebration-historical-exhibit/1950-1960/garey-hall",
+   "https://www.villanova.edu/university/public-safety/about.html",
+   "https://villanova.edu/university/professional-studies/villanova-cps-experience/advising/academic_support_professional_education/campus_services_pe.html"
+  ]
+ },
+ "29008367": {
+  "name": "Corr Hall",
+  "kind": "Residence hall",
+  "summary": "Single residence rooms, UNITAS offices, and Corr Hall Chapel",
+  "year": "1914",
+  "year_label": "Completed",
+  "year_source": "https://exhibits.library.villanova.edu/archive/sesquicentennial-celebration-historical-exhibit/1910-1920/corr-hall",
+  "sources": [
+   "https://www.villanova.edu/university/residence-life/residence-halls/corr-hall.html",
+   "https://www.villanova.edu/university/mission-ministry/prayer-worship/sacred-spaces.html"
+  ]
+ },
+ "29009045": {
+  "name": "St. Rita Hall",
+  "kind": "Religious building",
+  "summary": "Mission and Ministry offices and a multifaith prayer room",
+  "year": "1912",
+  "year_label": "Built",
+  "year_source": "https://villanova.edu/university/mission-ministry/catholic-augustinian/st-ritas.html",
+  "sources": [
+   "https://villanova.edu/university/mission-ministry/catholic-augustinian/st-ritas.html",
+   "https://www.villanova.edu/university/campus-transformation.html"
+  ]
+ },
+ "34362790": {
+  "name": "Burns Hall",
+  "kind": "Religious building",
+  "summary": "Augustinian Fray Luis de Leon friary community residence",
+  "year": "1906",
+  "year_label": "Built",
+  "year_source": "https://radnorhistory.org/survey/survey.php",
+  "sources": [
+   "https://exhibits.library.villanova.edu/archive/sesquicentennial-celebration-historical-exhibit/1968-1985/burns-hall",
+   "https://archphila.org/religious/religious-communities-of-men/"
+  ]
+ },
+ "40532668": {
+  "name": "Greenhouse",
+  "kind": "Academic building",
+  "summary": "Greenhouse growing space for instruction and research",
+  "year": "",
+  "year_label": "",
+  "year_source": "",
+  "sources": [
+   "https://www.villanova.edu/university/liberal-arts-sciences/scholarship/research/facilities.html",
+   "https://www.villanova.edu/content/dam/villanova/conferenceservices/documents/Campus%20Map%20and%20Directions%202024.pdf"
+  ]
+ },
+ "232184250": {
+  "name": "North Campus Parking Garage",
+  "kind": "Parking garage",
+  "summary": "North Campus Parking Garage on the Villanova University campus.",
+  "year": "",
+  "year_label": "",
+  "year_source": "",
+  "sources": []
+ },
+ "574627788": {
+  "name": "White Hall",
+  "kind": "Academic building",
+  "summary": "Chemical engineering classrooms, labs, and faculty offices",
+  "year": "1974",
+  "year_label": "Built",
+  "year_source": "https://peer.asee.org/department-chemical-engineering-at-villanova-university.pdf",
+  "sources": [
+   "https://exhibits.library.villanova.edu/archive/sesquicentennial-celebration-historical-exhibit/1968-1985/chemical-engineering-annex-1974",
+   "https://www.villanova.edu/university/engineering/about-us/alumni/awards-reception.html"
+  ]
+ },
+ "574627789": {
+  "name": "Chemical Engineering Building",
+  "kind": "Academic building",
+  "summary": "Chemical engineering classrooms and laboratories",
+  "year": "1947",
+  "year_label": "Built",
+  "year_source": "https://peer.asee.org/department-chemical-engineering-at-villanova-university.pdf",
+  "sources": [
+   "https://exhibits.library.villanova.edu/archive/sesquicentennial-celebration-historical-exhibit/1945-1950/chemical-engineering-building-1947",
+   "https://www.villanova.edu/content/dam/villanova/conferenceservices/documents/Campus%20Map%20and%20Directions%202024.pdf"
+  ]
+ },
+ "575589669": {
+  "name": "John F. Scarpa Hall",
+  "kind": "Academic building",
+  "summary": "Law school library, classrooms, clinics, and offices",
+  "year": "2009",
+  "year_label": "Completed",
+  "year_source": "https://www.villanova.edu/university/sustainability/around-campus/buildings/leed-certified.html",
+  "sources": [
+   "https://www.villanova.edu/university/law/admissions/visit-us.html",
+   "https://www.villanova.edu/university/law/about/contact-us.html",
+   "https://www.villanova.edu/university/sustainability/around-campus/buildings/leed-certified.html"
+  ]
+ },
+ "575589677": {
+  "name": "Davis Center for Athletics and Fitness",
+  "kind": "Athletics facility",
+  "summary": "Basketball facilities and a community fitness center",
+  "year": "2007",
+  "year_label": "Opened",
+  "year_source": "https://villanova.com/news/2007/11/8/villanova_opens_davis_center_for_athletics_and_fitness.aspx",
+  "sources": [
+   "https://villanova.com/sports/2024/7/16/davis-center-for-athletics-and-fitness.aspx",
+   "https://www.villanova.edu/university/fitness-recreation/facilities.html"
+  ]
+ },
+ "575589678": {
+  "name": "Jake Nevin Field House",
+  "kind": "Athletics facility",
+  "summary": "Athletics training and support spaces",
+  "year": "1932",
+  "year_label": "Completed",
+  "year_source": "https://exhibits.library.villanova.edu/archive/sesquicentennial-celebration-historical-exhibit/1920-1932/swimming-pool-villanova-field-house",
+  "sources": [
+   "https://www.villanova.edu/content/dam/villanova/conferenceservices/documents/Campus%20Map%20and%20Directions%202024.pdf",
+   "https://villanova.com/sports/2024/7/16/andrew-j-talley-athletic-center.aspx"
+  ]
+ },
+ "575589679": {
+  "name": "Andrew J. Talley Athletic Center",
+  "kind": "Athletics facility",
+  "summary": "Sports medicine, strength training, and football offices",
+  "year": "2016",
+  "year_label": "Completed",
+  "year_source": "https://www.villanova.edu/university/sustainability/around-campus/buildings/leed-certified.html",
+  "sources": [
+   "https://villanova.com/sports/2024/7/16/andrew-j-talley-athletic-center.aspx",
+   "https://www.villanova.edu/university/sustainability/around-campus/buildings/leed-certified.html"
+  ]
+ },
+ "575589689": {
+  "name": "Driscoll Hall",
+  "kind": "Academic building",
+  "summary": "College of Nursing classrooms, labs, chapel, and offices",
+  "year": "2008",
+  "year_label": "Completed",
+  "year_source": "https://www.villanova.edu/university/sustainability/around-campus/buildings/leed-certified.html",
+  "sources": [
+   "https://www.villanova.edu/university/nursing.html",
+   "https://www.villanova.edu/university/sustainability/around-campus/buildings/leed-certified.html",
+   "https://www.villanova.edu/university/mission-ministry/prayer-worship/sacred-spaces.html",
+   "https://www.villanova.edu/content/dam/villanova/conferenceservices/documents/Campus%20Map%20and%20Directions%202024.pdf"
+  ]
+ },
+ "700139005": {
+  "name": "Ithan Garage",
+  "kind": "Parking garage",
+  "summary": "Ithan Garage on the Villanova University campus.",
+  "year": "2017",
+  "year_label": "Opened",
+  "year_source": "https://patch.com/pennsylvania/radnor/villanova-parking-garage-opening-week-first-sports-event-jan-10",
+  "sources": []
+ },
+ "705828150": {
+  "name": "Villanova Station",
+  "kind": "Campus building",
+  "summary": "Villanova Station on the Villanova University campus.",
+  "year": "",
+  "year_label": "",
+  "year_source": "",
+  "sources": []
+ },
+ "837494917": {
+  "name": "St. Thomas of Villanova Church",
+  "kind": "Religious building",
+  "summary": "Church sanctuary and worship space",
+  "year": "1887",
+  "year_label": "Completed",
+  "year_source": "https://www.stthomasofvillanova.org/learn-more-about-our-parish-history.html",
+  "sources": [
+   "https://www.villanova.edu/university/mission-ministry/prayer-worship/sacred-spaces.html",
+   "https://www.stthomasofvillanova.org/learn-more-about-our-parish-history.html"
+  ]
+ },
+ "864843280": {
+  "name": "John and Joan Mullen Center for the Performing Arts",
+  "kind": "Academic building",
+  "summary": "Theatres, studios, classrooms, and shops for Theatre and Studio Arts",
+  "year": "2020",
+  "year_label": "Completed",
+  "year_source": "https://www.villanova.edu/university/campus-transformation/past-projects.html",
+  "sources": [
+   "https://www.villanova.edu/university/mullencenter/about.html",
+   "https://www.villanova.edu/university/campus-transformation/past-projects.html"
+  ]
+ },
+ "988376608": {
+  "name": "Galberry Hall",
+  "kind": "Campus building",
+  "summary": "Conference and event spaces",
+  "year": "",
+  "year_label": "",
+  "year_source": "",
+  "sources": [
+   "https://www.villanova.edu/content/dam/villanova/conferenceservices/documents/Campus%20Map%20and%20Directions%202024.pdf"
+  ]
+ },
+ "27925494": {
+  "name": "Villanova Stadium",
+  "kind": "Athletics facility",
+  "summary": "Stadium seating, Goodreau Field, and Elliott Track",
+  "year": "1927",
+  "year_label": "Built",
+  "year_source": "https://villanova.com/sports/2024/7/16/villanova-stadium.aspx",
+  "sources": [
+   "https://villanova.com/sports/2024/7/16/villanova-stadium.aspx",
+   "https://www.villanova.edu/university/fitness-recreation/facilities.html"
+  ]
+ }
+}

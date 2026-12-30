@@ -99,6 +99,49 @@ pub fn vm_route(handle: u64, from_i: i32, to_i: i32) -> i32 {
     if a.has_route { 1 } else { 0 }
 }
 
+@export("vm_route_from_point")
+pub fn vm_route_from_point(handle: u64, x: f32, z: f32, to_i: i32) -> i32 {
+    let .Some(a) = std.hot.try_box_take<App>(handle) else { return -1 }
+    defer { std.hot.box_put<App>(handle, move a) }
+    try {
+        app_route_from_point(mut a, x, z, to_i)?
+    } catch {
+        graph.Error.InvalidNode { .. } | graph.Error.InvalidEdge { .. } | graph.Error.CapacityExceeded | graph.Error.Cycle { .. } | graph.Error.NegativeWeight { .. } | graph.Error.NonFiniteWeight { .. } | graph.Error.NegativeCycle { .. } | graph.Error.DistanceOverflow => return -2
+    }
+    if a.has_route { 1 } else { 0 }
+}
+
+/// Writes the active route as flat `[x0, z0, ...]`; returns the point count.
+@export("vm_route_points")
+pub fn vm_route_points(handle: u64, mut out: [f32]) -> u32 {
+    let .Some(a) = std.hot.try_box_take<App>(handle) else { return 0 }
+    defer { std.hot.box_put<App>(handle, move a) }
+    let n = a.route_pts.len()
+    if out.len() < n * 2 {
+        return n.to_u32()
+    }
+    loop (i: u64 = 0) {
+        if i >= n {
+            break
+        }
+        out[i * 2] = a.route_pts[i].x
+        out[i * 2 + 1] = a.route_pts[i].z
+        continue(i + 1)
+    }
+    n.to_u32()
+}
+
+/// Building index under a screen point, or -1. Leaves selection untouched.
+@export("vm_pick")
+pub fn vm_pick(handle: u64, x: f32, y: f32) -> i32 {
+    let .Some(a) = std.hot.try_box_take<App>(handle) else { return -1 }
+    defer { std.hot.box_put<App>(handle, move a) }
+    match app_pick(a, x, y) {
+        .Some(i) => i.to_i32(),
+        .None => -1,
+    }
+}
+
 @export("vm_clear_route")
 pub fn vm_clear_route(handle: u64) -> bool {
     let .Some(a) = std.hot.try_box_take<App>(handle) else { return false }

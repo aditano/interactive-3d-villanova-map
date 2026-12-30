@@ -247,34 +247,6 @@ test "campus building roofs match footprints" {
     }
 }
 
-priv fn point_in_footprint(x: f32, z: f32, ring: [Pt2]) -> bool {
-    let inside = false
-    let n = ring.len()
-    if n < 3 {
-        return false
-    }
-    loop (i: u64 = 0) {
-        if i >= n {
-            break
-        }
-        let j = if i + 1 < n { i + 1 } else { 0 }
-        let x1 = ring[i].x
-        let z1 = ring[i].z
-        let x2 = ring[j].x
-        let z2 = ring[j].z
-        if (z1 > z) != (z2 > z) {
-            let denom = z2 - z1
-            let safe = if std.f32.abs(denom) < 1.0e-8 { 1.0e-8 } else { denom }
-            let xint = (x2 - x1) * (z - z1) / safe + x1
-            if x < xint {
-                inside = !inside
-            }
-        }
-        continue(i + 1)
-    }
-    inside
-}
-
 test "campus named buildings have unique names" {
     provide { std.sys.Host } {
         let text = std.sys.Fs.read_text("data/campus.min.json")?
