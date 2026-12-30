@@ -11,14 +11,14 @@ import {
   readRouteInfo,
   readSunPosition,
   asI32,
-} from "./glue.js?v=26b6cd4-20261230214659";
-import { createRenderer } from "./gl.js?v=26b6cd4-20261230214659";
-import { createCampusLife } from "./sim.js?v=26b6cd4-20261230214659";
-import { prepareMesh, prepareTerrain, sampleTerrain } from "./terrain.js?v=26b6cd4-20261230214659";
-import { addSites, createSiteLevels, gradeSites, siteTrees, stationDeckAt } from "./site.js?v=26b6cd4-20261230214659";
-import { addCrossings, signalPlan } from "./crossings.js?v=26b6cd4-20261230214659";
-import { createTapTracker, formatRoute, geoToWorld, groundHit, isOnCampus, routeRibbon } from "./nav.js?v=26b6cd4-20261230214659";
-import { kindFromParam, startWeather, weatherIcon } from "./weather.js?v=26b6cd4-20261230214659";
+} from "./glue.js?v=4813cca-20261230215001";
+import { createRenderer } from "./gl.js?v=4813cca-20261230215001";
+import { createCampusLife } from "./sim.js?v=4813cca-20261230215001";
+import { prepareMesh, prepareTerrain, sampleTerrain } from "./terrain.js?v=4813cca-20261230215001";
+import { addSites, createSiteLevels, gradeSites, siteTrees, stationDeckAt } from "./site.js?v=4813cca-20261230215001";
+import { addCrossings, signalPlan } from "./crossings.js?v=4813cca-20261230215001";
+import { createTapTracker, formatRoute, geoToWorld, groundHit, isOnCampus, routeRibbon } from "./nav.js?v=4813cca-20261230215001";
+import { kindFromParam, startWeather, weatherIcon } from "./weather.js?v=4813cca-20261230215001";
 
 const NY_TZ = "America/New_York";
 
@@ -205,8 +205,8 @@ function labelBudget(camDist) {
 
 async function main() {
   status("");
-  const exp = await loadBlood(new URL("villanova_map.wasm?v=26b6cd4-20261230214659", import.meta.url).href);
-  const campusRes = await fetch(new URL("data/campus.min.json?v=26b6cd4-20261230214659", import.meta.url).href);
+  const exp = await loadBlood(new URL("villanova_map.wasm?v=4813cca-20261230215001", import.meta.url).href);
+  const campusRes = await fetch(new URL("data/campus.min.json?v=4813cca-20261230215001", import.meta.url).href);
   const campusText = await campusRes.text();
   const handle = callLoad(exp, campusText);
   if (!handle || handle === 0n) {
@@ -238,7 +238,7 @@ async function main() {
   const footprints = campusData.buildings || [];
   const loadJson = async (name) => {
     try {
-      const res = await fetch(new URL(`data/${name}?v=26b6cd4-20261230214659`, import.meta.url).href);
+      const res = await fetch(new URL(`data/${name}?v=4813cca-20261230215001`, import.meta.url).href);
       return res.ok ? await res.json() : null;
     } catch (err) {
       console.warn(`${name} skipped`, err);
