@@ -10,7 +10,8 @@ in data/fix8_aerial_src.json, so the patcher is self-contained.
 
 Idempotent: every run first removes what an earlier run added (`_fix` =
 "fix8") and restores what it changed or removed, then applies the groups
-again. The walk graph is never edited, so crosswalk-only routing is intact.
+again. The only walk-graph edit moves the Riley Ellipse nodes onto the refit
+ring (matched by coordinates), so crosswalk-only routing is intact.
 """
 from __future__ import annotations
 
@@ -195,9 +196,12 @@ def undo_arr(doc, key):
     if not u:
         return
     arr = doc[key]
-    n = u["added"]
-    if n:
-        # Our entries sit at the tail; fall back to a search if others appended.
+    if "mine" in u:
+        # Match by position, so entries other streams removed or appended do no harm.
+        mine = {tuple(a) for a in pairs(u["mine"])}
+        arr = [a for a in arr if (a[0], a[1]) not in mine]
+    elif u["added"]:
+        n = u["added"]
         i = len(arr) - n
         if i < 0 or arr[i] != u["first"]:
             i = arr.index(u["first"])
@@ -205,6 +209,32 @@ def undo_arr(doc, key):
     for i, a in u["removed"]:
         arr.insert(min(i, len(arr)), a)
     doc[key] = arr
+
+
+def find_node(N, x, z, tol=0.05):
+    for i in range(0, len(N), 2):
+        if abs(N[i] - x) <= tol and abs(N[i + 1] - z) <= tol:
+            return i // 2
+    return None
+
+
+def undo_graph(G):
+    u = G.pop("fix8_undo", None)
+    if not u:
+        return
+    N = G["nodes"]
+    back = {}
+    for x0, z0, x1, z1 in u["moved"]:
+        i = find_node(N, x1, z1)
+        if i is not None:
+            N[2 * i], N[2 * i + 1] = x0, z0
+            back[i] = (x0, z0)
+    pos = lambda i: (N[2 * i], N[2 * i + 1])
+    cost = {(tuple(a), tuple(b)): cm for a, b, cm in u["costs"]}
+    for e in G["edges"]:
+        if e["a"] in back or e["b"] in back:
+            k = (pos(e["a"]), pos(e["b"]))
+            e["cm"] = cost.get(k, cost.get(k[::-1], e["cm"]))
 
 
 class Ctx:
@@ -221,6 +251,7 @@ class Ctx:
         for k in ("surfaces", "paths", "roads", "plazas", "rail"):
             C[k] = undo_list(C[k])
         C["meta"].pop("fix8", None)
+        undo_graph(G)
         for i, b in C.pop("fix8_unbrick", []):
             if b not in C["brick_paths"]:
                 C["brick_paths"].insert(min(i, len(C["brick_paths"])), b)
@@ -253,6 +284,10 @@ class Ctx:
                                  if x["type"] not in ("bridge", "underpass")])
         self.walks = unary_union([LineString(xy(p["pts"])).buffer(p["w"] / 2 + 0.2) for p in C["paths"]
                                   if p.get("w", 0) >= 1.5])
+        st = json.loads((DATA / "sites.json").read_text()).get("station") or {}
+        self.station_walks = unary_union([LineString(pairs(w)).buffer(2.0) for w in st.get("walks", [])])
+        # Spring Mill Road bridge over the tracks and its approaches.
+        self.bridge = LineString(pairs(st["road"])).buffer(st.get("half", 5.0) + 6.0) if st.get("road") else Polygon()
         self.zones = unary_union([poly(pairs(z)) for z in self.PR.get("site_zones", [])])
         N = pairs(G["nodes"])
         self.nodes = N
@@ -295,6 +330,28 @@ class Ctx:
             if b["id"] == key or (isinstance(key, str) and key in b["name"]):
                 return b
         raise KeyError(key)
+
+    def move_nodes(self, moves):
+        """moves: {node index: (x, z)}. Edge costs keep their weight per metre."""
+        G = self.C["graph"]
+        N = G["nodes"]
+        u = G.setdefault("fix8_undo", {"moved": [], "costs": []})
+        old = {i: (N[2 * i], N[2 * i + 1]) for i in moves}
+        for i, (x, z) in moves.items():
+            N[2 * i], N[2 * i + 1] = round(x, 2), round(z, 2)
+            u["moved"].append([*old[i], N[2 * i], N[2 * i + 1]])
+        pos = lambda i: (N[2 * i], N[2 * i + 1])
+        for e in G["edges"]:
+            a, b = e["a"], e["b"]
+            if a in old or b in old:
+                A, B = old.get(a, pos(a)), old.get(b, pos(b))
+                u["costs"].append([list(A), list(B), e["cm"]])
+                d0 = math.dist(A, B)
+                k = e["cm"] / (d0 * 100) if d0 > 0.1 else 1.0
+                e["cm"] = max(1, round(math.dist(pos(a), pos(b)) * 100 * k))
+        self.nodes = pairs(N)
+        self.edges = [LineString([self.nodes[e["a"]], self.nodes[e["b"]]]) for e in G["edges"]]
+        self.etree = STRtree(self.edges)
 
     def unbrick(self, i):
         B = self.C["brick_paths"]
@@ -385,7 +442,7 @@ class Ctx:
             (out.append(a) if keep(a) else removed.append([i, a]))
         added = [list(a[:5]) for a in added]
         doc[key] = out + added
-        doc["fix8_undo"] = {"removed": removed, "added": len(added), "first": added[0] if added else None}
+        doc["fix8_undo"] = {"removed": removed, "added": len(added), "mine": [v for a in added for v in a[:2]]}
 
 
 # ---- 1. parking -------------------------------------------------------------
@@ -714,7 +771,7 @@ CROSSINGS = {
 
 def paths(cx):
     C = cx.C
-    block = cx.bld.buffer(0.3)
+    block = unary_union([cx.bld.buffer(0.3), cx.bridge, cx.station_walks])
     n0 = len(C["paths"])
 
     def asphalt(name, g, layer="pave"):
@@ -750,7 +807,7 @@ def paths(cx):
 
     # Sidewalks and walks.
     L = LineString(cx.osm(864843257))
-    walk(list(substring(L, L.project(Point(394, 322)), L.project(Point(557, 452))).coords),
+    walk(list(substring(L, L.project(Point(423, 337)), L.project(Point(557, 452))).coords),
          "Lancaster Avenue sidewalk across from the stadium")
     lanc = LineString(cx.seg(423650576, (30, 126), (272, 212)))
     walk(list(lanc.offset_curve(-10.3).simplify(0.3).coords), "Lancaster Avenue north sidewalk", 2.2)
@@ -760,7 +817,7 @@ def paths(cx):
     walk([(131, -422.5), (151, -425), (147, -431)], "St. Mary's south walk", 2.4)
     walk([(-319, -40), (-316, -45), (-312, -51), (-307, -56), (-302, -58)], "Military Sciences walk", 2.4)
     for i, side in ((1573497192, "south"), (1573497198, "north")):
-        if not find_path(i):
+        if not find_path(i) and LineString(cx.osm(i)).intersection(cx.station_walks).length < 10:
             walk(cx.osm(i), f"Villanova Station {side} ramp", 1.8)
     p = find_path(575589690)
     if p:
@@ -783,6 +840,19 @@ def paths(cx):
         cx.surface("brickpad", south, "Riley Ellipse brick surround", "pave")
         crescent = lawn.union(affinity.translate(lawn, 0.5, 5.5)).buffer(2.6)
         cx.surface("concrete", crescent.difference(lawn.buffer(0.2)), "Riley Ellipse walk", "top")
+        # Walk graph: every node on the old ring moves to the nearest point of the new one.
+        moves = {}
+        for i in cx.used_nodes:
+            q = Point(cx.nodes[i])
+            if old.exterior.distance(q) < 0.6:
+                t = nearest_points(new.exterior, q)[0]
+                moves[i] = (t.x, t.y)
+        cx.move_nodes(moves)
+        on = set(moves)
+        for e in C["graph"]["edges"]:
+            a, b = e["a"], e["b"]
+            if (a in on) != (b in on):
+                walk([cx.nodes[a], cx.nodes[b]], "Riley Ellipse link", 2.2)
         for p in C["paths"]:
             if p is ring or p.get("_fix") == TAG:
                 continue
@@ -810,8 +880,8 @@ def paths(cx):
     widen(578765779, (-79, 101), (-97, 178), 11.0, "Commons entrance drive")
     flare(578765779, (-80.5, 107), (-85.5, 128), 30.0, 12.0, "Commons entrance flare")
     flare(578765779, (-97.5, 180), (-94.5, 166), 18.0, 11.0, "Commons drive south flare")
-    asphalt("Station junction", poly([(46, -367), (52, -370), (66, -377), (68, -371), (64, -362), (66, -348),
-                                      (58, -350), (50, -358)]))
+    asphalt("Station junction", poly([(46, -367), (52, -370), (66, -377), (68, -371), (64, -362), (63, -352),
+                                      (57, -352), (50, -358)]))
     road_w(575589688, 8.0)
     widen(23557323, (308, -56), (344, 18), 8.0, "Connelly loop approach")
     widen(40532673, (352, 9), (359, -14), 8.0, "Connelly loop approach")

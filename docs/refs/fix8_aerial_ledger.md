@@ -43,22 +43,22 @@ New trees sit on canopy peaks of the USGS 3DEP 2015 Delaware Valley lidar canopy
 
 ## Sidewalks, roads and crosswalks
 
-The walk graph is unchanged. New walks are drawn only, and road centrelines stay put so crosswalk-only routing holds. Widened drives and entrance flares are asphalt laid under the existing road.
+New walks are drawn only, except the Riley Ellipse, whose walk-graph nodes move onto the refit ring. Road centrelines stay put so crosswalk-only routing holds. Widened drives and entrance flares are asphalt laid under the existing road.
 
 | Finding | Location | Change | Source |
 |---|---|---|---|
 | athletics | (423, 337) to (557, 452) | Sidewalk along the SW side of Lancaster Avenue | OSM way 864843257 |
 | commons | (30, 116) to (272, 202) | Sidewalk along the north side of Lancaster Avenue | DVRPC 2025, Google |
-| commons | (198, -18) Riley Ellipse | 5 m concrete ring fitted to the lawn, crescent at the south, brick surround; spokes reconnected | OSM way 427856094, DVRPC 2025 |
+| commons | (198, -18) Riley Ellipse | 5 m concrete ring fitted to the lawn, crescent at the south, brick surround; spokes and 39 walk-graph nodes moved onto the new ring | OSM way 427856094, DVRPC 2025 |
 | main_west | (-209, 12) to (-155, 9) | Western end of the Simpson Hall walk | OSM way 104043654 |
 | main_west | (-312, -52) | Curving walk north of Military Sciences | DVRPC 2025 |
 | main_east | (470, 72), (417, 34) | Walk SE of Driscoll; Driscoll path widened to 4 m with a 10 m circle | DVRPC 2025 |
 | law | (141, -424) | Walk south of St. Mary's Hall | DVRPC 2025 |
-| law | (127, -253), (139, -279) | Station switchback ramps (skipped if another stream already added them) | OSM ways 1573497192, 1573497198 |
+| law | (127, -253), (139, -279) | Station switchback ramps (skipped when the sites stream already draws them) | OSM ways 1573497192, 1573497198 |
 | west_nw | (-360, -805) | Three mown meadow trails | DVRPC 2025 |
 | west_ne | (-15, -840) | Drive linking Dundale to the driveway at (30, -853) | Google |
 | commons | (-88, 140) | Commons entrance drive widened to 11 m with flared mouth | DVRPC 2025 |
-| main_north | (-20, -414), (55, -362) | Farley drive widened to 9 m; station junction filled | DVRPC 2025, Google |
+| main_north | (-20, -414), (55, -362) | Farley drive widened to 9 m; station junction filled clear of the Spring Mill Road bridge corridor | DVRPC 2025, Google |
 | main_north | (-80, -120) | Tolentine drive widened to 11 m, brick plaza on its NE side | DVRPC 2025 |
 | main_east | (310, -15), (345, 8) | Connelly loop widened to 8 m and junction filled | DVRPC 2025, Google |
 | south | (218, 320) | One paved junction at the Commons drive and South Ithan | DVRPC 2025 |
