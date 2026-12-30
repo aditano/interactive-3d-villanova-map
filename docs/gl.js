@@ -230,9 +230,10 @@ void main(){
       vec2 tu = normalize(vec2(-0.7346, -0.6785)), tv = vec2(-tu.y, tu.x);
       float td = length(vec2(max(abs(dot(tc, tu)) - 51.85, 0.0), dot(tc, tv)));
       float lw = (38.66 - 30.36) / 8.0;
+      // Lane lines stop at the band edges; the D-zones inside stay plain red.
       float lt = clamp(td - 30.36, 0.0, 8.0 * lw);
-      float lane = line(mod(lt + 0.5 * lw, lw) - 0.5 * lw, 0.04, min(aa, 0.12));
-      alb = mix(alb, lin(vec3(0.92, 0.88, 0.84)), lane * 0.75);
+      float lane = line(td - 30.36 - floor(lt / lw + 0.5) * lw, 0.05, min(aa, 0.15));
+      alb = mix(alb, lin(vec3(0.92, 0.88, 0.84)), lane * 0.6);
       bump = d.xy; bs = 0.4; rough = 0.75; wetK = 0.6;
     } else if (m == 33) {
       // Forest floor under West Campus canopy — darker green, not dirt.

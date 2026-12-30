@@ -242,7 +242,12 @@ def rebuild_surfaces(C, PR):
 
     # Forest under trees, then lawn/turf, then dirt/track on top.
     order = ["forest", "grass", "turf", "dirt", "track", "lot", "concrete", "football", "tennis", "basketball", "water", "brickring", "drive"]
-    surf.sort(key=lambda s: order.index(s["kind"]) if s["kind"] in order else 50)
+    def rank(s):
+        if s.get("name") == "Elliott Track infield":
+            return order.index("track") + 0.5
+        return order.index(s["kind"]) if s["kind"] in order else 50
+
+    surf.sort(key=rank)
     C["surfaces"] = surf
     PR["cars"] = cars
     return len(surf), len(cars)
@@ -272,12 +277,14 @@ def place_cars(cars, rng, P):
 # error 0.09 m) and checked against DVRPC 2025. It shares the football field's
 # axis and sits midway between the stands, but its centre lies 10.1 m north-west
 # of midfield, as on the ground. The sprint chute at the west end is left out.
+# Elliott Track is narrower than the World Athletics template (36.5 m bends):
+# that template would run about 6 m into both stands, which start 40 m out.
 TRACK = {"cx": 556.73, "cz": 327.50, "ux": -0.7346, "uz": -0.6785,
          "half_straight": 51.85, "r_in": 30.36, "r_out": 38.66}
 
 
 def track_ring(radius, n_arc=32, n_straight=12):
-    """Closed oval of two straights and two semicircles; equal counts pair up."""
+    """Closed oval of two straights and two semicircles."""
     t = TRACK
     L = math.hypot(t["ux"], t["uz"])
     ux, uz = t["ux"] / L, t["uz"] / L
@@ -291,6 +298,17 @@ def track_ring(radius, n_arc=32, n_straight=12):
             local.append((sign * (hs - 2 * hs * i / n_straight), sign * radius))
     ring = [(t["cx"] + u * ux - v * uz, t["cz"] + u * uz + v * ux) for u, v in local]
     return ring + [ring[0]]
+
+
+def track_apron():
+    """Turf surround of the football field, measured on DVRPC 2025 and Google."""
+    t = TRACK
+    L = math.hypot(t["ux"], t["uz"])
+    ux, uz = t["ux"] / L, t["uz"] / L  # +u points north-west
+    cx, cz = 564.05, 334.53
+    box = Polygon([(cx + u * ux - v * uz, cz + u * uz + v * ux)
+                   for u, v in ((-67, -29.5), (61, -29.5), (61, 29.5), (-67, 29.5))])
+    return list(box.intersection(Polygon(track_ring(t["r_in"] - 0.6))).exterior.coords)
 
 
 def simple_floor_rings(geom, min_area=100.0):
@@ -588,17 +606,15 @@ def main():
         "pts": [{"x": round(x, 2), "z": round(z, 2)} for x, z in pad],
     })
 
-    # 7. Stadium track: red band around a grass infield (see TRACK).
-    outer, inner = track_ring(TRACK["r_out"]), track_ring(TRACK["r_in"])
-    for qi in range(len(outer) - 1):
-        kept_pitches.append({
-            "name": "Elliott Track", "sport": "track", "kind": "track", "_fix": TAG,
-            "ring": [outer[qi], outer[qi + 1], inner[qi + 1], inner[qi], outer[qi]],
-            "id": 90000040 + qi,
-        })
+    # 7. Stadium track: one red oval under the football field, so the D-zones
+    # inside both bends are red too. The shader keeps lane lines in the band.
     kept_pitches.append({
-        "name": "Elliott Track infield", "sport": "grass", "kind": "grass", "_fix": TAG,
-        "ring": inner, "id": 90000039,
+        "name": "Elliott Track", "sport": "track", "kind": "track", "_fix": TAG,
+        "ring": track_ring(TRACK["r_out"]), "id": 90000040,
+    })
+    kept_pitches.append({
+        "name": "Elliott Track infield", "sport": "turf", "kind": "turf", "_fix": TAG,
+        "ring": track_apron(), "id": 90000039,
     })
 
     PR["pitches"] = kept_pitches
