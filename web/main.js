@@ -16,6 +16,7 @@ import { createRenderer } from "./gl.js";
 import { createCampusLife } from "./sim.js";
 import { prepareMesh, prepareTerrain, sampleTerrain } from "./terrain.js";
 import { addSites, createSiteLevels, gradeSites, siteTrees, stationDeckAt } from "./site.js";
+import { addCrossings, signalPlan } from "./crossings.js";
 import { createTapTracker, formatRoute, geoToWorld, groundHit, isOnCampus, routeRibbon } from "./nav.js";
 import { kindFromParam, startWeather, weatherIcon } from "./weather.js";
 
@@ -237,8 +238,8 @@ async function main() {
       return null;
     }
   };
-  const [rawTerrain, rawProps, treeData, buildingInfo, sites] = await Promise.all(
-    ["terrain.json", "props.json", "trees.min.json", "building_info.json", "sites.json"].map(loadJson),
+  const [rawTerrain, rawProps, treeData, buildingInfo, sites, crossings] = await Promise.all(
+    ["terrain.json", "props.json", "trees.min.json", "building_info.json", "sites.json", "crossings.json"].map(loadJson),
   );
   const terrain = gradeSites(prepareTerrain(rawTerrain, footprints), footprints);
   const levels = createSiteLevels(terrain, footprints, sites);
@@ -251,7 +252,8 @@ async function main() {
   const copied = copyMesh(exp, handle);
   renderer.setTerrain(terrain);
   const mesh = prepareMesh(copied.vertices, copied.indices, terrain, footprints, renderer.quality === "full" ? 14 : renderer.quality === "low" ? 200 : 28);
-  renderer.setMesh(addSites(mesh, sites, terrain, levels, renderer.quality === "full" && !phone));
+  const detail = renderer.quality === "full" && !phone;
+  renderer.setMesh(addCrossings(addSites(mesh, sites, terrain, levels, detail, signalPlan(crossings)), crossings, terrain, { roads: campusData.roads, station: sites?.station, detail }));
   await texReady;
   let dirty = true;
   let camKey = "";
@@ -334,7 +336,7 @@ async function main() {
     }
   };
 
-  const life = createCampusLife(campusData, rawProps || {}, phone || renderer.quality === "low", heightAt, levels.profile);
+  const life = createCampusLife(campusData, rawProps || {}, phone || renderer.quality === "low", heightAt, levels.profile, crossings);
   renderer.setProps(life.fixed);
   let hourNow = 12;
   const simEnabled = true;
@@ -1343,6 +1345,7 @@ async function main() {
   function renderFrame(cam, dt, opts) {
     if (!window.__vuSimFrozen) life.tick(dt, hourNow);
     renderer.setActors(opts?.noActors ? new Float32Array(0) : life.instances(hourNow));
+    renderer.setSignalTime(life.signalTime());
     window.__vuSimMoving = life.movingCount(hourNow);
     window.__vuSimDebug = life.debugActors(hourNow);
     const dof = cam.dist < 40 && !opts?.noDof ? cam.dist : 0;

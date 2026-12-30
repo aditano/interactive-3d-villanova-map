@@ -110,12 +110,46 @@ void main(){
   gl_Position = uVP * vec4(aP + d / l * min(l * 0.5, uPull * (0.5 + l * 0.03)), 1.0);
 }`;
 
+// Traffic signal lenses 90-95. Timing matches signalPhase in crossings.js.
+const SIGNAL = `
+uniform float uSig;
+float sigIn(vec2 p, vec2 a, vec2 b){ vec2 s = step(a, p) * step(p, b); return s.x * s.y; }
+// rgb = lens colour, a = lit level (0 outside the lens shape).
+vec4 signalLens(float m, vec2 uv, float off){
+  float t = mod(uSig + off, 40.0);
+  vec3 col; float on, shape = 1.0;
+  if (m < 92.5) {
+    shape = step(length(uv - 0.5), 0.5);
+    if (m < 90.5) { col = vec3(1.0, 0.06, 0.03); on = step(t, 20.0); }
+    else if (m < 91.5) { col = vec3(1.0, 0.5, 0.02); on = step(36.0, t); }
+    else { col = vec3(0.05, 1.0, 0.55); on = step(20.0, t) * step(t, 36.0); }
+  } else if (m < 93.5) {
+    col = vec3(1.0, 0.22, 0.04);
+    on = step(12.0, t) * (t < 20.0 ? step(0.4, fract(t)) : 1.0);
+    shape = sigIn(uv, vec2(0.28, 0.1), vec2(0.76, 0.52));
+    shape = max(shape, sigIn(uv, vec2(0.28, 0.5), vec2(0.76, 0.9)) * step(0.22, fract((uv.x - 0.28) / 0.12)));
+    shape = max(shape, sigIn(uv, vec2(0.12, 0.3), vec2(0.3, 0.46)));
+  } else {
+    col = vec3(0.9, 0.95, 1.0);
+    on = step(t, 12.0);
+    shape = step(length(uv - vec2(0.52, 0.84)), 0.1);
+    float y = uv.y;
+    shape = max(shape, step(abs(uv.x - 0.5), 0.09) * step(0.42, y) * step(y, 0.72));
+    float leg = (0.46 - y) * 0.5;
+    shape = max(shape, step(abs(abs(uv.x - 0.5) - leg), 0.06) * step(0.08, y) * step(y, 0.46));
+    shape = max(shape, step(abs(abs(uv.x - 0.5) - (0.72 - y) * 0.8), 0.05) * step(0.46, y) * step(y, 0.7));
+  }
+  return vec4(col, mix(0.04, 1.0, on) * shape);
+}
+`;
+
 const MESH_FS = `#version 300 es
 ${COMMON}
 in vec3 vP; in vec3 vN; in vec2 vUv; flat in vec4 vEx;
 uniform sampler2DArray tDet;
 uniform sampler2D tGround;
 uniform float uSel, uBump;
+${SIGNAL}
 
 vec2 gdx, gdy;
 // Detail sample: xy = tangent normal, z = relative luminance around 0.
@@ -158,7 +192,7 @@ void main(){
   vec3 n = normalize(vN);
   if (dot(n, V) < 0.0 && abs(n.y) < 0.5) n = -n;
   vec3 gn = n;
-  bool ground = vEx.y < 0.5 && (m == 0 || (m >= 7 && m <= 10) || m == 14 || (m >= 21 && m <= 29) || (m >= 44 && m <= 53));
+  bool ground = vEx.y < 0.5 && (m == 0 || (m >= 7 && m <= 10) || m == 14 || (m >= 21 && m <= 29) || (m >= 44 && m <= 53) || m == 80 || m == 81);
   vec2 uv = vUv;
   vec2 wuv = ground ? vP.xz : uv;
   gdx = dFdx(wuv); gdy = dFdy(wuv);
@@ -236,10 +270,16 @@ void main(){
       vec3 d = det(5.0, wuv, 1.5);
       alb = lin(vec3(0.30, 0.23, 0.17)) * (1.0 + d.z * 0.8 + (vn(vP.xz * 6.0) - 0.5) * 0.4);
       bump = d.xy; rough = 1.0;
-    } else if (m == 51) {
+    } else if (m == 51 || m == 80) {
       vec3 d = det(5.0, wuv, 6.0);
-      alb = lin(vec3(0.86)) * (1.0 + d.z * 0.25);
+      alb = lin(m == 80 ? vec3(0.86, 0.62, 0.16) : vec3(0.86)) * (1.0 + d.z * 0.25);
       rough = 0.7; wetK = 1.0;
+    } else if (m == 81) {
+      // Cobble / gravel strip.
+      vec3 d = det(0.0, wuv, 2.0);
+      vec2 b = blocks(uv, vec2(0.22, 0.16), 0.5, aa);
+      alb = lin(vec3(0.58, 0.57, 0.55)) * (1.0 + b.x * 0.5 + d.z * 0.5) * (1.0 - 0.4 * b.y);
+      bump = d.xy; wetK = 0.6;
     } else if (m == 21) {
       vec3 d = det(1.0, wuv, 3.0);
       alb = lin(vec3(0.56, 0.39, 0.33)) * (1.0 + d.z * 0.5 + (macro - 0.5) * 0.25);
@@ -380,6 +420,25 @@ void main(){
       alb *= 1.0 - 0.45 * ink;
     }
     else if (m == 62) { d = det(4.0, uv, 6.0); alb = lin(vec3(0.72, 0.70, 0.66)) * (1.0 + d.z * 0.25); }
+    // Traffic hardware at Lancaster & Ithan.
+    else if (m == 82) { alb = lin(vec3(0.93, 0.68, 0.10)); rough = 0.45; }
+    else if (m == 83) { alb = lin(vec3(0.9, 0.1, 0.05)); emit = vec3(4.0, 0.25, 0.1); }
+    else if (m == 84) { alb = lin(vec3(0.1, 0.9, 0.6)); emit = vec3(0.1, 3.2, 1.6); }
+    else if (m == 85) { alb = lin(vec3(0.95, 0.5, 0.1)); emit = vec3(3.0, 1.1, 0.15); }
+    else if (m == 86) { alb = lin(vec3(0.08, 0.25, 0.62)); rough = 0.5; }
+    else if (m == 87) { alb = lin(vec3(0.94)); rough = 0.5; }
+    else if (m == 88) { alb = lin(vec3(0.10, 0.10, 0.11)); rough = 0.3; }
+    else if (m == 89) {
+      float leaf = vn(uv * 9.0) * 0.6 + vn(uv * 23.0) * 0.4;
+      alb = mix(lin(vec3(0.22, 0.32, 0.14)) * (0.55 + 0.9 * leaf), lin(vec3(0.94, 0.93, 0.9)), step(0.4, vn(uv * 14.0)));
+      ao = 0.6 + 0.4 * clamp(gn.y, 0.0, 1.0); rough = 0.9;
+    }
+    else if (m >= 90 && m <= 94) {
+      vec4 l = signalLens(float(m), uv, L);
+      alb = vec3(0.015) + l.rgb * l.a * 0.5;
+      emit = l.rgb * l.a * mix(1.6, 2.5, uNight); rough = 0.3;
+    }
+    else if (m == 95) { alb = lin(vec3(0.85, 0.62, 0.12)); rough = 0.5; }
 
     if (kind > 0 && L > 1.8) {
       float bay = m == 39 ? 3.0 : 3.4;
@@ -481,6 +540,7 @@ precision highp float;
 in vec3 vP; in vec3 vN; in vec2 vUv; flat in vec4 vEx;
 uniform vec3 uSun, uSunC, uSky, uHaze, uCam;
 uniform float uSel, uNight;
+${SIGNAL}
 layout(location = 0) out vec4 oCol;
 layout(location = 1) out vec4 oAux;
 void main(){
@@ -496,6 +556,15 @@ void main(){
   else if (m == 50.0) alb = vec3(0.08, 0.05, 0.03);
   else if (m == 51.0 || m == 61.0) alb = vec3(0.7);
   else if (m >= 56.0 && m <= 59.0) alb = vec3(0.05, 0.09, 0.03);
+  else if (m == 80.0 || m == 82.0) alb = vec3(0.8, 0.45, 0.03);
+  else if (m == 81.0) alb = vec3(0.28);
+  else if (m == 83.0) alb = vec3(1.5, 0.1, 0.05);
+  else if (m == 84.0) alb = vec3(0.1, 1.3, 0.6);
+  else if (m == 85.0) alb = vec3(1.3, 0.5, 0.05);
+  else if (m == 86.0) alb = vec3(0.02, 0.07, 0.35);
+  else if (m == 87.0) alb = vec3(0.85);
+  else if (m == 88.0) alb = vec3(0.02);
+  else if (m == 89.0) alb = vec3(0.4, 0.45, 0.35);
   else if (m == 18.0) alb = vec3(0.8, 0.5, 0.1);
   else if (m == 5.0 || m == 17.0) alb = vec3(0.13, 0.14, 0.16);
   else if (m == 3.0 || m == 39.0 || m == 40.0 || m == 15.0 || m == 30.0) alb = vec3(0.62, 0.60, 0.55);
@@ -504,10 +573,13 @@ void main(){
   else if (m == 24.0) alb = vec3(0.06, 0.17, 0.05);
   else if (m == 25.0) alb = vec3(0.08, 0.15, 0.25);
   else if (m == 31.0 || m == 32.0 || m == 19.0) alb = vec3(0.05, 0.04, 0.04);
+  else if (m == 95.0) alb = vec3(0.7, 0.35, 0.02);
+  else if (m >= 90.0 && m <= 94.0) alb = vec3(0.02);
   vec2 q = fract(vUv / vec2(3.4, 3.5));
   float w = step(0.5, kind) * step(0.28, q.x) * step(q.x, 0.72) * step(0.25, q.y) * step(q.y, 0.8);
   alb = mix(alb, vec3(0.04, 0.05, 0.07), w);
   vec3 c = alb * (uSunC * max(dot(n, uSun), 0.0) + uSky * (0.8 + 0.2 * n.y)) + vec3(1.0, 0.66, 0.34) * w * uNight * 0.5;
+  if (m >= 90.0 && m <= 94.0) { vec4 l = signalLens(m, vUv, vEx.z); c += l.rgb * l.a * 1.5; }
   float sel = step(0.5, uSel) * step(abs(vEx.y - uSel), 0.5);
   c = mix(c, c * vec3(1.35, 1.05, 0.7) + vec3(0.05, 0.025, 0.0), sel * 0.8);
   float f = 1.0 - exp(-max(length(vP - uCam) - 900.0, 0.0) * 0.0007);
@@ -1110,7 +1182,7 @@ export function createRenderer(canvas, options = {}) {
   let L = lightingFromElevation(45);
   const skies = {};
   let shadowKey = "", shadowM = new Float32Array(16), shadowR = 300;
-  let lastCam = null, lastTime = 0, clock = 0;
+  let lastCam = null, lastTime = 0, clock = 0, sigClock = 0;
   let width = 1, height = 1;
 
   function skyPair() {
@@ -1241,7 +1313,7 @@ export function createRenderer(canvas, options = {}) {
       route = data.length ? geometry(data, [3, 2, 3]) : null;
     },
     setTrees(list) {
-      const keep = full ? list : list.filter((_, i) => i % (low ? 5 : 2) === 0);
+      const keep = full || options.allTrees ? list : list.filter((_, i) => i % (low ? 5 : 2) === 0);
       trees = geometry(treeMesh(full ? 130 : low ? 10 : 44), [3, 3, 3]);
       const inst = new Float32Array(keep.length * 6);
       keep.forEach((t, i) => inst.set([t[0], sampleTerrain(grid, t[0], t[1]), t[1], t[2], t[3], t[4] ?? 0.5], i * 6));
@@ -1271,6 +1343,7 @@ export function createRenderer(canvas, options = {}) {
       return L;
     },
     setCinematic(on) { cine = !!on; },
+    setSignalTime(t) { sigClock = t; },
     setWet(v) { wet = v; },
     setSnow(v) { snow = Math.max(0, Math.min(1, Number(v) || 0)); },
     setStorm(v) { storm = Math.max(0, Math.min(1, Number(v) || 0)); },
@@ -1284,6 +1357,17 @@ export function createRenderer(canvas, options = {}) {
       return { vp, eye, target, dist: d, near, far, tanY, tanX: tanY * aspect };
     },
 
+    /** Straight-down orthographic camera over a world rectangle (capture only). */
+    topCamera(x0, z0, x1, z1, y = 0) {
+      const cx = (x0 + x1) / 2, cz = (z0 + z1) / 2, hw = (x1 - x0) / 2, hh = (z1 - z0) / 2;
+      const near = 10, far = 700, d = 400;
+      const eye = [cx, y + d, cz], target = [cx, y, cz];
+      const P = ortho(hh, near, far);
+      P[0] = 1 / hw;
+      const vp = mul4(P, lookAt(eye, target, [0, 0, -1]));
+      return { vp, eye, target, dist: d, near, far, tanY: hh / d, tanX: hw / d, top: true };
+    },
+
     draw(cam, selected, opts = {}) {
       const now = performance.now() / 1000;
       const dt = opts.dt ?? Math.min(0.1, lastTime ? now - lastTime : 0.016);
@@ -1291,10 +1375,10 @@ export function createRenderer(canvas, options = {}) {
       clock += dt;
       lodEye = cam.eye;
       lodFixed(cam.eye);
-      const fx = cine && !low;
+      const fx = cine && !low && !cam.top;
       // Full desktop always samples HDRI for glass/water; phones and low skip it.
       const ibl = full && !phone;
-      const R = low ? 700 : cam.dist < 120 ? 160 : cam.dist < 450 ? 360 : 800;
+      const R = low ? 700 : cam.top ? Math.ceil(cam.tanY * cam.dist * 1.6 + 100) : cam.dist < 120 ? 160 : cam.dist < 450 ? 360 : 800;
       const fwd = norm3(sub3(cam.target, cam.eye));
       if (!low) renderShadow([cam.target[0] + fwd[0] * R * 0.3, cam.target[1], cam.target[2] + fwd[2] * R * 0.3], R);
 
@@ -1343,7 +1427,7 @@ export function createRenderer(canvas, options = {}) {
       gl.enable(gl.DEPTH_TEST);
       gl.depthFunc(gl.LEQUAL);
       common(P.mesh).tex("tDet", 3, detTex, gl.TEXTURE_2D_ARRAY).tex("tGround", 4, groundTex)
-        .f("uSel", selected).f("uBump", fx || ibl ? 1 : 0).f("uDetail", ibl ? 1 : 0).v3("uEye", cam.eye).f("uPull", 0);
+        .f("uSig", sigClock).f("uSel", selected).f("uBump", fx || ibl ? 1 : 0).f("uDetail", ibl ? 1 : 0).v3("uEye", cam.eye).f("uPull", 0);
       drawGeo(terrain);
       // Ground layers paint in order over the terrain, so they cannot z-fight.
       gl.depthMask(false);
@@ -1416,7 +1500,7 @@ export function createRenderer(canvas, options = {}) {
       post.end({
         cine: fx, vp: cam.vp, invVP, near: cam.near, far: cam.far, tanX: cam.tanX, tanY: cam.tanY,
         time: clock, exposure: L.exposure, bloomThresh: 1.6 - L.night * 0.8,
-        rays: onScreen * L.golden * 0.22, sunUv: [su, sv], rayCol: L.sun,
+        rays: cam.top ? 0 : onScreen * L.golden * 0.22, sunUv: [su, sv], rayCol: L.sun,
         warm: L.golden, sat: fx ? 0.98 + L.golden * 0.12 : 0.92, motion: opts.still ? 0 : motion, objMotion: movers.length && !opts.still ? 0.6 : 0, dof: opts.dof || 0,
       });
     },

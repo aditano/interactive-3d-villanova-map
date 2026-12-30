@@ -219,10 +219,10 @@ export function createSiteLevels(grid, buildings = [], sites = null) {
 // ---- mesh builder ---------------------------------------------------------
 
 class Builder {
-  constructor(F) { this.F = F; this.v = []; this.i = []; }
+  constructor(F) { this.F = F; this.v = []; this.i = []; this.plan = []; this.phase = 0; }
   P(u, v, y) { const [x, z] = this.F.w(u, v); return [x, y, z]; }
   vert(p, n, uv, m) {
-    this.v.push(p[0], p[1], p[2], n[0], n[1], n[2], uv[0], uv[1], m, 0, 0, 0);
+    this.v.push(p[0], p[1], p[2], n[0], n[1], n[2], uv[0], uv[1], m, 0, m >= 90 ? this.phase : 0, 0);
     return this.v.length / MESH_STRIDE - 1;
   }
   /** Quad in local coords. `inside` orients the normal outward. */
@@ -419,7 +419,23 @@ function panelAt(B, c, f, y) {
     for (let k = 0; k < 8; k += 2) B.quad(at(x, h, o), p(k), p(k + 1), p(k + 2), m, at(x, h, o - 1));
   };
   const text = (s, h, size, w, o, m) => lettering(B, s, size, w, (x, dy) => at(x, h + dy, o), at(0, h, o - 1), m);
-  return { at, slab, face, disc, text };
+  // Animated lens from crossings.js (materials 90-94) on the shared signal clock.
+  const live = (x0, x1, y0, y1, o, m) => B.quad(at(x0, y0, o), at(x1, y0, o), at(x1, y1, o), at(x0, y1, o), m, at(0, 0, o - 1), [[0, 0], [1, 0], [1, 1], [0, 1]]);
+  return { at, slab, face, disc, text, live };
+}
+
+/** Put the builder on the clock of the planned crossing that `score` rates lowest. */
+function syncSignal(B, c, f, score) {
+  const p = B.F.w(c[0], c[1]), q = B.F.w(c[0] + f[0], c[1] + f[1]);
+  const w = [q[0] - p[0], q[1] - p[1]];
+  let best = null, low = Infinity;
+  for (const e of B.plan) {
+    if (Math.hypot(e.g.c[0] - p[0], e.g.c[1] - p[1]) > 45) continue;
+    const k = score(e.g, p, w);
+    if (k < low) { low = k; best = e; }
+  }
+  if (best) B.phase = best.offset;
+  return !!best;
 }
 
 function signalHead(B, c, f, y, lit, dog, border) {
@@ -428,7 +444,8 @@ function signalHead(B, c, f, y, lit, dog, border) {
   P.slab(-hw - 0.12, hw + 0.12, -0.65, 0.65, 0, 0.03, M.black);
   P.slab(-0.19, 0.19, -0.53, 0.53, 0.03, 0.27, M.yellow);
   if (dog) P.slab(-hw, hw, -0.53, 0.17, 0.03, 0.26, M.yellow);
-  const lens = (x, h, on) => P.disc(x, h, 0.14, 0.29, on || M.black);
+  const live = syncSignal(B, c, f, (g, p, w) => -Math.abs(g.dir[0] * w[0] + g.dir[1] * w[1]));
+  const lens = (x, h, on) => live ? P.live(x - 0.14, x + 0.14, h - 0.14, h + 0.14, 0.29, 90 + Math.round((0.34 - h) / 0.34)) : P.disc(x, h, 0.14, 0.29, on || M.black);
   lens(0, 0.34, lit === "r" && M.red);
   for (const x of dog ? [-0.17, 0.17] : [0]) {
     lens(x, 0, 0);
@@ -478,7 +495,13 @@ function buildSignals(B, s, g, detail) {
     const P = panelAt(B, [u + fu * o, v + fv * o], [fu, fv], y + 2.75);
     P.slab(-0.22, 0.22, -0.22, 0.22, 0.06, 0.26, M.yellow);
     P.face(-0.18, 0.18, -0.18, 0.18, 0.28, M.black);
-    P.face(-0.07, 0.07, -0.1, 0.1, 0.3, M.amber);
+    const live = syncSignal(B, [u, v], [fu, fv], (g, p, w) => {
+      const a = g.pts[0], b = g.pts[g.pts.length - 1], L = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
+      const skew = 1 - Math.abs(((b[0] - a[0]) * w[0] + (b[1] - a[1]) * w[1]) / L);
+      return Math.hypot(g.c[0] - p[0] - w[0] * 12, g.c[1] - p[1] - w[1] * 12) + skew * 30;
+    });
+    if (live) { P.live(-0.17, 0.17, -0.17, 0.17, 0.3, 93); P.live(-0.17, 0.17, -0.17, 0.17, 0.31, 94); }
+    else P.face(-0.07, 0.07, -0.1, 0.1, 0.3, M.amber);
     P.slab(-0.07, 0.07, -1.8, -1.55, 0.05, 0.12, M.yellow);
   }
   for (const [u, v, fu, fv] of s.signs || []) {
@@ -803,7 +826,7 @@ function buildStationBridge(B, grid, spec, detail) {
 const WORLD = { w: (x, z) => [x, z], l: (x, z) => [x, z] };
 
 /** Append site ground layers and solids to a mesh from prepareMesh. */
-export function addSites(mesh, data, grid, levels, detail = true) {
+export function addSites(mesh, data, grid, levels, detail = true, plan = []) {
   const spec = stationSpec(data);
   const ground = [], verts = [], idx = [];
   const merge = (B) => {
@@ -815,6 +838,7 @@ export function addSites(mesh, data, grid, levels, detail = true) {
     const F = frame(s.frame);
     for (const layer of s.layers) drape(ground, F, layer, grid, detail ? 10 : 24);
     const B = new Builder(F);
+    B.plan = plan;
     buildSite(B, s, grid, detail);
     merge(B);
   }

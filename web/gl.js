@@ -110,12 +110,46 @@ void main(){
   gl_Position = uVP * vec4(aP + d / l * min(l * 0.5, uPull * (0.5 + l * 0.03)), 1.0);
 }`;
 
+// Traffic signal lenses 90-95. Timing matches signalPhase in crossings.js.
+const SIGNAL = `
+uniform float uSig;
+float sigIn(vec2 p, vec2 a, vec2 b){ vec2 s = step(a, p) * step(p, b); return s.x * s.y; }
+// rgb = lens colour, a = lit level (0 outside the lens shape).
+vec4 signalLens(float m, vec2 uv, float off){
+  float t = mod(uSig + off, 40.0);
+  vec3 col; float on, shape = 1.0;
+  if (m < 92.5) {
+    shape = step(length(uv - 0.5), 0.5);
+    if (m < 90.5) { col = vec3(1.0, 0.06, 0.03); on = step(t, 20.0); }
+    else if (m < 91.5) { col = vec3(1.0, 0.5, 0.02); on = step(36.0, t); }
+    else { col = vec3(0.05, 1.0, 0.55); on = step(20.0, t) * step(t, 36.0); }
+  } else if (m < 93.5) {
+    col = vec3(1.0, 0.22, 0.04);
+    on = step(12.0, t) * (t < 20.0 ? step(0.4, fract(t)) : 1.0);
+    shape = sigIn(uv, vec2(0.28, 0.1), vec2(0.76, 0.52));
+    shape = max(shape, sigIn(uv, vec2(0.28, 0.5), vec2(0.76, 0.9)) * step(0.22, fract((uv.x - 0.28) / 0.12)));
+    shape = max(shape, sigIn(uv, vec2(0.12, 0.3), vec2(0.3, 0.46)));
+  } else {
+    col = vec3(0.9, 0.95, 1.0);
+    on = step(t, 12.0);
+    shape = step(length(uv - vec2(0.52, 0.84)), 0.1);
+    float y = uv.y;
+    shape = max(shape, step(abs(uv.x - 0.5), 0.09) * step(0.42, y) * step(y, 0.72));
+    float leg = (0.46 - y) * 0.5;
+    shape = max(shape, step(abs(abs(uv.x - 0.5) - leg), 0.06) * step(0.08, y) * step(y, 0.46));
+    shape = max(shape, step(abs(abs(uv.x - 0.5) - (0.72 - y) * 0.8), 0.05) * step(0.46, y) * step(y, 0.7));
+  }
+  return vec4(col, mix(0.04, 1.0, on) * shape);
+}
+`;
+
 const MESH_FS = `#version 300 es
 ${COMMON}
 in vec3 vP; in vec3 vN; in vec2 vUv; flat in vec4 vEx;
 uniform sampler2DArray tDet;
 uniform sampler2D tGround;
 uniform float uSel, uBump;
+${SIGNAL}
 
 vec2 gdx, gdy;
 // Detail sample: xy = tangent normal, z = relative luminance around 0.
@@ -399,6 +433,12 @@ void main(){
       alb = mix(lin(vec3(0.22, 0.32, 0.14)) * (0.55 + 0.9 * leaf), lin(vec3(0.94, 0.93, 0.9)), step(0.4, vn(uv * 14.0)));
       ao = 0.6 + 0.4 * clamp(gn.y, 0.0, 1.0); rough = 0.9;
     }
+    else if (m >= 90 && m <= 94) {
+      vec4 l = signalLens(float(m), uv, L);
+      alb = vec3(0.015) + l.rgb * l.a * 0.5;
+      emit = l.rgb * l.a * mix(1.6, 2.5, uNight); rough = 0.3;
+    }
+    else if (m == 95) { alb = lin(vec3(0.85, 0.62, 0.12)); rough = 0.5; }
 
     if (kind > 0 && L > 1.8) {
       float bay = m == 39 ? 3.0 : 3.4;
@@ -500,6 +540,7 @@ precision highp float;
 in vec3 vP; in vec3 vN; in vec2 vUv; flat in vec4 vEx;
 uniform vec3 uSun, uSunC, uSky, uHaze, uCam;
 uniform float uSel, uNight;
+${SIGNAL}
 layout(location = 0) out vec4 oCol;
 layout(location = 1) out vec4 oAux;
 void main(){
@@ -532,10 +573,13 @@ void main(){
   else if (m == 24.0) alb = vec3(0.06, 0.17, 0.05);
   else if (m == 25.0) alb = vec3(0.08, 0.15, 0.25);
   else if (m == 31.0 || m == 32.0 || m == 19.0) alb = vec3(0.05, 0.04, 0.04);
+  else if (m == 95.0) alb = vec3(0.7, 0.35, 0.02);
+  else if (m >= 90.0 && m <= 94.0) alb = vec3(0.02);
   vec2 q = fract(vUv / vec2(3.4, 3.5));
   float w = step(0.5, kind) * step(0.28, q.x) * step(q.x, 0.72) * step(0.25, q.y) * step(q.y, 0.8);
   alb = mix(alb, vec3(0.04, 0.05, 0.07), w);
   vec3 c = alb * (uSunC * max(dot(n, uSun), 0.0) + uSky * (0.8 + 0.2 * n.y)) + vec3(1.0, 0.66, 0.34) * w * uNight * 0.5;
+  if (m >= 90.0 && m <= 94.0) { vec4 l = signalLens(m, vUv, vEx.z); c += l.rgb * l.a * 1.5; }
   float sel = step(0.5, uSel) * step(abs(vEx.y - uSel), 0.5);
   c = mix(c, c * vec3(1.35, 1.05, 0.7) + vec3(0.05, 0.025, 0.0), sel * 0.8);
   float f = 1.0 - exp(-max(length(vP - uCam) - 900.0, 0.0) * 0.0007);
@@ -1138,7 +1182,7 @@ export function createRenderer(canvas, options = {}) {
   let L = lightingFromElevation(45);
   const skies = {};
   let shadowKey = "", shadowM = new Float32Array(16), shadowR = 300;
-  let lastCam = null, lastTime = 0, clock = 0;
+  let lastCam = null, lastTime = 0, clock = 0, sigClock = 0;
   let width = 1, height = 1;
 
   function skyPair() {
@@ -1299,6 +1343,7 @@ export function createRenderer(canvas, options = {}) {
       return L;
     },
     setCinematic(on) { cine = !!on; },
+    setSignalTime(t) { sigClock = t; },
     setWet(v) { wet = v; },
     setSnow(v) { snow = Math.max(0, Math.min(1, Number(v) || 0)); },
     setStorm(v) { storm = Math.max(0, Math.min(1, Number(v) || 0)); },
@@ -1382,7 +1427,7 @@ export function createRenderer(canvas, options = {}) {
       gl.enable(gl.DEPTH_TEST);
       gl.depthFunc(gl.LEQUAL);
       common(P.mesh).tex("tDet", 3, detTex, gl.TEXTURE_2D_ARRAY).tex("tGround", 4, groundTex)
-        .f("uSel", selected).f("uBump", fx || ibl ? 1 : 0).f("uDetail", ibl ? 1 : 0).v3("uEye", cam.eye).f("uPull", 0);
+        .f("uSig", sigClock).f("uSel", selected).f("uBump", fx || ibl ? 1 : 0).f("uDetail", ibl ? 1 : 0).v3("uEye", cam.eye).f("uPull", 0);
       drawGeo(terrain);
       // Ground layers paint in order over the terrain, so they cannot z-fight.
       gl.depthMask(false);

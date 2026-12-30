@@ -108,6 +108,13 @@ def walk_network(campus):
             if len(fp) >= 2:
                 parts.append(LineString([(p["x"], p["z"]) for p in fp]).buffer(2.5))
     parts.extend(_site_hard_surfaces())
+    # The Lancaster bridge deck and its north ramp are drawn by web/site.js.
+    crossings = ROOT / "data" / "crossings.json"
+    if crossings.exists():
+        for x in json.loads(crossings.read_text())["crossings"]:
+            if x.get("drawn_by") == "site.js":
+                f = x["pts"]
+                parts.append(LineString(list(zip(f[::2], f[1::2]))).buffer(2.5))
     return unary_union([p for p in parts if not p.is_empty]) if parts else LineString()
 
 

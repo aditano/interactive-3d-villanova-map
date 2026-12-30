@@ -108,6 +108,15 @@ The outline and courtyards follow OSM `relation/12949035`. Per-wing heights and 
 around the hall follow the DVRPC 2025 orthophoto. Facade details follow public photos listed in
 `refs/ledger.json`; none of those photos is shipped.
 
+## Road crossings
+`data/crossings.json` lists every mapped road crossing within 200 m of a named building.
+Sources are OSM `highway=crossing` nodes and `footway=crossing` ways
+(`data/raw/osm_crossings.json`), crosswalks already traced for the Drosdick front, and painted
+crosswalks read from the DVRPC 2025 orthophoto, with Google satellite imagery used where DVRPC
+is shadowed or blurry (`data/crossings_survey.json`). Each crossing has a row in
+`refs/ledger.json`. Signal pole positions and signal timing outside Lancaster & Ithan are
+illustrative.
+
 ## Weather
 Live conditions come from [Open-Meteo](https://open-meteo.com/) (CC BY 4.0). If that request
 fails, the latest observation for station KLOM from the

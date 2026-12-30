@@ -20,6 +20,7 @@ from shapely import affinity
 from shapely.geometry import LineString, Point, Polygon, box
 from shapely.ops import substring, unary_union
 
+import bake_crossings
 import bake_intersection
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -863,6 +864,7 @@ def main():
     print("sites", SITES.stat().st_size, "extra", len(extra), "beds", len(bed_meta),
           "edges", len(C["graph"]["edges"]), "trees", len(trees), "cars", len(D.cars),
           "chairs", len(PR["chairs"]))
+    bake_crossings.main()
 
 
 if __name__ == "__main__":

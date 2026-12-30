@@ -71,7 +71,7 @@ try {
 
   const before = await page.evaluate(() => window.__vuViewProj.join());
   let r = await pick(page, "Villanova Church");
-  check(r.distanceM > 150 && r.distanceM < 280, `Church to Drosdick is ${Math.round(r.distanceM)} m`);
+  check(r.distanceM > 150 && r.distanceM < 340, `Church to Drosdick is ${Math.round(r.distanceM)} m`);
   check(/\d+ m · ~\d+ min walk/.test(await page.textContent("#route-summary")), `summary: ${await page.textContent("#route-summary")}`);
   check(before !== (await page.evaluate(() => window.__vuViewProj.join())), "camera moves to the route");
   check(await framed(page), "Church to Drosdick route is framed above the sheet");
