@@ -5,7 +5,7 @@ import { chromium } from "../.tools/node_modules/playwright/index.mjs";
 import {
   createCampusLife, ACTOR_STRIDE, KIND, WALK_HALF,
   pedActivity, carActivity, trafficFactor, classChange, mealActivity,
-  diningHubs, walkGraphDistance, onWalkGraph, roadClearance, onDrivable,
+  diningHubs, walkGraphDistance, onWalkGraph, roadClearance, onDrivable, roadMask,
 } from "../web/sim.js";
 import { prepareTerrain, prepareMesh, sampleTerrain } from "../web/terrain.js";
 import { addSites, createSiteLevels, gradeSites, inRing } from "../web/site.js";
@@ -265,6 +265,22 @@ function simLogic() {
     }
   }
   assert(seenPeds > 1000 && seenCars > 500, `sampled agents (${seenPeds} walkers, ${seenCars} cars)`);
+
+  // Every moving car is on a road surface on every tick, long enough to cover respawns and turnarounds.
+  const drivable = roadMask(campus.roads);
+  for (const [life, ticks] of [[full, 1500], [phone, 600]]) {
+    let checked = 0;
+    for (let k = 0; k <= ticks; k++) {
+      const a = life.instances(8.5);
+      for (let i = 0; i < a.length; i += ACTOR_STRIDE) {
+        if (a[i + 7] !== KIND.car) continue;
+        checked++;
+        if (!drivable(a[i], a[i + 2])) assert(false, `moving car off road at tick ${k}: ${a[i]},${a[i + 2]}`);
+      }
+      life.tick(0.1, 8.5);
+    }
+    assert(checked > ticks * 10, `checked moving cars each tick (${checked})`);
+  }
 
   // A hairpin on a narrow drive and a gap in a stitched arterial still keep cars on the road.
   const line = (...xz) => xz.map(([x, z]) => ({ x, z }));
