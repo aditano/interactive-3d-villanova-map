@@ -833,42 +833,134 @@
     ]
   },
   "707826025": {
-    "name": "The Commons (McGuinn, Trinity, Canon)",
-    "kind": "Residence halls",
-    "summary": "McGuinn Hall, Trinity Hall and Canon Hall at The Commons, with furnished apartments, suites and singles along Lancaster Avenue.",
+    "name": "McGuinn Hall",
+    "kind": "Residence hall",
+    "summary": "Westernmost residence hall of The Commons, called Arch Hall until December 2020 and named for Martin G. McGuinn ('64 CLAS, '67 JD), retired chairman and CEO of Mellon Financial. It houses the McGuinn Fitness Center, seminar-style classrooms and study lounges.",
     "year": "2019",
     "year_label": "Opened",
     "year_source": "https://www.villanova.edu/university/residence-life/residence-halls/commons.html",
     "sources": [
+      "https://virtualvisit.villanova.edu/#ctdl-GMAP_20210823161712767,BLD_2020030931108",
+      "https://www.villanova.edu/content/dam/villanova/admission/campusmap.pdf",
+      "https://www.villanova.edu/content/dam/villanova/conferenceservices/documents/Campus%20Map%20and%20Directions%202024.pdf",
       "https://www.villanova.edu/university/residence-life/residence-halls/commons.html",
-      "https://www.villanova.edu/university/campus-transformation/past-projects.html",
-      "https://www.villanova.edu/university/public-safety/reports-policies/annual-security-fire-safety-report-2024.html"
+      "https://www.villanova.edu/university/public-safety/reports-policies/annual-security-fire-safety-report-2024.html",
+      "https://www.openstreetmap.org/node/8915583277",
+      "https://www.villanova.edu/university/fitness-recreation/facilities.html"
     ],
     "aliases": [
-      "McGuinn Hall",
-      "Trinity Hall",
-      "Canon Hall",
-      "Arch Hall"
+      "The Commons - McGuinn Hall",
+      "Arch Hall",
+      "McGuinn Fitness Center"
     ]
   },
   "691286056": {
-    "name": "The Commons (Dobbin, Hovnanian, Friar)",
-    "kind": "Residence halls",
-    "summary": "Dobbin Hall, Hovnanian Hall and Friar Hall at The Commons, with furnished apartments, suites and singles along Lancaster Avenue.",
+    "name": "Dobbin Hall",
+    "kind": "Residence hall",
+    "summary": "Westernmost residence hall of the eastern group at The Commons, called Chapter Hall until October 2020. It houses the University Technology Services TechZone, a mail center, seminar classrooms and study lounges.",
     "year": "2019",
     "year_label": "Opened",
     "year_source": "https://www.villanova.edu/university/residence-life/residence-halls/commons.html",
     "sources": [
+      "https://virtualvisit.villanova.edu/#ctdl-GMAP_20210823161712767,BLD_2020030904354",
+      "https://www.villanova.edu/content/dam/villanova/admission/campusmap.pdf",
+      "https://www.villanova.edu/content/dam/villanova/conferenceservices/documents/Campus%20Map%20and%20Directions%202024.pdf",
       "https://www.villanova.edu/university/residence-life/residence-halls/commons.html",
-      "https://www.villanova.edu/university/campus-transformation/past-projects.html",
-      "https://www.villanova.edu/university/public-safety/reports-policies/annual-security-fire-safety-report-2024.html"
+      "https://www.villanova.edu/university/public-safety/reports-policies/annual-security-fire-safety-report-2024.html",
+      "https://www.openstreetmap.org/node/8915583280"
     ],
     "aliases": [
-      "Dobbin Hall",
-      "Hovnanian Hall",
-      "Friar Hall",
+      "The Commons - Dobbin Hall",
       "Chapter Hall",
+      "TechZone"
+    ]
+  },
+  "97000068": {
+    "name": "Trinity Hall",
+    "kind": "Residence hall",
+    "summary": "Middle residence hall of the western group at The Commons, with study lounges and a seminar classroom. Rain gardens outside are used by engineering students to study stormwater runoff.",
+    "year": "2019",
+    "year_label": "Opened",
+    "year_source": "https://www.villanova.edu/university/residence-life/residence-halls/commons.html",
+    "sources": [
+      "https://virtualvisit.villanova.edu/#ctdl-GMAP_20210823161712767,BLD_2020030977492",
+      "https://www.villanova.edu/content/dam/villanova/admission/campusmap.pdf",
+      "https://www.villanova.edu/content/dam/villanova/conferenceservices/documents/Campus%20Map%20and%20Directions%202024.pdf",
+      "https://www.villanova.edu/university/residence-life/residence-halls/commons.html",
+      "https://www.villanova.edu/university/public-safety/reports-policies/annual-security-fire-safety-report-2024.html",
+      "https://www.openstreetmap.org/node/8915583278",
+      "https://www.villanova.edu/university/sites/magazine/summer-2019/making-a-residence-hall-a-home.html"
+    ],
+    "aliases": [
+      "The Commons - Trinity Hall"
+    ]
+  },
+  "97000069": {
+    "name": "Canon Hall",
+    "kind": "Residence hall",
+    "summary": "Easternmost residence hall of the western group at The Commons. It houses the Canon Group Fitness Studios, home of Villanova's group fitness classes and a spin studio, plus two seminar classrooms and study lounges.",
+    "year": "2019",
+    "year_label": "Opened",
+    "year_source": "https://www.villanova.edu/university/residence-life/residence-halls/commons.html",
+    "sources": [
+      "https://virtualvisit.villanova.edu/#ctdl-GMAP_20210823161712767,BLD_2020030953094",
+      "https://www.villanova.edu/content/dam/villanova/admission/campusmap.pdf",
+      "https://www.villanova.edu/content/dam/villanova/conferenceservices/documents/Campus%20Map%20and%20Directions%202024.pdf",
+      "https://www.villanova.edu/university/residence-life/residence-halls/commons.html",
+      "https://www.villanova.edu/university/public-safety/reports-policies/annual-security-fire-safety-report-2024.html",
+      "https://www.openstreetmap.org/node/8915583279",
+      "https://www.villanova.edu/university/fitness-recreation/facilities.html",
+      "https://www.villanova.edu/university/sites/magazine/summer-2019/making-a-residence-hall-a-home.html"
+    ],
+    "aliases": [
+      "The Commons - Canon Hall",
+      "Canon Group Fitness Studios"
+    ]
+  },
+  "97000071": {
+    "name": "Hovnanian Hall",
+    "kind": "Residence hall",
+    "summary": "Middle residence hall of the eastern group at The Commons, formerly Cupola Hall, renamed in recognition of a $10 million gift from The H. Hovnanian Family Foundation, founded by alumnus Hirair Hovnanian ('56 COE). It has seminar-style classrooms and study lounges and faces a large courtyard and patio.",
+    "year": "2019",
+    "year_label": "Opened",
+    "year_source": "https://www.villanova.edu/university/residence-life/residence-halls/commons.html",
+    "sources": [
+      "https://virtualvisit.villanova.edu/#ctdl-GMAP_20210823161712767,BLD_2020030948720",
+      "https://www.villanova.edu/content/dam/villanova/admission/campusmap.pdf",
+      "https://www.villanova.edu/content/dam/villanova/conferenceservices/documents/Campus%20Map%20and%20Directions%202024.pdf",
+      "https://www.villanova.edu/university/residence-life/residence-halls/commons.html",
+      "https://www.villanova.edu/university/public-safety/reports-policies/annual-security-fire-safety-report-2024.html",
+      "https://www.openstreetmap.org/node/8915583281",
+      "https://www.villanova.edu/villanova/media/pressreleases/2022/vu-receives-10milliondollar-gift-from-hovnanian-family-foundation.html",
+      "https://www.inquirer.com/education/villanova-university-campus-dorms-crosses-development-20190817.html"
+    ],
+    "aliases": [
+      "The Commons - Hovnanian Hall",
       "Cupola Hall"
+    ]
+  },
+  "97000072": {
+    "name": "Friar Hall",
+    "kind": "Residence hall",
+    "summary": "Easternmost residence hall of The Commons, across Ithan Avenue from the Mullen Center. Its ground floor holds The Refectory restaurant, which is open to the public, and the Holy Grounds coffee shop.",
+    "year": "2019",
+    "year_label": "Opened",
+    "year_source": "https://www.villanova.edu/university/residence-life/residence-halls/commons.html",
+    "sources": [
+      "https://virtualvisit.villanova.edu/#ctdl-GMAP_20210823161712767,BLD_2020030980462",
+      "https://www.villanova.edu/content/dam/villanova/admission/campusmap.pdf",
+      "https://www.villanova.edu/content/dam/villanova/conferenceservices/documents/Campus%20Map%20and%20Directions%202024.pdf",
+      "https://www.villanova.edu/university/residence-life/residence-halls/commons.html",
+      "https://www.villanova.edu/university/public-safety/reports-policies/annual-security-fire-safety-report-2024.html",
+      "https://www.openstreetmap.org/node/8915583282",
+      "https://www.villanova.edu/university/dining/where-to-eat/commons.html",
+      "https://virtualvisit.villanova.edu/#ctdl-GMAP_20210823161712767,BLD_2020030946103",
+      "https://virtualvisit.villanova.edu/#ctdl-GMAP_20210823161712767,BLD_2020030960204"
+    ],
+    "aliases": [
+      "The Commons - Friar Hall",
+      "The Refectory",
+      "Holy Grounds"
     ]
   }
 }

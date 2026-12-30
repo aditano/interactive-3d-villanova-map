@@ -38,7 +38,7 @@ BED = 50
 
 ROUTE_PAIRS = [
     ("St. Thomas of Villanova Church", "Drosdick Hall"),
-    ("The Commons (McGuinn, Trinity, Canon)", "Connelly Center"),
+    ("McGuinn Hall", "Connelly Center"),
     ("Falvey Memorial Library", "Mendel Science Center"),
     ("Bartley Hall", "Corr Hall"),
     ("Finneran Pavilion", "St. Thomas of Villanova Church"),
