@@ -13,10 +13,11 @@ The wasm mesh has one level of detail for every tier, so all rebuilds together s
 | Stanford Hall | 24,924 | 63 kB |
 | Dougherty Hall | 9,842 | 33 kB |
 | Connelly Center | 5,715 | 29 kB |
+| Donahue Hall | 4,442 | 14 kB |
 | Vic Maggitti Hall | 21,122 | 68 kB |
 | White Hall | 3,840 | 17 kB |
 | Saint Augustine Center for the Liberal Arts | 15,386 | 35 kB |
-| **Total** | **80,829** | **244 kB** |
+| **Total** | **85,271** | **258 kB** |
 
 ## Saint Augustine Center for the Liberal Arts (SAC)
 
@@ -485,6 +486,73 @@ History sources: https://www.villanova.edu/university/residence-life/residence-h
 - campus grounds 270deg (40.03191, -75.34206): error Expecting value: line 1 column 1 (char 0)
 - campus drive (targeted) (40.03191, -75.34206): coverage: pano a8VelBxQd1JYIFJJKSMNzA captured 2024-09 at x=97.2, z=439.8 (Bryn Mawr, Pennsylvania); other dates: 2019-07
 - campus drive (targeted) (40.03149, -75.34182): no coverage
+
+## Donahue Hall (The Court at Donahue)
+
+**History.** Built in 1985 as the South Campus dining hall. Donahue Market convenience store added inside in 1996. Interior smoke-damage cleanup after a September 2017 electrical fire. The only visible exterior change found is the removal of a red steel truss canopy over the north entrance: present in August 2021 Street View and gone by September 2024 (no published record of the removal date found). The June 2024 ten-year Campus Master Plan lists a Donahue Hall renovation; no evidence it had started by late 2026. Cutoff 2024-09 is the first imagery confirming the current entrance.
+
+**Cutoff.** Photos before 2024-09 are rejected.
+
+History sources: https://richmondspiders.com/documents/download/2017/6/26/campus_map_and_key.pdf, https://virtualvisit.villanova.edu/xml/CL_villanova.xml, https://villanovan.com/12477/uncategorized/dining-services-keeps-up-with-trends/, https://villanovan.com/6567/news/fire-forces-spit-to-close-dining-services-to-alter-eating-options/, https://villanovan.com/26133/news/making-sense-of-the-campus-master-plan/, https://www.google.com/maps/@40.0310826,-75.3425266,3a,90y,143h,95t/data=!3m4!1e1!3m2!1s7hD6yQnuCtxG4VXCImO7mQ!2e0?hl=en, https://www.google.com/maps/@40.0310881,-75.3425232,3a,90y,151h,95t/data=!3m4!1e1!3m2!1s1qa4Rb6c7KNcXy2KwbVtvw!2e0?hl=en
+
+**Model.**
+
+- Height verified: lidar roof 127.45 abs over ground 123.4-124.0, so 3.5-4.0 m. The 2024 Street View photos agree (2.2 m doors, about 1 m transom band, thin fascia). Old height 10 m, new 3.95 m above base -17.3 (abs_minus_model 140.8).
+- Footprint: old 46.6 x 46.4 m (2161 m2); new walls 46.2 x 44.2 m (2042 m2) under a 47 x 45 m roof slab with a 0.4 m overhang and dark metal fascia.
+- Silhouette feature: the cross-shaped rooftop mechanical enclosure on the west half, about 22 x 36 m overall (15 x 36 m plus a 6.5 x 18 m arm), measured from lidar. Beige louvered screen to 129.4 abs with 16 air handlers and duct runs.
+- Facades: continuous curtain wall in a regular 3.6 m bay on a low brick curb along the east face and the eastern parts of the north and south faces; windowless brick with a dark transom band on the kitchen half.
+- Two recessed at-grade entrances (north and south) with concrete entrance plazas, brick cheek walls and the three-step brick wall at the north entrance. The removed red truss canopy is left out.
+- Service side: covered loading dock (canopy 127.1 abs) with a concrete platform, ramp and a small fenced yard. No parking paving added.
+- Approximations: equipment is a simplified layout and the tallest units are capped near 130.4 (lidar peak 131.1); the east face and the southern service wall are unseen in photos; interior trusses and columns are flat strips behind the glass; the stepped wall runs parallel to the facade.
+
+| building | image | date taken | date source | source | URL | used/rejected | why |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Donahue Hall (The Court at Donahue) | North entrance of Donahue Hall | 2024-09 | street_view_capture | Google Street View | https://www.google.com/maps/@40.0310881,-75.3425232,3a,90y,151h,95t/data=!3m4!1e1!3m2!1s1qa4Rb6c7KNcXy2KwbVtvw!2e0?hl=en | used | Current entrance after removal of the red truss canopy; shows stepped brick wall, recessed doors and rooftop screen. View: North-northwest facade and main entrance; camera at the drop-off drive northwest of the building looking south-southeast |
+| Donahue Hall (The Court at Donahue) | South facade with entrance and glass wall | 2024-09 | street_view_capture | Google Street View | https://www.google.com/maps/@40.0306033,-75.3420167,3a,90y,315h,95t/data=!3m4!1e1!3m2!1s3ins0AxmsJ__ZEGTxUYc3A!2e0?hl=en | used | Clearest view of the glazed dining wing, transom band and south entrance. View: South-southeast facade; camera on the loop drive southeast of the building looking northwest |
+| Donahue Hall (The Court at Donahue) | Loading dock on the west side | 2024-09 | street_view_capture | Google Street View | https://www.google.com/maps/@40.0308172,-75.3428777,3a,90y,92h,95t/data=!3m4!1e1!3m2!1s6LK3lEhAh2PGBsAmpGToiA!2e0?hl=en | used | Shows the service side, dock canopy and rooftop mechanical enclosure. View: West-southwest service facade; camera in the service lot west of the building looking east |
+| Donahue Hall (The Court at Donahue) | Glazed corner and Donahue Hall sign | 2025-09-11 | page_publish | Villanova University Virtual Tour (CampusTours) | https://virtualvisit.villanova.edu/ | used | Close view of glazing modules, fascia and exposed roof trusses. Date is when the image was added to the virtual tour (encoded in its asset ID); capture may be earlier. View: North-northwest facade east of the north entrance, looking toward the north corner; camera on the entrance plaza |
+| Donahue Hall (The Court at Donahue) | DVRPC 2025 orthophoto roof crop | 2025 | filename | DVRPC via PASDA | https://www.pasda.psu.edu/uci/DataSummary.aspx?dataset=3224 | used | Shows the square plan, flat roof and mechanical well. Date is the 2025 vintage in the dataset name. View: Nadir orthophoto, north up, 120 m square centered on campus x=83, z=576 |
+| Donahue Hall (The Court at Donahue) | South facade from the west end | 2024-09 | street_view_capture | Google Street View | https://www.google.com/maps/@40.0304648,-75.342346,3a,90y,4h,95t/data=!3m4!1e1!3m2!1stl5cyuc0lmzfcfutZcfxVg!2e0?hl=en | candidate | Mostly blank brick wall; partly blocked by a tree and cars. |
+| Donahue Hall (The Court at Donahue) | East side through trees | 2024-09 | street_view_capture | Google Street View | https://www.google.com/maps/@40.0307516,-75.3416735,3a,80y,277h,95t/data=!3m4!1e1!3m2!1sf-EWUkMSU38yLwd666ZF6Q!2e0?hl=en | candidate | Only view toward the east facade, heavily screened by trees. |
+| Donahue Hall (The Court at Donahue) | Service yard from the southwest | 2024-09 | street_view_capture | Google Street View | https://www.google.com/maps/@40.0305655,-75.3427642,3a,90y,57h,95t/data=!3m4!1e1!3m2!1sq9-rMMptXdrhoFtRHldy-Q!2e0?hl=en | candidate | Blocked by fence and parked cars. |
+| Donahue Hall (The Court at Donahue) | South Campus drone orthomosaic | 2024-11-14 | page_publish | Falvey Library blog | https://blog.library.villanova.edu/2024/11/14/geography-awareness-week-2024-campus-trees-project/campus_south/ | candidate | Wide context orthomosaic; DVRPC crop is sharper. |
+| Donahue Hall (The Court at Donahue) | Facebook post about Donahue Hall | unknown | undated | Facebook | https://www.facebook.com/groups/399623897326054/posts/401407523814358/ | candidate | Download blocked by Facebook login; not inspected. |
+| Donahue Hall (The Court at Donahue) | North entrance with red truss canopy | 2021-08 | street_view_capture | Google Street View | https://www.google.com/maps/@40.0310826,-75.3425266,3a,90y,143h,95t/data=!3m4!1e1!3m2!1s7hD6yQnuCtxG4VXCImO7mQ!2e0?hl=en | rejected | Shows the red steel truss canopy removed before September 2024. |
+| Donahue Hall (The Court at Donahue) | North entrance with red truss canopy | 2019-07 | street_view_capture | Google Street View | https://www.google.com/maps/@40.0310926,-75.3425203,3a,90y,145h,95t/data=!3m4!1e1!3m2!1sh4yYdNGx1x3kJrDPFgQDdQ!2e0?hl=en | rejected | Shows the removed red steel truss canopy. |
+| Donahue Hall (The Court at Donahue) | North corner approach with red truss canopy | 2013-03-29 | page_publish | Villanova University Virtual Tour (CampusTours) | https://virtualvisit.villanova.edu/ | rejected | Before cutoff; shows removed red truss canopy. Still the only clear three-quarter view of the north and east glass walls. Date is tour asset date. |
+| Donahue Hall (The Court at Donahue) | Picnic tables beside Donahue Hall | 2025-11-18 | page_publish | The Villanovan | https://villanovan.com/32066/culture/voices-of-villanova-chef-wiseley/ | rejected | Building mostly hidden by a tree; exterior corner only at the edge. |
+| Donahue Hall (The Court at Donahue) | South Campus panorama toward Donahue | 2021-11-30 | page_publish | Villanova University Virtual Tour (CampusTours) | https://virtualvisit.villanova.edu/ | rejected | Building distant and hidden by trees. |
+| Donahue Hall (The Court at Donahue) | Oblique aerial of South Campus | 2022-06-09 | page_publish | OUS Magazine (Villanova) | https://novaous.wordpress.com/2022/06/09/the-freshman-experience-all-about-south-campus%EF%BF%BC/ | rejected | Shows Stanford Hall; Donahue is out of frame. |
+| Donahue Hall (The Court at Donahue) | Stanford Hall front | 2022-06-09 | page_publish | OUS Magazine (Villanova) | https://novaous.wordpress.com/2022/06/09/the-freshman-experience-all-about-south-campus%EF%BF%BC/ | rejected | Wrong building (Stanford Hall). |
+| Donahue Hall (The Court at Donahue) | Official Court at Donahue photo | 2023-08-30 | exif | Villanova University Dining | https://www.villanova.edu/university/dining/where-to-eat/donahue-court.html | rejected | Interior. |
+| Donahue Hall (The Court at Donahue) | Official Donahue Market photo | 2023-09-01 | exif | Villanova University Dining | https://www.villanova.edu/university/dining/where-to-eat/donahue-market.html | rejected | Interior. |
+| Donahue Hall (The Court at Donahue) | Donahue Dining Hall tour photo | 2013-04-16 | page_publish | Villanova University Virtual Tour (CampusTours) | https://virtualvisit.villanova.edu/ | rejected | Interior. |
+| Donahue Hall (The Court at Donahue) | Spit interior | 2022-09-28 | page_publish | The Villanovan | https://villanovan.com/21256/opinion/villanova-must-do-better-for-gluten-intolerant-students/ | rejected | Interior. |
+| Donahue Hall (The Court at Donahue) | Dining seating interior | 2022-02-06 | page_publish | The Villanovan | https://villanovan.com/19604/news/a-spring-2022-update-from-dining-services/ | rejected | Interior. |
+| Donahue Hall (The Court at Donahue) | Donahue Court interior | 2021-02-10 | page_publish | The Villanovan | https://villanovan.com/1842/news/dining-halls-expand-food-options-for-the-spring-semester/ | rejected | Interior. |
+| Donahue Hall (The Court at Donahue) | Donahue Court interior | 2017-09-12 | page_publish | The Villanovan | https://villanovan.com/6567/news/fire-forces-spit-to-close-dining-services-to-alter-eating-options/ | rejected | Interior. |
+| Donahue Hall (The Court at Donahue) | Good Counsel Hall | 2022-02-25 | page_publish | The Villanovan | https://villanovan.com/19946/opinion/student-staff-respect-are-we-doing-enough/ | rejected | Wrong building. |
+| Donahue Hall (The Court at Donahue) | Gabled entrance of another building | 2020-11-04 | page_publish | The Villanovan | https://villanovan.com/2555/culture/reducing-your-carbon-footprint-on-campus/ | rejected | Wrong building. |
+
+**Street View.** 17 probes on nearby roads; 17 returned imagery.
+
+- unnamed (service) (40.03106, -75.34248): coverage: pano 1qa4Rb6c7KNcXy2KwbVtvw captured 2024-09 at x=65.4, z=544.6 (Bryn Mawr, Pennsylvania); other dates: 2021-08, 2019-07
+- unnamed (service) (40.03167, -75.34217): coverage: pano DHovtFISKQI5ZXdSo78uzg captured 2024-09 at x=89.8, z=479.3 (Bryn Mawr, Pennsylvania); other dates: 2021-08, 2019-07, 2015-10
+- unnamed (service) (40.03128, -75.34119): coverage: pano GjKYOQlPgPRf2f_v4vNTbw captured 2019-07 at x=180.9, z=526.1 (Bryn Mawr, Pennsylvania); other dates: 2021-08, 2024-09
+- unnamed (service) (40.03167, -75.34295): coverage: pano 9pf1d3nHpWPiA2ks5HLTzw captured 2024-09 at x=30.7, z=478.1 (Bryn Mawr, Pennsylvania); other dates: 2021-08
+- unnamed (service) (40.03186, -75.34251): coverage: pano ln8b2UaBeBeKgGXjPo84bQ captured 2024-09 at x=67.9, z=457.5 (Bryn Mawr, Pennsylvania); other dates: 2021-08, 2019-07
+- Brooklea Road (residential) (40.02965, -75.34150): coverage: pano l4Sjzt6dy41W3DGqyuNL3A captured 2022-06 at x=154.8, z=705.4 (164 Brooklea Rd); other dates: 2016-11, 2012-04, 2007-10
+- Aldwyn Lane (residential) (40.03209, -75.34282): coverage: pano Lh5OTTWXe_fys4mx0O-hAg captured 2024-09 at x=34.0, z=429.2 (99 Aldwyn Ln); other dates: 2022-06, 2021-08, 2019-07, 2018-10, 2015-10, 2012-04, 2007-10
+- Meadowood Road (residential) (40.03011, -75.34382): coverage: pano 0UfhhdVnQX13RpPrEhZF1Q captured 2024-09 at x=-42.1, z=656.4 (30 Meadowood Rd); other dates: 2022-06, 2018-10, 2016-11, 2012-04, 2007-10
+- Browning Lane (residential) (40.02948, -75.34344): coverage: pano VK4VKjKIbUJjBQFBgYRX-A captured 2024-09 at x=-11.0, z=726.3 (19 Meadowood Rd); other dates: 2022-06, 2018-10, 2016-11, 2012-04, 2007-10
+- Fairfax Road (residential) (40.03004, -75.34045): coverage: pano mx-_A5zFw2KJNDFm2fZ3uA captured 2022-06 at x=236.0, z=664.2 (133 Hickory Ln)
+- Fairfax Road (residential) (40.03039, -75.33984): coverage: pano PHcjT1VtD9yEZyUZpY_W-A captured 2024-09 at x=289.4, z=621.9 (137 Fairfax Rd); other dates: 2022-06, 2018-10, 2016-11, 2012-04, 2007-10
+- campus grounds 0deg (40.03130, -75.34232): coverage: pano m9ksBktoZ1SGM8DG0WWr2A captured 2024-09 at x=72.6, z=515.5 (Bryn Mawr, Pennsylvania); other dates: 2021-08, 2019-07
+- campus grounds 90deg (40.03081, -75.34167): coverage: pano f-EWUkMSU38yLwd666ZF6Q captured 2024-09 at x=137.8, z=582.0 (Bryn Mawr, Pennsylvania); other dates: 2021-08, 2019-07
+- campus grounds 180deg (40.03031, -75.34232): coverage: pano tl5cyuc0lmzfcfutZcfxVg captured 2024-09 at x=80.5, z=614.0 (Bryn Mawr, Pennsylvania); other dates: 2021-08, 2019-07
+- campus grounds 270deg (40.03081, -75.34296): coverage: pano 6LK3lEhAh2PGBsAmpGToiA captured 2024-09 at x=35.1, z=574.7 (Bryn Mawr, Pennsylvania); other dates: 2021-08, 2019-07
+- campus drive (targeted) (40.03054, -75.34194): coverage: pano 3ins0AxmsJ__ZEGTxUYc3A captured 2024-09 at x=108.5, z=598.5 (Bryn Mawr, Pennsylvania); other dates: 2021-08, 2019-07
+- campus drive (targeted) (40.03059, -75.34270): coverage: pano q9-rMMptXdrhoFtRHldy-Q captured 2024-09 at x=44.8, z=602.7 (Bryn Mawr, Pennsylvania); other dates: 2021-08, 2019-07
 
 ## Dougherty Hall
 
