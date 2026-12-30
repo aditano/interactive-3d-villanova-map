@@ -215,7 +215,8 @@ async function main() {
   // Quality: explicit ?quality= wins; else phone → "phone", software GL → "low", else "full".
   // Frame-time watchdog may later drop full → phone if the GPU cannot sustain it.
   let qualityChoice = params.get("quality") || (phone ? "phone" : undefined);
-  const renderer = createRenderer(canvas, { phone, quality: qualityChoice });
+  // ?trees=all keeps every tree on the phone tier (aerial capture only).
+  const renderer = createRenderer(canvas, { phone, quality: qualityChoice, allTrees: params.get("trees") === "all" });
   window.__vuQuality = renderer.quality;
   let avgFrameMs = 16;
   let qualityPinned = !!params.get("quality");

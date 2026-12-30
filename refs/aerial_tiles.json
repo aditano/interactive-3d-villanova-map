@@ -1,0 +1,92 @@
+[
+ {
+  "id": "west_nw",
+  "name": "West campus NW: Higgins field, tennis, Dundale",
+  "rect": [
+   -420,
+   -900,
+   -20,
+   -500
+  ]
+ },
+ {
+  "id": "west_ne",
+  "name": "West campus NE: apartments, St. Mary's north",
+  "rect": [
+   -20,
+   -900,
+   380,
+   -500
+  ]
+ },
+ {
+  "id": "main_north",
+  "name": "Mendel, John Barry, station",
+  "rect": [
+   -310,
+   -500,
+   90,
+   -100
+  ]
+ },
+ {
+  "id": "law",
+  "name": "St. Mary's, Garey, law school, garage",
+  "rect": [
+   90,
+   -500,
+   490,
+   -100
+  ]
+ },
+ {
+  "id": "main_west",
+  "name": "Main campus west: Drosdick, Lancaster offices",
+  "rect": [
+   -530,
+   -100,
+   -130,
+   300
+  ]
+ },
+ {
+  "id": "commons",
+  "name": "Church, Tolentine, Commons",
+  "rect": [
+   -130,
+   -100,
+   270,
+   300
+  ]
+ },
+ {
+  "id": "main_east",
+  "name": "Connelly, Bartley, Finneran",
+  "rect": [
+   270,
+   -100,
+   670,
+   300
+  ]
+ },
+ {
+  "id": "south",
+  "name": "South campus",
+  "rect": [
+   -100,
+   300,
+   300,
+   700
+  ]
+ },
+ {
+  "id": "athletics",
+  "name": "Stadium, Pike Field, Mullen",
+  "rect": [
+   300,
+   300,
+   700,
+   700
+  ]
+ }
+]

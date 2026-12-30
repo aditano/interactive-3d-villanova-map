@@ -1269,7 +1269,7 @@ export function createRenderer(canvas, options = {}) {
       route = data.length ? geometry(data, [3, 2, 3]) : null;
     },
     setTrees(list) {
-      const keep = full ? list : list.filter((_, i) => i % (low ? 5 : 2) === 0);
+      const keep = full || options.allTrees ? list : list.filter((_, i) => i % (low ? 5 : 2) === 0);
       trees = geometry(treeMesh(full ? 130 : low ? 10 : 44), [3, 3, 3]);
       const inst = new Float32Array(keep.length * 6);
       keep.forEach((t, i) => inst.set([t[0], sampleTerrain(grid, t[0], t[1]), t[1], t[2], t[3], t[4] ?? 0.5], i * 6));

@@ -10,6 +10,7 @@ Fails if:
 """
 from __future__ import annotations
 
+import heapq
 import json
 import math
 import random
@@ -19,6 +20,7 @@ from pathlib import Path
 
 from shapely.geometry import LineString, Point, Polygon
 from shapely.ops import unary_union
+from shapely.strtree import STRtree
 
 ROOT = Path(__file__).resolve().parents[1]
 CAMPUS = ROOT / "data" / "campus.min.json"
@@ -117,8 +119,8 @@ def building_interiors(campus):
             continue
         g = Polygon([(p["x"], p["z"]) for p in fp]).buffer(0).buffer(-0.75)
         if not g.is_empty:
-            out.append((b["name"], g))
-    return out
+            out.append((b["name"], g, g.buffer(-2.0)))
+    return out, STRtree([g for _, g, _ in out])
 
 
 def find_building(campus, name):
@@ -138,7 +140,6 @@ def route_points(campus, fi, ti):
         d = math.dist(nodes[a], nodes[b])
         adj.setdefault(a, []).append((b, d))
         adj.setdefault(b, []).append((a, d))
-    import heapq
     dist = {start: 0.0}
     prev = {}
     pq = [(0.0, start)]
@@ -184,10 +185,11 @@ def check_route(campus, walk, interiors, a_name, b_name, errors, label):
         mid = seg.interpolate(0.5, normalized=True)
         # Facade access spurs sit near door hubs; allow a wider endpoint window.
         near_end = start.distance(mid) < 16.0 or end.distance(mid) < 16.0
-        for name, g in interiors:
+        shapes, tree = interiors
+        for k in sorted(tree.query(seg)):
+            name, g, core = shapes[k]
             if name in allow:
                 continue
-            core = g.buffer(-2.0)
             if (not core.is_empty) and (core.contains(mid) or seg.intersection(core).length > 2.0):
                 through.append(name)
                 continue

@@ -92,7 +92,7 @@ node scripts/go_test.mjs
 node scripts/drawer_test.mjs
 python3 scripts/test_planting_beds.py
 python3 scripts/test_site_integrity.py
-node scripts/cross_device_test.mjs
+# scripts/cross_device_test.mjs still targets the removed category and From/To menus
 ```
 
 ## Data sources
