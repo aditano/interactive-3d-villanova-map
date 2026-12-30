@@ -2,7 +2,11 @@
 /** Full-screen layout, simulation and site checks. */
 import fs from "node:fs";
 import { chromium } from "../.tools/node_modules/playwright/index.mjs";
-import { createCampusLife, ACTOR_STRIDE, KIND } from "../web/sim.js";
+import {
+  createCampusLife, ACTOR_STRIDE, KIND, WALK_HALF,
+  pedActivity, carActivity, trafficFactor, classChange, mealActivity,
+  diningHubs, walkGraphDistance, onWalkGraph, roadClearance, onDrivable,
+} from "../web/sim.js";
 import { prepareTerrain, prepareMesh, sampleTerrain } from "../web/terrain.js";
 import { addSites, createSiteLevels, gradeSites, inRing } from "../web/site.js";
 import { createTapTracker, formatRoute, geoToWorld, isOnCampus } from "../web/nav.js";
@@ -122,6 +126,168 @@ function simLogic() {
   assert(Math.hypot(full.debugActors().bus.x - start.x, full.debugActors().bus.z - start.z) < 0.01, "bus dwells at stop");
   for (let i = 0; i < 80; i++) full.tick(0.1, 12);
   assert(Math.hypot(full.debugActors().bus.x - start.x, full.debugActors().bus.z - start.z) > 10, "bus departs after dwell");
+
+  // Daily density curve.
+  const WED = 3, SAT = 6, LANC = "East Lancaster Avenue";
+  const at = (life, hour, day = WED) => { life.setWeekday(day); return life.countsByKind(hour); };
+  const night = at(full, 3), morning = at(full, 10);
+  assert(night.ped < morning.ped && night.car < morning.car && night.total < morning.total, "3am is quieter than the 10:00 class change");
+  for (const day of [WED, SAT]) {
+    for (let h = 1; h <= 6; h += 0.5) {
+      assert(pedActivity(h, day) <= 0.05, `very few walkers at ${h} on day ${day}`);
+      assert(carActivity(h, day) < carActivity(13, day) / 3, `light traffic at ${h} on day ${day}`);
+    }
+  }
+  for (let h = 8; h <= 18; h += 0.5) {
+    assert(classChange(h, WED) > 0.5 && classChange(h + 0.25, WED) === 0, `class change at ${h}`);
+    assert(classChange(h, SAT) === 0, "no class change on weekends");
+  }
+  assert(classChange(7, WED) === 0 && classChange(19, WED) === 0, "class changes run 8am to 6pm");
+  assert(count(full, 10.5, KIND.ped) > count(full, 10.25, KIND.ped) * 1.4, "half-hour class change surges");
+  assert(pedActivity(21.25, WED) < pedActivity(15.25, WED) && pedActivity(23.25, WED) < pedActivity(21.25, WED), "evening tapers off");
+  for (const life of [full, phone]) {
+    for (const h of [9.25, 10, 12.25, 14.25, 16]) {
+      const wd = at(life, h, WED), we = at(life, h, SAT);
+      assert(wd.ped > we.ped && wd.car > we.car, `weekday busier than weekend at ${h}`);
+    }
+    life.setWeekday(WED);
+  }
+  assert(pedActivity(8.25, SAT) / pedActivity(14.25, SAT) < pedActivity(8.25, WED) / pedActivity(14.25, WED), "weekends start later");
+  for (let h = 0; h < 24; h += 0.1) {
+    for (const day of [WED, SAT]) {
+      const p = pedActivity(h, day), c = carActivity(h, day);
+      assert(p >= 0 && p <= 1 && c >= 0 && c <= 1 && trafficFactor(h, LANC, day) > 0, `curves in range at ${h}`);
+    }
+  }
+
+  // Traffic, with Lancaster much busier at commute hours.
+  const midday = at(full, 14.25);
+  for (const h of [8.5, 17]) {
+    const rush = at(full, h);
+    assert(rush.lancaster >= midday.lancaster * 1.8, `Lancaster rush at ${h}: ${rush.lancaster} vs ${midday.lancaster}`);
+    assert(rush.lancaster / midday.lancaster > (rush.car - rush.lancaster) / (midday.car - midday.lancaster), "rush concentrates on Lancaster");
+    assert(trafficFactor(h, LANC, WED) > trafficFactor(14.25, LANC, WED) * 1.5, "Lancaster traffic factor peaks at rush");
+    assert(carActivity(h, WED, LANC) > carActivity(h, SAT, LANC), "no weekend rush");
+  }
+
+  // Caps hold and the reported counts match what is drawn.
+  assert(full.caps.car === 56 && full.caps.ped === 110 && phone.caps.car === 18 && phone.caps.ped === 30, "caps per quality");
+  for (const life of [full, phone]) {
+    for (const h of [3, 8.5, 12, 17.5, 23]) {
+      const n = at(life, h);
+      assert(n.car <= life.caps.car && n.ped <= life.caps.ped, "within caps");
+      assert(n.ped === count(life, h, KIND.ped) && n.car === count(life, h, KIND.car) && n.bus === count(life, h, KIND.bus), "counts match instances");
+      assert(life.movingCount(h) === life.instances(h).length / ACTOR_STRIDE && n.total === life.movingCount(h), "movingCount counts active agents");
+    }
+  }
+  phone.setEnabled(false);
+  assert(phone.movingCount(12) === 0 && phone.countsByKind(12).total === 0, "no agents when disabled");
+  phone.setEnabled(true);
+
+  // Meals draw walkers to Connelly Center and the dining halls.
+  const hubs = diningHubs(campus);
+  for (const name of ["Connelly", "Dougherty", "Donahue"]) {
+    const i = campus.buildings.findIndex((b) => b.name.includes(name));
+    assert(hubs.some((q) => q.name.includes(name) && q.node === campus.graph.building_nodes[i]), `${name} dining hub is its door`);
+  }
+  assert(mealActivity(12.25) > 0.9 && mealActivity(18.5) > 0.9 && mealActivity(15) === 0 && mealActivity(3) === 0, "lunch and dinner windows");
+  const hubNodes = new Set(hubs.map((q) => q.node));
+  const nearHubs = (hour) => {
+    const a = full.instances(hour);
+    let n = 0, all = 0;
+    for (let i = 0; i < a.length; i += ACTOR_STRIDE) {
+      if (a[i + 7] !== KIND.ped) continue;
+      all++;
+      if (hubs.some((q) => Math.hypot(q.x - a[i], q.z - a[i + 2]) < 120)) n++;
+    }
+    return n / all;
+  };
+  const bound = (hour) => { const t = full.pedTrips(hour); return t.filter((q) => hubNodes.has(q.to)).length / t.length; };
+  for (const h of [12.25, 18.5]) {
+    assert(bound(h) > 0.3 && bound(h) > bound(15) * 2, `walkers head to dining at ${h}`);
+    assert(nearHubs(h) > nearHubs(15) * 2, `walkers gather near dining at ${h}`);
+    const used = new Set(full.pedTrips(h).map((q) => q.hub));
+    for (const name of ["Connelly", "Dougherty", "Donahue"]) assert([...used].some((u) => u?.includes(name)), `${name} draws walkers at ${h}`);
+  }
+  assert(at(full, 15).dining === 0, "diners disperse after lunch");
+
+  // Walkers keep to the walk graph and cars to the roads, checked independently of sim.js.
+  const G = campus.graph, gnode = (i) => ({ x: G.nodes[i * 2], z: G.nodes[i * 2 + 1] });
+  const grid = (segs) => {
+    const cells = new Map();
+    for (const s of segs) {
+      const r = s.half + 2;
+      for (let i = Math.floor((Math.min(s.a.x, s.b.x) - r) / 20); i <= Math.floor((Math.max(s.a.x, s.b.x) + r) / 20); i++) {
+        for (let j = Math.floor((Math.min(s.a.z, s.b.z) - r) / 20); j <= Math.floor((Math.max(s.a.z, s.b.z) + r) / 20); j++) {
+          const k = `${i},${j}`;
+          if (!cells.has(k)) cells.set(k, []);
+          cells.get(k).push(s);
+        }
+      }
+    }
+    return (x, z) => {
+      let best = Infinity;
+      for (const { a, b, half } of cells.get(`${Math.floor(x / 20)},${Math.floor(z / 20)}`) || []) {
+        const dx = b.x - a.x, dz = b.z - a.z;
+        const t = Math.max(0, Math.min(1, ((x - a.x) * dx + (z - a.z) * dz) / (dx * dx + dz * dz || 1)));
+        best = Math.min(best, Math.hypot(x - a.x - dx * t, z - a.z - dz * t) - half);
+      }
+      return best;
+    };
+  };
+  const walkGap = grid(G.edges.map((e) => ({ a: gnode(e.a), b: gnode(e.b), half: 0 })));
+  const roadGap = grid(campus.roads.flatMap((r) => r.pts.slice(1).map((b, i) => ({ a: r.pts[i], b, half: Math.max(2, Math.min(7, r.w / 2)) }))));
+  const door = gnode(hubs[0].node), roadPt = campus.roads.find((r) => r.name === LANC).pts[0];
+  assert(onWalkGraph(campus, door.x, door.z) && walkGraphDistance(campus, door.x, door.z) < 1e-6, "door is on the walk graph");
+  assert(!onWalkGraph(campus, 5000, 5000) && !onDrivable(campus.roads, 5000, 5000), "far points are off the network");
+  assert(onDrivable(campus.roads, roadPt.x, roadPt.z) && roadClearance(campus.roads, roadPt.x, roadPt.z) < -5, "Lancaster centreline is drivable");
+
+  let seenPeds = 0, seenCars = 0;
+  const withSignals = createCampusLife(campus, props, false, () => 0, null, load("crossings.json"));
+  for (const [life, hours] of [[full, [8.5, 12, 17.5]], [withSignals, [10, 18.5]], [phone, [12, 17]]]) {
+    for (const h of hours) {
+      for (let k = 0; k < 12; k++) {
+        for (let i = 0; i < 25; i++) life.tick(0.1, h);
+        const a = life.instances(h);
+        for (let i = 0; i < a.length; i += ACTOR_STRIDE) {
+          const x = a[i], z = a[i + 2], kind = a[i + 7];
+          if (kind === KIND.ped) {
+            seenPeds++;
+            const d = walkGap(x, z);
+            assert(d <= WALK_HALF + 0.01 && life.onWalkGraph(x, z, WALK_HALF + 0.01), `walker left the walk graph at ${x},${z} (${d})`);
+          } else if (kind === KIND.car) {
+            seenCars++;
+            const d = roadGap(x, z);
+            assert(d <= -0.5 && life.onDrivable(x, z), `car left the road at ${x},${z} (${d})`);
+          }
+        }
+      }
+    }
+  }
+  assert(seenPeds > 1000 && seenCars > 500, `sampled agents (${seenPeds} walkers, ${seenCars} cars)`);
+
+  // A hairpin on a narrow drive and a gap in a stitched arterial still keep cars on the road.
+  const line = (...xz) => xz.map(([x, z]) => ({ x, z }));
+  const toy = {
+    roads: [
+      { name: "", w: 4, pts: line([0, 0], [60, 0], [60, 6], [0, 6], [0, 12], [50, 40]) },
+      { name: "South Ithan Avenue", w: 8, pts: line([0, 200], [150, 200]) },
+      { name: "South Ithan Avenue", w: 6, pts: line([159.5, 200], [300, 200], [300, 320]) },
+    ],
+    buildings: line([0, 500], [100, 500], [100, 600]).map((p) => ({ name: "", cx: p.x, cz: p.z })),
+    graph: { nodes: [0, 500, 100, 500, 100, 600, 5, 505], edges: [{ a: 0, b: 1, cm: 10000 }, { a: 1, b: 2, cm: 10000 }, { a: 2, b: 3, cm: 13000 }], building_nodes: [0, 1, 2] },
+  };
+  const toyLife = createCampusLife(toy, {}, false);
+  assert(count(toyLife, 8.5, KIND.car) > 0 && count(toyLife, 8.5, KIND.ped) > 0, "toy network has agents");
+  for (let k = 0; k < 600; k++) {
+    toyLife.tick(0.1, 8.5);
+    if (k % 10) continue;
+    const a = toyLife.instances(8.5);
+    for (let i = 0; i < a.length; i += ACTOR_STRIDE) {
+      if (a[i + 7] === KIND.car) assert(onDrivable(toy.roads, a[i], a[i + 2]), `toy car left the road at ${a[i]},${a[i + 2]}`);
+      if (a[i + 7] === KIND.ped) assert(onWalkGraph(toy, a[i], a[i + 2]), `toy walker left the path at ${a[i]},${a[i + 2]}`);
+    }
+  }
   console.log("simulation logic ok");
 }
 simLogic();
