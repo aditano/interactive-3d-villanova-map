@@ -64,3 +64,10 @@ Reference images are used for modeling only and are **not** committed as texture
 - **Benches, parking lots, sports fields:** OSM `amenity=bench`, `amenity=parking` and `leisure=pitch`. Parked cars and field markings are generated inside those mapped areas.
 - **Rail:** OSM Keystone Corridor and Norristown High Speed Line tracks and platforms.
 - **Flagpole:** in front of John Barry Hall, per a Falvey Library exhibit describing the flag raised there. Its exact position is approximate.
+
+## Site furniture (polish)
+- Benches, waste baskets, bicycle parking, picnic tables, artwork, fountain: OpenStreetMap Overpass extract (`data/raw/osm_amenities.json`), ODbL.
+- Street lamps: no `highway=street_lamp` nodes in the campus bbox; evenly spaced along main paths/roads in `web/sim.js`, plus photo-placed posts at Drosdick Hall and the church approach.
+- Adirondack/movable chairs, planters, bollards at Drosdick / Mendel / Riley Ellipse / Connelly / Commons: placed from campus photos (not in OSM); see `props.json` `sources`.
+- Drosdick front apron: OSM parking polygon clipped where owner photo + aerial show a curving drive and brick walk (campus map S-2 lots retained away from the entrance view).
+- Lancaster ped bridge deck: modeled from Bowman photos + aerial; missing as an elevated OSM way.

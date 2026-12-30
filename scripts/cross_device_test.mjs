@@ -25,8 +25,39 @@ fs.mkdirSync(ARTIFACTS, { recursive: true });
 const commit = execSync("git rev-parse --short HEAD", { cwd: ROOT }).toString().trim();
 const commitFull = execSync("git rev-parse HEAD", { cwd: ROOT }).toString().trim();
 
+/** iPhone Duo estimates from published pixel specs (point sizes derived). DPR 3, mobile Safari UA. */
+const DUO_DEVICES = {
+  "iPhone Duo Outer": {
+    viewport: { width: 466, height: 678 },
+    deviceScaleFactor: 3,
+    isMobile: true,
+    hasTouch: true,
+    defaultBrowserType: "webkit",
+    userAgent:
+      "Mozilla/5.0 (iPhone; CPU iPhone OS 19_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/19.0 Mobile/15E148 Safari/604.1",
+  },
+  "iPhone Duo Outer Short": {
+    viewport: { width: 466, height: 590 },
+    deviceScaleFactor: 3,
+    isMobile: true,
+    hasTouch: true,
+    defaultBrowserType: "webkit",
+    userAgent:
+      "Mozilla/5.0 (iPhone; CPU iPhone OS 19_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/19.0 Mobile/15E148 Safari/604.1",
+  },
+  "iPhone Duo Inner": {
+    viewport: { width: 669, height: 951 },
+    deviceScaleFactor: 3,
+    isMobile: true,
+    hasTouch: true,
+    defaultBrowserType: "webkit",
+    userAgent:
+      "Mozilla/5.0 (iPhone; CPU iPhone OS 19_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/19.0 Mobile/15E148 Safari/604.1",
+  },
+};
+
 /** @typedef {{ name: string, pass: boolean, detail?: string }} Check */
-/** @typedef {{ device: string, engine: string, viewport: string, orientation?: string, checks: Check[], notes: string[], loadMs?: number, fpsEst?: number }} Row */
+/** @typedef {{ device: string, engine: string, viewport: string, orientation?: string, checks: Check[], notes: string[], loadMs?: number, fpsEst?: number, mapCoverage?: number }} Row */
 
 const rows = /** @type {Row[]} */ ([]);
 const bugsFixed = [];
@@ -790,13 +821,51 @@ async function runDesktop(browserType, engineName, width, height) {
   await browser.close();
 }
 
-async function runTouch(browserType, engineName, deviceName, orientation) {
-  const descriptor = devices[deviceName];
+async function mapCoverage(page) {
+  return page.evaluate(() => {
+    const vw = window.innerWidth;
+    const vh = window.innerHeight;
+    const rects = [];
+    const add = (el) => {
+      if (!el) return;
+      const s = getComputedStyle(el);
+      if (s.display === "none" || s.visibility === "hidden" || Number(s.opacity) === 0) return;
+      const r = el.getBoundingClientRect();
+      if (r.width < 1 || r.height < 1) return;
+      rects.push({
+        left: Math.max(0, r.left),
+        top: Math.max(0, r.top),
+        right: Math.min(vw, r.right),
+        bottom: Math.min(vh, r.bottom),
+      });
+    };
+    add(document.getElementById("panel"));
+    add(document.querySelector(".brand"));
+    add(document.getElementById("settings-toggle"));
+    add(document.getElementById("tod-control"));
+    const menu = document.getElementById("settings-menu");
+    if (menu && !menu.hidden) add(document.getElementById("sim-control"));
+    add(document.querySelector(".foot"));
+    const step = 2;
+    let covered = 0;
+    let total = 0;
+    for (let y = 0; y < vh; y += step) {
+      for (let x = 0; x < vw; x += step) {
+        total++;
+        if (rects.some((r) => x >= r.left && x < r.right && y >= r.top && y < r.bottom)) covered++;
+      }
+    }
+    return 1 - covered / Math.max(1, total);
+  });
+}
+
+async function runTouch(browserType, engineName, deviceName, orientation, opts = {}) {
+  const descriptor = DUO_DEVICES[deviceName] || devices[deviceName];
   if (!descriptor) throw new Error(`Unknown device ${deviceName}`);
   const isLandscape = orientation === "landscape";
-  const viewport = isLandscape
+  const viewport = opts.viewport || (isLandscape
     ? { width: descriptor.viewport.height, height: descriptor.viewport.width }
-    : { ...descriptor.viewport };
+    : { ...descriptor.viewport });
 
   const browser = await browserType.launch({
     headless: true,
@@ -836,7 +905,26 @@ async function runTouch(browserType, engineName, deviceName, orientation) {
   checks.push(ok("webgl-nonblank", pix.ok, JSON.stringify(pix)));
 
   const box = await page.locator("#view").boundingBox();
-  const center = { x: box.x + box.width * 0.5, y: box.y + box.height * 0.4 };
+  // Keep touch gestures in the open map band (below top chrome, above peek sheet).
+  const center = { x: box.x + box.width * 0.5, y: box.y + box.height * 0.42 };
+
+  // Map coverage at first load (nothing selected, settings closed, sheet peeked).
+  let coverage = null;
+  try {
+    coverage = await mapCoverage(page);
+    checks.push(ok("map-coverage-70", coverage >= 0.70, `uncovered=${coverage.toFixed(3)}`));
+    notes.push(`map coverage ${(coverage * 100).toFixed(1)}%`);
+  } catch (e) {
+    checks.push(ok("map-coverage-70", false, String(e).slice(0, 120)));
+  }
+
+  // Duo / polish screenshots before select so the peek sheet stays collapsed.
+  if (opts.shotPrefix) {
+    const shot = path.join(ARTIFACTS, `${opts.shotPrefix}.png`);
+    await page.screenshot({ path: shot, type: "png" });
+    fs.copyFileSync(shot, path.join(OUT_DIR, `${opts.shotPrefix}.png`));
+    notes.push(`screenshot ${opts.shotPrefix}.png`);
+  }
 
   // Fresh select BEFORE orbit/pan so framing + screenshots are not polluted by harness gestures.
   await selectBuildingByName(page, "St. Thomas of Villanova Church");
@@ -1038,6 +1126,7 @@ async function runTouch(browserType, engineName, deviceName, orientation) {
     checks,
     notes,
     loadMs,
+    mapCoverage: coverage ?? undefined,
   });
 
   await browser.close();
@@ -1209,13 +1298,39 @@ async function main() {
     }
   }
 
+  // iPhone Duo profiles (WebKit, DPR 3) — estimated CSS viewports from published pixel specs.
+  const duoJobs = [
+    ["iPhone Duo Outer", "portrait", "polish_duo_outer", null],
+    ["iPhone Duo Outer Short", "portrait", "polish_duo_outer_short", { width: 466, height: 590 }],
+    ["iPhone Duo Inner", "landscape", "polish_duo_inner_landscape", { width: 951, height: 669 }],
+    ["iPhone Duo Inner", "portrait", "polish_duo_inner_portrait", { width: 669, height: 951 }],
+  ];
+  for (const [name, ori, shotPrefix, viewport] of duoJobs) {
+    console.log(`Duo ${name} ${ori}`);
+    try {
+      await runTouch(webkit, "webkit", name, ori, { shotPrefix, viewport });
+    } catch (e) {
+      console.error(`Duo run failed ${name} ${ori}:`, e.message || e);
+      record({
+        device: name,
+        engine: "webkit",
+        viewport: viewport ? `${viewport.width}x${viewport.height}` : "?",
+        orientation: ori,
+        checks: [ok("harness-completed", false, String(e.message || e).slice(0, 160))],
+        notes: ["run aborted by exception"],
+      });
+    }
+  }
+
   // Fixes covered by this PR / harness pass:
   bugsFixed.push("Phone CSS hid category + From/To/clear in selection and idle states — controls stay visible; details remain first after select.");
   bugsFixed.push("Harness no-op gesture checks replaced with real camera/selection/scroll assertions; UI driven via fill/selectOption/click/tap only.");
   bugsFixed.push("Falvey / Old Falvey / Picotte descriptions reworded to drop note-like and OpenStreetMap footprint wording; facts kept.");
+  bugsFixed.push("Phone chrome collapsed into Menu + time chip + peek sheet; map coverage ≥70% asserted on Duo and phone profiles.");
 
   remaining.push("Headless software GL FPS/load times are not representative of real GPU devices.");
   remaining.push("Real iOS Safari / Chrome Android hardware not exercised — Playwright device descriptors only.");
+  remaining.push("iPhone Duo viewports are derived estimates from published pixel sizes, not Apple-published CSS points.");
 
   const { fail } = writeReport();
   process.exitCode = fail > 0 ? 1 : 0;

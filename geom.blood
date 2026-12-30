@@ -612,6 +612,21 @@ priv fn emit_surface(mut m: Mesh, s: Surface) {
         emit_path_ribbon(mut m, ring, 2.0, MAT_BRICKPATH)
         return
     }
+    if s.kind == "brickpad" {
+        let _ = emit_capped_poly(mut m, ring, 0.0, MAT_BRICKPATH, 0.0)
+        return
+    }
+    if s.kind == "concrete" {
+        let _ = emit_capped_poly(mut m, ring, 0.0, MAT_CONCRETE, 0.0)
+        return
+    }
+    if s.kind == "drive" {
+        // Asphalt drive without parking-stall UVs (Drosdick front, photo-matched).
+        let _ = emit_capped_poly(mut m, ring, 0.0, MAT_ASPHALT, 0.0)
+        // Thin granite curb rim.
+        emit_path_ribbon(mut m, ring, 0.35, MAT_CURB)
+        return
+    }
     if s.kind == "water" || s.rect.len() < 6 {
         let _ = emit_capped_poly(mut m, ring, 0.0, MAT_WATER, 0.0)
         return
@@ -696,6 +711,7 @@ pub fn build_campus_mesh(c: Campus) -> Mesh {
     emit_oreo(mut m, 200.09, 17.0)
     emit_flagpole(mut m, -47.6, -203.7)
     emit_fountain(mut m, 61.8, -90.6)
+    emit_lancaster_bridge(mut m)
 
     for i in 0..c.buildings.len() {
         let b = c.buildings.get_view(i)

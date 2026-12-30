@@ -730,6 +730,53 @@ function actorModels() {
       b(0, 2.3, 3.0, 0, 0.04, 0.35, W, 1);
       b(0, 2.55, 2.75, 0, 0.05, 0.25, [0.95, 0.95, 0.95]);
     }),
+    // 5 light — campus lamp post (tag -1 emits at night)
+    model((b) => {
+      b(0, 0, 3.6, 0, 0.06, 0.06, [0.08, 0.08, 0.1]);
+      b(0, 3.4, 3.85, 0, 0.14, 0.14, [0.12, 0.12, 0.14]);
+      b(0, 3.55, 4.05, 0, 0.18, 0.18, [1, 0.92, 0.7], -1);
+      b(0, 4.0, 4.15, 0, 0.1, 0.1, [0.1, 0.1, 0.12]);
+    }),
+    // 6 bin
+    model((b) => {
+      b(0, 0, 1.05, 0, 0.28, 0.28, W, 1);
+      b(0, 1.0, 1.12, 0, 0.3, 0.3, [0.2, 0.2, 0.22]);
+    }),
+    // 7 bike rack
+    model((b) => {
+      for (const x of [-0.55, 0, 0.55]) {
+        b(x, 0, 0.85, 0, 0.03, 0.35, [0.2, 0.2, 0.22]);
+        b(x, 0.75, 0.9, 0, 0.03, 0.2, [0.2, 0.2, 0.22]);
+      }
+      b(0, 0, 0.08, 0, 0.7, 0.08, [0.18, 0.18, 0.2]);
+    }),
+    // 8 picnic / patio table
+    model((b) => {
+      b(0, 0.72, 0.8, 0, 0.7, 0.7, W, 1);
+      for (const [x, z] of [[-0.5, -0.5], [0.5, -0.5], [-0.5, 0.5], [0.5, 0.5]]) {
+        b(x, 0, 0.72, z, 0.05, 0.05, K);
+      }
+    }),
+    // 9 Adirondack / patio chair
+    model((b) => {
+      b(0, 0.35, 0.42, 0, 0.32, 0.32, W, 1);
+      b(0, 0.42, 0.95, -0.28, 0.32, 0.05, W, 1);
+      b(-0.28, 0.45, 0.7, 0, 0.04, 0.28, W, 1);
+      b(0.28, 0.45, 0.7, 0, 0.04, 0.28, W, 1);
+      for (const [x, z] of [[-0.25, 0.22], [0.25, 0.22], [-0.25, -0.22], [0.25, -0.22]]) {
+        b(x, 0, 0.35, z, 0.04, 0.04, K);
+      }
+    }),
+    // 10 bollard
+    model((b) => {
+      b(0, 0, 0.95, 0, 0.1, 0.1, [0.55, 0.55, 0.5]);
+      b(0, 0.9, 1.05, 0, 0.12, 0.12, [0.65, 0.65, 0.6]);
+    }),
+    // 11 planter
+    model((b) => {
+      b(0, 0, 0.55, 0, 0.45, 0.45, [0.45, 0.42, 0.38]);
+      b(0, 0.5, 0.85, 0, 0.38, 0.38, [0.15, 0.32, 0.14]);
+    }),
   ];
 }
 
@@ -790,6 +837,7 @@ export function createRenderer(canvas, options = {}) {
   const quality = ["full", "phone", "low"].includes(options.quality) ? options.quality : software ? "low" : options.phone ? "phone" : "full";
   const full = quality === "full";
   const low = quality === "low";
+  const phone = quality === "phone";
   const post = createPost(gl, { full });
 
   const P = {
@@ -886,10 +934,15 @@ export function createRenderer(canvas, options = {}) {
     });
   }
   const fixedSet = actorSet(), movingSet = actorSet();
+  let fixedAll = new Float32Array(0);
+  let lodEye = [0, 0, 0];
+  let lodKey = "";
   function fillActors(set, data) {
     const buckets = set.map(() => []);
     for (let i = 0; i + ACTOR_STRIDE <= data.length; i += ACTOR_STRIDE) {
-      const b = buckets[data[i + 7] | 0];
+      const kind = data[i + 7] | 0;
+      if (kind < 0 || kind >= buckets.length) continue;
+      const b = buckets[kind];
       for (let k = 0; k < ACTOR_STRIDE; k++) b.push(data[i + k]);
     }
     set.forEach((g, i) => {
@@ -898,6 +951,24 @@ export function createRenderer(canvas, options = {}) {
       gl.bindBuffer(gl.ARRAY_BUFFER, g.inst);
       gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(buckets[i]), gl.DYNAMIC_DRAW);
     });
+  }
+  /** Distance LOD for static furniture (kind >= 3). Phones keep a tighter radius. */
+  function lodFixed(eye) {
+    if (!fixedAll.length) return;
+    const rad = low ? 140 : phone ? 220 : 520;
+    const rad2 = rad * rad;
+    const key = `${eye[0] | 0},${eye[2] | 0},${rad}`;
+    if (key === lodKey) return;
+    lodKey = key;
+    const keep = [];
+    for (let i = 0; i + ACTOR_STRIDE <= fixedAll.length; i += ACTOR_STRIDE) {
+      const kind = fixedAll[i + 7] | 0;
+      const dx = fixedAll[i] - eye[0];
+      const dz = fixedAll[i + 2] - eye[2];
+      if (kind >= 3 && dx * dx + dz * dz > rad2) continue;
+      for (let k = 0; k < ACTOR_STRIDE; k++) keep.push(fixedAll[i + k]);
+    }
+    fillActors(fixedSet, keep);
   }
   const drawActors = (set) => { for (const g of set) if (g.n) { gl.bindVertexArray(g.vao); gl.drawArraysInstanced(gl.TRIANGLES, 0, g.count, g.n); } };
 
@@ -1038,7 +1109,12 @@ export function createRenderer(canvas, options = {}) {
       trees.n = keep.length;
       shadowKey = "";
     },
-    setProps(data) { fillActors(fixedSet, data); shadowKey = ""; },
+    setProps(data) {
+      fixedAll = data instanceof Float32Array ? data : new Float32Array(data);
+      lodKey = "";
+      lodFixed(lodEye);
+      shadowKey = "";
+    },
     setActors(data) { movers = data; fillActors(movingSet, data); },
     setSun({ dir, elevation }) {
       elev = Number(elevation) || 0;
@@ -1067,6 +1143,8 @@ export function createRenderer(canvas, options = {}) {
       const dt = opts.dt ?? Math.min(0.1, lastTime ? now - lastTime : 0.016);
       lastTime = now;
       clock += dt;
+      lodEye = cam.eye;
+      lodFixed(cam.eye);
       const fx = cine && !low;
       const R = low ? 700 : cam.dist < 120 ? 160 : cam.dist < 450 ? 360 : 800;
       const fwd = norm3(sub3(cam.target, cam.eye));

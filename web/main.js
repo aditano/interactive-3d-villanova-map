@@ -193,6 +193,15 @@ function labelBudget(camDist) {
 
 async function main() {
   status("");
+  // Desktop keeps settings + time panel visible while Blood loads.
+  if (!window.matchMedia("(max-width: 820px), (max-height: 500px)").matches) {
+    const menu = $("settings-menu");
+    const panelEl = $("tod-panel");
+    if (menu) menu.hidden = false;
+    if (panelEl) panelEl.hidden = false;
+    $("tod-control")?.classList.add("is-open");
+    $("settings-toggle")?.setAttribute("aria-expanded", "true");
+  }
   const exp = await loadBlood(new URL("villanova_map.wasm", import.meta.url).href);
   const campusRes = await fetch(new URL("data/campus.min.json", import.meta.url).href);
   const campusText = await campusRes.text();
@@ -312,7 +321,7 @@ async function main() {
   let routeTo = -1;
   let hasRoute = false;
   let pointers = new Map();
-  let sheetCollapsed = false;
+  let sheetCollapsed = true;
 
   const search = $("search");
   const category = $("category");
@@ -349,6 +358,74 @@ async function main() {
         isPhone() && sheetCollapsed ? "Expand" : "Panel";
     }
   }
+
+  const settingsToggle = $("settings-toggle");
+  const settingsMenu = $("settings-menu");
+  const todControl = $("tod-control");
+  const todChip = $("tod-chip");
+  const todPanel = $("tod-panel");
+  let settingsOpen = false;
+  let todOpen = false;
+  let wasPhoneLayout = isPhone();
+  let meta = null;
+
+  function syncSettingsMenu() {
+    if (!settingsMenu) return;
+    if (!isPhone()) {
+      settingsMenu.hidden = false;
+      settingsToggle?.setAttribute("aria-expanded", "true");
+      return;
+    }
+    settingsMenu.hidden = !settingsOpen;
+    settingsToggle?.setAttribute("aria-expanded", settingsOpen ? "true" : "false");
+  }
+
+  function syncTodChrome() {
+    if (!todControl || !todPanel) return;
+    if (!isPhone()) {
+      todControl.classList.add("is-open");
+      todPanel.hidden = false;
+      todChip?.setAttribute("aria-expanded", "true");
+      return;
+    }
+    todControl.classList.toggle("is-open", todOpen);
+    todPanel.hidden = !todOpen;
+    todChip?.setAttribute("aria-expanded", todOpen ? "true" : "false");
+  }
+
+  function syncAttrib() {
+    const attrib = $("attrib");
+    if (!attrib || !meta) return;
+    // Phones show one short line that fits the peek layout; desktop keeps the fuller credit.
+    attrib.textContent = isPhone()
+      ? "© OSM · ODbL · Poly Haven CC0"
+      : `${meta.copyright} · ${meta.license}. ` +
+        `Geometry from OpenStreetMap; textures Poly Haven CC0; map logic in Blood.`;
+  }
+
+  function syncChrome() {
+    const phoneNow = isPhone();
+    if (phoneNow !== wasPhoneLayout) {
+      if (phoneNow) {
+        settingsOpen = false;
+        todOpen = false;
+      }
+      wasPhoneLayout = phoneNow;
+    }
+    syncSettingsMenu();
+    syncTodChrome();
+  }
+
+  settingsToggle?.addEventListener("click", () => {
+    if (!isPhone()) return;
+    settingsOpen = !settingsOpen;
+    syncSettingsMenu();
+  });
+  todChip?.addEventListener("click", () => {
+    if (!isPhone()) return;
+    todOpen = !todOpen;
+    syncTodChrome();
+  });
 
   function refreshBuildings() {
     buildings = readJson(exp, handle, exp.vm_buildings_json) || [];
@@ -782,21 +859,18 @@ async function main() {
   window.addEventListener("resize", () => {
     syncViewport();
     syncPanelMode();
+    syncChrome();
+    syncAttrib();
   });
   syncViewport();
   syncPanelMode();
+  syncChrome();
   syncRouteIdle();
   refreshBuildings();
   updateDetails();
 
-  const meta = readJson(exp, handle, exp.vm_meta_json);
-  if (meta) {
-    // Phones show one short line; desktop keeps the fuller credit.
-    $("attrib").innerHTML = isPhone()
-      ? `${escapeHtml(meta.copyright)} · ${escapeHtml(meta.license)} · Poly Haven CC0`
-      : `${escapeHtml(meta.copyright)} · ${escapeHtml(meta.license)}. ` +
-        `Geometry from OpenStreetMap; textures Poly Haven CC0; map logic in Blood.`;
-  }
+  meta = readJson(exp, handle, exp.vm_meta_json);
+  syncAttrib();
   status("");
 
   // --- Villanova time-of-day (America/New_York), live by default ---

@@ -202,6 +202,7 @@ pub fn emit_church(mut m: Mesh, pick: f32) {
         let k = i.to_f32()
         fblk(mut m, f, uc - 4.6, gv0 - 1.8 - k * 0.4, uc + 4.6, gv0, -3.0, 1.6 - k * 0.2, MAT_CONCRETE)
     }
+    emit_church_approach(mut m)
 }
 
 // ---- Drosdick Hall -------------------------------------------------------
@@ -378,6 +379,57 @@ pub fn emit_drosdick(mut m: Mesh, pick: f32) {
     // Connector to the retained wing.
     fbox(mut m, f, -33.0, -27.0, -2.0, -17.0, -5.0, 0.0, st, MAT_FLAT)
     fbox(mut m, f, -33.0, -27.0, -2.0, -17.0, 0.0, 11.0, st + WIN, MAT_FLAT)
+
+    // Site work is unpicked so brick, curb and turf use the ground shaders.
+    dros_front(mut m, frame(-204.56, -75.29, 58.34, 0.0))
+}
+
+priv fn dros_lamp(mut m: Mesh, f: Fr, u: f32, v: f32) {
+    fcone(mut m, f, u, v, 0.09, 0.06, 0.0, 3.35, 6, MAT_METAL)
+    fblk(mut m, f, u - 0.16, v - 0.16, u + 0.16, v + 0.16, 3.35, 3.82, MAT_METAL)
+    fblk(mut m, f, u - 0.11, v - 0.11, u + 0.11, v + 0.11, 3.42, 3.72, MAT_GOLD)
+}
+
+/// Brick terrace, walks, hedges, planters, wall and lamps on the NE front.
+priv fn dros_front(mut m: Mesh, f: Fr) {
+    // Terrace along the entrance front, with light stone curb edges.
+    fblk(mut m, f, 3.6, 8.15, 54.2, 15.6, 0.02, 0.10, MAT_BRICKPATH)
+    fblk(mut m, f, 3.4, 8.05, 54.4, 8.35, 0.08, 0.20, MAT_CURB)
+    fblk(mut m, f, 3.4, 15.4, 54.4, 15.75, 0.08, 0.20, MAT_CURB)
+    fblk(mut m, f, 3.4, 8.05, 3.7, 15.75, 0.08, 0.20, MAT_CURB)
+    fblk(mut m, f, 54.1, 8.05, 54.4, 15.75, 0.08, 0.20, MAT_CURB)
+    // Planted bed and lawn between terrace and the curving drive.
+    fblk(mut m, f, 5.0, 16.0, 53.0, 22.4, 0.01, 0.06, MAT_TURF)
+    for i in 0..11 {
+        let u = 6.4 + i.to_f32() * 4.2
+        fblk(mut m, f, u, 17.6, u + 2.6, 20.8, 0.04, 0.48, MAT_TURF)
+    }
+    // Light concrete walk from the drive to the tower doors.
+    fblk(mut m, f, 9.0, 10.2, 13.2, 26.4, 0.06, 0.14, MAT_CONCRETE)
+    fblk(mut m, f, 9.0, 25.8, 16.6, 28.4, 0.06, 0.14, MAT_PLAZA)
+    // Foundation hedges.
+    for i in 0..12 {
+        let u0 = 4.0 + i.to_f32() * 4.1
+        fblk(mut m, f, u0, 8.22, u0 + 3.2, 9.15, 0.08, 0.72, MAT_TURF)
+    }
+    // Circular planters flanking the main doors.
+    fcone(mut m, f, 7.6, 12.4, 1.15, 1.15, 0.08, 0.55, 16, MAT_LIME)
+    fcone(mut m, f, 7.6, 12.4, 0.95, 0.95, 0.50, 0.92, 12, MAT_TURF)
+    fcone(mut m, f, 14.6, 12.4, 1.15, 1.15, 0.08, 0.55, 16, MAT_LIME)
+    fcone(mut m, f, 14.6, 12.4, 0.95, 0.95, 0.50, 0.92, 12, MAT_TURF)
+    // Low stone wall and a few steps on the stair side of the entrance.
+    fblk(mut m, f, 3.8, 10.4, 8.4, 11.3, 0.0, 0.70, MAT_STONE)
+    fblk(mut m, f, 3.8, 11.1, 4.7, 15.2, 0.0, 0.56, MAT_STONE)
+    fblk(mut m, f, 3.8, 11.1, 8.4, 11.35, 0.70, 0.82, MAT_LIME)
+    for i in 0..4 {
+        let k = i.to_f32()
+        fblk(mut m, f, 4.9, 11.5 + k * 0.85, 7.5, 12.2 + k * 0.85, 0.0, 0.16 + k * 0.14, MAT_CONCRETE)
+    }
+    dros_lamp(mut m, f, 6.2, 16.6)
+    dros_lamp(mut m, f, 16.8, 16.9)
+    dros_lamp(mut m, f, 27.5, 17.2)
+    dros_lamp(mut m, f, 40.5, 16.8)
+    dros_lamp(mut m, f, 51.5, 16.2)
 }
 
 priv fn dros_oriel(mut m: Mesh, f: Fr, w: Face) {
@@ -596,4 +648,63 @@ pub fn emit_fountain(mut m: Mesh, x: f32, z: f32) {
     fcone(mut m, f, 0.0, 0.0, 2.55, 2.55, 0.6, 0.63, 16, MAT_WATER)
     fcone(mut m, f, 0.0, 0.0, 0.4, 0.3, 0.6, 1.6, 8, MAT_LIME)
     fcone(mut m, f, 0.0, 0.0, 0.4, 1.1, 1.5, 1.9, 12, MAT_LIME)
+}
+
+priv fn bridge_tower(mut m: Mesh, f: Fr, v: f32) {
+    fbox(mut m, f, -3.4, v - 3.2, 3.4, v + 3.2, -1.5, 8.4, MAT_STONE, MAT_LIME)
+    fband(mut m, f, -3.4, v - 3.2, 3.4, v + 3.2, 8.2, 8.7, 0.2, MAT_LIME)
+    fblk(mut m, f, -0.22, v - 0.22, 0.22, v + 0.22, 8.7, 10.4, MAT_GOLD)
+    fblk(mut m, f, -0.7, v - 0.12, 0.7, v + 0.12, 9.7, 10.0, MAT_GOLD)
+    for i in 0..8 {
+        let k = i.to_f32()
+        let y = 0.15 + k * 0.78
+        fblk(mut m, f, -1.7, v + 3.2 + k * 0.38, 1.7, v + 3.55 + k * 0.38, y, y + 0.16, MAT_CONCRETE)
+    }
+}
+
+/// Villanova Pedestrian Bridge (2018): ~82 ft single span over East Lancaster
+/// Ave, north approach near z=208, south pavilion by the OSM footway loop.
+pub fn emit_lancaster_bridge(mut m: Mesh) {
+    // +v is north (−Z). Origin sits on the Lancaster centreline at x≈288, z≈221.
+    let f = frame(288.0, 221.0, 0.0, 0.0)
+    let deck = 6.6
+    // Single span, no pier in the roadway.
+    fblk(mut m, f, -2.0, -13.0, 2.0, 13.0, deck, deck + 0.38, MAT_CONCRETE)
+    fblk(mut m, f, -2.35, -13.0, -2.05, 13.0, deck - 1.3, deck + 1.15, MAT_STONE)
+    fblk(mut m, f, 2.05, -13.0, 2.35, 13.0, deck - 1.3, deck + 1.15, MAT_STONE)
+    fblk(mut m, f, -2.15, -13.0, -1.95, 13.0, deck + 1.15, deck + 1.85, MAT_METAL)
+    fblk(mut m, f, 1.95, -13.0, 2.15, 13.0, deck + 1.15, deck + 1.85, MAT_METAL)
+    fblk(mut m, f, -2.4, -13.0, 2.4, -12.6, deck - 1.5, deck + 1.2, MAT_LIME)
+    fblk(mut m, f, -2.4, 12.6, 2.4, 13.0, deck - 1.5, deck + 1.2, MAT_LIME)
+    // North approach toward campus (z≈208) and south pavilion (z≈250).
+    fblk(mut m, f, -2.0, 13.0, 2.0, 21.5, deck, deck + 0.38, MAT_CONCRETE)
+    fblk(mut m, f, -2.0, -29.5, 2.0, -13.0, deck, deck + 0.38, MAT_CONCRETE)
+    fblk(mut m, f, -2.35, 13.0, -2.05, 21.5, deck + 0.38, deck + 1.15, MAT_STONE)
+    fblk(mut m, f, 2.05, 13.0, 2.35, 21.5, deck + 0.38, deck + 1.15, MAT_STONE)
+    fblk(mut m, f, -2.35, -29.5, -2.05, -13.0, deck + 0.38, deck + 1.15, MAT_STONE)
+    fblk(mut m, f, 2.05, -29.5, 2.35, -13.0, deck + 0.38, deck + 1.15, MAT_STONE)
+    bridge_tower(mut m, f, 21.5)
+    bridge_tower(mut m, f, -29.5)
+    // Stair / elevator pavilion on the Commons side.
+    fbox(mut m, f, -4.6, -33.4, 4.6, -26.2, -1.5, 9.6, MAT_STONE, MAT_LIME)
+    fband(mut m, f, -4.6, -33.4, 4.6, -26.2, 9.4, 9.9, 0.25, MAT_LIME)
+    fblk(mut m, f, -1.1, -30.4, 1.1, -28.6, 0.2, 8.8, MAT_GLASS)
+    for i in 0..4 {
+        let v = if i < 2 { 12.6 } else { -12.6 }
+        let u = if i % 2 == 0 { -2.7 } else { 2.7 }
+        fblk(mut m, f, u - 0.45, v - 0.45, u + 0.45, v + 0.45, deck + 0.38, deck + 1.7, MAT_LIME)
+        fblk(mut m, f, u - 0.12, v - 0.12, u + 0.12, v + 0.12, deck + 1.7, deck + 3.3, MAT_GOLD)
+        fblk(mut m, f, u - 0.55, v - 0.08, u + 0.55, v + 0.08, deck + 2.7, deck + 2.95, MAT_GOLD)
+    }
+}
+
+/// Low hedge beds flanking the long straight approach south of the portal.
+pub fn emit_church_approach(mut m: Mesh) {
+    let f = frame(0.0, 0.0, 13.56, 0.0)
+    let uc = -1.6
+    for i in 0..22 {
+        let v = -28.2 - i.to_f32() * 3.2
+        fblk(mut m, f, uc - 5.1, v - 1.35, uc - 3.15, v + 1.35, 0.02, 0.62, MAT_TURF)
+        fblk(mut m, f, uc + 3.15, v - 1.35, uc + 5.1, v + 1.35, 0.02, 0.62, MAT_TURF)
+    }
 }
