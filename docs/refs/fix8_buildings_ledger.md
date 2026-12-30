@@ -435,10 +435,11 @@ History sources: https://richmondspiders.com/documents/download/2017/6/26/campus
 
 - One-story shop/office building (record 29007841) in the shared `facilities` frame. Old: 48.4 x 22.0 m (1062 m2), 10 m tall. New: 46.0 x 21.5 m (989 m2), eave 4.4 m and ridge 4.9 m above the SW yard, shifted about 3.5 m NE to match lidar.
 - Datum: base -13.34 at the main entrance = lidar ground 127.8 m (abs_minus_model 141.16). Main eave 132.25, ridge 132.7, rear strip 131.6 m abs.
-- Silhouette: long, very shallow gable (0.45 m rise) with a thick white fascia and gutter, plus the lower white-membrane rear strip along the NE side.
+- Silhouette: long, very shallow hip roof (0.45 m rise, hips 7.4 m) with a thick white fascia and gutter, plus the lower white-membrane rear strip along the NE side.
+- Walls use buff / tan brick (material 63): same brick PBR map as red brick with a warmer albedo. Previously stood in with grey precast.
 - SW front: high paired windows, blue personnel doors, overhead garage door with bollards, glazed office door with sign and louver. SE end has three windows, a stoop door and a ramped door; NE rear has tall windows with blue spandrels and an accessible ramp.
 - Yard structures: three lean-to sheds on the NW end and the small blue-posted picnic shelter on the lawn, placed on the roof visible in DVRPC 2025. No paving was added.
-- Approximations: buff brick is rendered as precast because the palette has no tan. Opening positions along the SW wall are estimated from oblique photos, and the unseen NW part of the NE wall repeats the visible window pattern. The block-walled bed on the lawn is omitted because its position is uncertain.
+- Approximations: opening positions along the SW wall are estimated from oblique photos, and the unseen NW part of the NE wall repeats the visible window pattern. The block-walled bed on the lawn is omitted because its position is uncertain.
 - Details live in the shared module `scripts/fix8_details/facilities.py` (also used by `faris` and `steam`).
 
 | building | image | date taken | date source | source | URL | used/rejected | why |

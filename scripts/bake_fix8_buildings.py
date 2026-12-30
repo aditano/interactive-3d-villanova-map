@@ -40,6 +40,7 @@ MAT = {
     "sedum": 33, "hvac": 34, "stained": 35, "louver": 36, "navy": 37, "pale": 39,
     "lime": 40, "granite": 41, "copper": 42, "recess": 43, "lightflat": 54,
     "fieldstone": 55, "hedge": 56, "grass": 57, "lamp": 60, "precast": 62,
+    "buff": 63,
     "plaza": 9, "pavers": 52, "bluestone": 49, "brickpave": 21, "asphalt": 7,
     "yellow": 82, "ochre": 95, "blue": 86, "paint": 87, "iron": 88, "none": -1,
 }

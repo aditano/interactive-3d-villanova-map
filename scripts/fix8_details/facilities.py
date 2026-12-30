@@ -3,7 +3,7 @@ import math
 
 RAIL = {"metal": 13, "zinc": 17, "white": 30, "yellow": 82}
 
-BRICK = "precast"  # stands in for buff brick
+BRICK = "buff"  # tan / buff brick (mat 63, brick PBR map)
 
 
 def build(M):
@@ -176,6 +176,7 @@ def fac(M):
         f.box(-0.45, f.len + 0.45, y - 0.2, y + 0.0, OV + 0.05, OV + 0.18, "paint")
 
     def gable(M, f):
+        # End walls under the low hip (not a triangular gable).
         H = []
         if f.side == 3:
             for s in (2.4, 6.6, 11.3):
@@ -188,9 +189,7 @@ def fac(M):
                 H.append((s, 2.4, 1.1, 1.2, one))
         f.wall_with(0, f.len, f.y0, f.y1, BRICK, H)
         plinth(f, 0.3, H)
-        c = f.len / 2
-        f.rake(-OV - 0.05, E - drop - 0.17, c, E + R - 0.17, 0.42, -0.05, 0.45, "white")
-        f.rake(f.len + OV + 0.05, E - drop - 0.17, c, E + R - 0.17, 0.42, -0.05, 0.45, "white")
+        eave(f)
 
     def back(M, f):
         f.rect(0, f.len, f.y0, f.y1, BRICK)
@@ -227,9 +226,12 @@ def fac(M):
 
     def after(M):
         u0, v0, u1, v1 = r
-        M.roof([u0, v0 - OV, u1, v1 + OV], E - drop, R + drop, True, 0, 0, "lightflat", BRICK)
+        # Low hip: hips equal the half-width so the ridge stops short of each end.
+        hip = half
+        M.roof([u0 - OV, v0 - OV, u1 + OV, v1 + OV], E - drop, R + drop, True, hip, hip, "lightflat", BRICK)
         vc = (v0 + v1) / 2
-        M.box(u0, vc - 0.2, u1, vc + 0.2, E + R - 0.05, E + R + 0.06, "metal")
+        # Ridge stops inside the hips.
+        M.box(u0 + hip, vc - 0.2, u1 - hip, vc + 0.2, E + R - 0.05, E + R + 0.06, "metal")
         for u, v in ((-9, 21.5), (-3, 22), (2, 25), (6, 25.2), (12, 24.5), (8.5, 18.5)):
             y = E + R * (1 - abs(v - vc) / half)
             M.prism(u, v, 0.25, 0.25, y - 0.2, y + 0.6, 8, "metal")

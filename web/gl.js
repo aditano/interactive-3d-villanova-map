@@ -368,9 +368,13 @@ void main(){
       if (m == 16) alb *= mix(vec3(0.86, 0.95, 1.10), vec3(1.22, 1.04, 0.82), clamp(blk * 1.6 + d.z * 0.6 + 0.4, 0.0, 1.0));
       if (m == 11) alb *= mix(vec3(0.95, 0.98, 1.03), vec3(1.1, 1.0, 0.88), clamp(blk + 0.5, 0.0, 1.0));
       bump = d.xy;
-    } else if (m == 2) {
+    } else if (m == 2 || m == 63) {
+      // 2 = red brick, 63 = buff / tan brick (same PBR brick map, warmer albedo).
       d = det(1.0, uv, 3.0);
-      alb = lin(mix(vec3(0.55, 0.31, 0.25), vec3(0.60, 0.37, 0.29), sd)) * (1.0 + d.z * 0.45 + (vn(uv * 0.3 + sd * 9.0) - 0.5) * 0.2);
+      vec3 br = m == 63
+        ? mix(vec3(0.72, 0.58, 0.42), vec3(0.78, 0.64, 0.48), sd)
+        : mix(vec3(0.55, 0.31, 0.25), vec3(0.60, 0.37, 0.29), sd);
+      alb = lin(br) * (1.0 + d.z * 0.45 + (vn(uv * 0.3 + sd * 9.0) - 0.5) * 0.2);
       bump = d.xy;
     } else if (m == 3 || m == 39) {
       alb = lin(m == 3 ? vec3(0.86, 0.84, 0.79) : vec3(0.80, 0.80, 0.78)) * (0.96 + 0.08 * vn(uv * 0.5));
@@ -583,6 +587,7 @@ void main(){
   else if (m == 7.0 || m == 23.0 || m == 28.0 || m == 44.0 || m == 46.0) alb = vec3(0.10);
   else if (m == 8.0 || m == 9.0 || m == 29.0 || m == 47.0 || (m >= 52.0 && m <= 54.0) || m == 62.0) alb = vec3(0.38, 0.36, 0.32);
   else if (m == 2.0 || m == 21.0 || m == 48.0) alb = vec3(0.28, 0.11, 0.07);
+  else if (m == 63.0) alb = vec3(0.42, 0.32, 0.22);
   else if (m == 49.0) alb = vec3(0.15, 0.18, 0.21);
   else if (m == 50.0) alb = vec3(0.08, 0.05, 0.03);
   else if (m == 51.0 || m == 61.0) alb = vec3(0.7);

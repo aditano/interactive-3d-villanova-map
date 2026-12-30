@@ -9,12 +9,12 @@
  "family": "brick",
  "details": "facilities",
  "styles": {
-  "win": {"wall": "precast", "frame": "metal", "trim": "concrete", "depth": 0.2, "mull": 1, "trans": 1, "sill": 0.08, "bar": 0.08, "sash": 0.08},
+  "win": {"wall": "buff", "frame": "metal", "trim": "concrete", "depth": 0.2, "mull": 1, "trans": 1, "sill": 0.08, "bar": 0.08, "sash": 0.08},
   "door": {"like": "win", "glass": "navy", "frame": "metal", "mull": 0, "trans": 0, "sill": 0, "depth": 0.15, "sash": 0.06},
   "gdoor": {"like": "win", "mull": 0, "trans": 0, "sill": 0, "depth": 0.2, "sash": 0.1},
   "louver": {"like": "win", "glass": "louver", "mull": 0, "trans": 0, "sill": 0, "depth": 0.1}
  },
- "defaults": {"wall": "precast", "style": "fac", "floor": 0.1, "axis": "u"},
+ "defaults": {"wall": "buff", "style": "fac", "floor": 0.1, "axis": "u"},
  "wings": [
   {
    "id": "main",
@@ -23,7 +23,8 @@
    "ridge_abs": 132.7,
    "roof": "none",
    "roof_mat": "lightflat",
-   "overhang": 0.45
+   "overhang": 0.45,
+   "hip": [7.4, 7.4]
   },
   {
    "id": "rear",
