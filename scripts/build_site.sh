@@ -27,6 +27,9 @@ cp web/tex/*.jpg docs/tex/
 # GitHub Pages: skip Jekyll processing
 touch docs/.nojekyll
 
+# Cache busting: docs/version.json plus ?v=<version> on every local asset URL.
+node scripts/stamp_version.mjs docs
+
 # Ensure relative asset paths (no absolute URLs)
 grep -q 'villanova_map.wasm' docs/main.js
 grep -q './style.css' docs/index.html
