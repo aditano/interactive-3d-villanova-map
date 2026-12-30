@@ -350,21 +350,30 @@ priv fn is_ground_mat(mat: f32) -> bool {
     mat == MAT_GRASS || mat == MAT_TERRACOTTA || mat == MAT_SEDUM
         || (mat >= MAT_ASPHALT && mat <= MAT_WATER) || mat == MAT_GROUND
         || (mat >= MAT_BRICKPATH && mat <= MAT_CURB) || mat == MAT_ARTERIAL
+        || mat == 48.0 || mat == 49.0 || mat == 50.0 || mat == 51.0 || mat == 81.0
 }
 
 test "ground layers only use ground materials" {
     // A wall material in the ground pass ends it early, so every later path
     // is drawn as a solid and z-fights with the terrain.
     let ring: Vec<Pt2> = [Pt2 { x: 0.0, z: 0.0 }, Pt2 { x: 10.0, z: 0.0 }, Pt2 { x: 10.0, z: 8.0 }, Pt2 { x: 0.0, z: 8.0 }]
-    let kinds: Vec<str> = ["concrete", "drive", "brickpad", "brickring", "water", "lot", "turf", "grass", "forest", "dirt", "track"]
+    let kinds: Vec<str> = ["concrete", "drive", "brickpad", "brickring", "water", "lot", "turf", "grass", "forest", "dirt", "track", "paint", "gravel", "mulch", "slate", "runway", "island", "over_brick", "over_pave", "over_paint", "blue", "over_blue", "court"]
     for k in kinds.view_of() {
         let m = mesh_new()
-        emit_surface(mut m, Surface { kind: k.clone(), footprint: ring.clone(), rect: [5.0, 4.0, 1.0, 0.0, 5.0, 4.0] })
+        emit_surface(mut m, Surface { kind: k.clone(), footprint: ring.clone(), rect: [5.0, 4.0, 1.0, 0.0, 5.0, 4.0], tris: [] })
         assert m.vertices.len() > 0
         for v in m.vertices.view_of() {
             assert is_ground_mat(v.b)
         }
     }
+}
+
+test "pre-cut surface triangles replace ear clipping" {
+    let ring: Vec<Pt2> = [Pt2 { x: 0.0, z: 0.0 }, Pt2 { x: 10.0, z: 0.0 }, Pt2 { x: 10.0, z: 8.0 }, Pt2 { x: 0.0, z: 8.0 }]
+    let m = mesh_new()
+    emit_surface(mut m, Surface { kind: "turf", footprint: ring, rect: [5.0, 4.0, 1.0, 0.0, 5.0, 4.0], tris: [0.0, 0.0, 10.0, 0.0, 10.0, 8.0] })
+    assert m.indices.len() == 3
+    assert m.vertices[0].r == -5.0
 }
 
 test "every ground triangle precedes the first solid" {

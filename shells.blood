@@ -92,3 +92,49 @@ pub fn emit_shells(mut m: Mesh, shells: [Shell], id: u32, pick: f32, winged: boo
     }
     replaced
 }
+
+/// Ground material for the extra surface kinds baked by
+/// scripts/bake_fix8_aerial.py, or -1 for any other kind. Keep in step with
+/// GROUND in web/terrain.js.
+pub fn extra_ground_mat(kind: str) -> f32 {
+    if kind == "paint" { return 51.0 }
+    if kind == "gravel" { return 81.0 }
+    if kind == "mulch" { return 50.0 }
+    if kind == "slate" { return 49.0 }
+    // The track material paints lane lines by position and turns white away
+    // from the oval, so other red surfaces borrow the herringbone pavers.
+    if kind == "runway" { return 48.0 }
+    if kind == "court" { return MAT_TENNIS }
+    if kind == "island" { return MAT_GRASS }
+    if kind == "over_brick" { return MAT_BRICKPATH }
+    if kind == "over_pave" { return MAT_PLAZA }
+    if kind == "over_paint" { return 51.0 }
+    if kind == "blue" || kind == "over_blue" { return MAT_FOOTBALL }
+    -1.0
+}
+
+/// Surfaces painted after the footpaths, so a path cannot cut through them.
+pub fn over_paths(kind: str) -> bool {
+    kind == "over_brick" || kind == "over_pave" || kind == "over_paint" || kind == "over_blue"
+}
+
+/// Flat colours borrowed from the sports materials, sampled clear of their
+/// markings: navy from the football end zone, green from the tennis surround.
+pub fn flat_uv(kind: str) -> (f32, f32) {
+    if kind == "blue" || kind == "over_blue" { return (50.0, 15.0) }
+    if kind == "court" { return (30.0, 30.0) }
+    (0.0, 0.0)
+}
+
+pub fn emit_ground_tris(mut m: Mesh, t: [f32], mat: f32) {
+    let i: u64 = 0
+    while i + 5 < t.len() {
+        for k in 0..3 {
+            let x = t[i + k * 2]
+            let z = t[i + k * 2 + 1]
+            let v = shell_v(mut m, x, 0.0, z, 0.0, 1.0, 0.0, x, z, mat, 0.0)
+            m.indices.push(v)
+        }
+        i += 6
+    }
+}

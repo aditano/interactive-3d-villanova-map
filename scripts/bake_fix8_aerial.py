@@ -101,6 +101,19 @@ def simple(g, min_area=4.0, tol=0.15):
     return out
 
 
+PLAIN = ("drive", "concrete", "brickpad", "water", "paint", "gravel", "mulch", "slate", "runway", "island",
+         "over_brick", "over_pave", "over_paint", "blue", "over_blue", "court")
+
+
+def cut(g):
+    """Flat x, z list of the triangles that fill g, wound like tri.blood."""
+    out = []
+    for p in parts(g):
+        for t in constrained_delaunay_triangles(p).geoms:
+            out += [round(v, 2) for q in list(orient(t, 1.0).exterior.coords)[:3] for v in q]
+    return out
+
+
 def unit(dx, dz):
     L = math.hypot(dx, dz) or 1.0
     return dx / L, dz / L
@@ -275,6 +288,7 @@ class Ctx:
         self.nocar = []      # areas where cars must go
         self.nocar0 = []     # areas where only pre-existing cars go
         self.nid = 98000000
+        self.cut = False
         self.log = []
         self.bld = unary_union([poly(xy(b["footprint"])) for b in C["buildings"] if b.get("_fix") != TAG])
         self.lots0 = unary_union([poly(xy(s["footprint"])) for s in C["surfaces"] if s["kind"] in ("lot", "drive")])
@@ -366,9 +380,22 @@ class Ctx:
 
     # -- emitters
     def surface(self, kind, g, name, layer="pave", rect=None, clear=True, min_area=4.0, tol=0.15):
+        if self.cut:
+            # Pre-cut triangles: holes, thin strips and concave outlines all draw.
+            g = unary_union([p.simplify(tol, preserve_topology=True) for p in parts(g) if p.area >= min_area])
+            if g.is_empty:
+                return g
+            big = max(parts(g), key=lambda p: p.area)
+            s = {"kind": kind, "footprint": pts(big.exterior.coords), "name": name, "_fix": TAG, "tris": cut(g)}
+            if kind not in PLAIN:
+                s["rect"] = [round(v, 4) for v in rect] if rect else obb(big)
+            self.surf[layer].append(s)
+            if clear:
+                self.clear.append(g.buffer(1.5))
+            return g
         for p in simple(g, min_area, tol):
             s = {"kind": kind, "footprint": pts(p.exterior.coords), "name": name, "_fix": TAG}
-            if kind not in ("drive", "concrete", "brickpad", "water", "paint", "gravel", "mulch", "slate", "runway", "island"):
+            if kind not in PLAIN:
                 s["rect"] = [round(v, 4) for v in rect] if rect else obb(p)
             self.surf[layer].append(s)
             if clear:
@@ -1495,7 +1522,356 @@ def roofs(cx):
     cx.log.append("roofs: %d custom roofs (%d Commons)" % (len(cx.shells) - n0, len(halls)))
 
 
-GROUPS = [("parking", parking), ("trees", trees), ("paths", paths), ("buildings", buildings), ("roofs", roofs)]
+# ---- 6. fields, courts, paving -----------------------------------------------
+
+TRACK = Frame(556.73, 327.50, -0.7346, -0.6785)   # Elliott Track, as in bake_fix6.py
+TRACK_HS, TRACK_R = 51.85, 38.66
+
+
+def track_oval(extra=0.0):
+    return LineString([TRACK.w(-TRACK_HS, 0), TRACK.w(TRACK_HS, 0)]).buffer(TRACK_R + extra, quad_segs=24)
+
+
+def paint(cx, seq, name, w=0.3, clip=None):
+    g = strip(seq, w)
+    cx.surface("paint", g if clip is None else g.intersection(clip), name, "top", clear=False, min_area=0.05, tol=0.03)
+
+
+def vee(cx, z, d, size):
+    """Villanova-style V centred at (cx, z); d is the direction of its top in degrees."""
+    F = Frame.deg(cx, z, d)
+    k = size / 2
+    P = [(1, -1), (1, -0.45), (-0.35, 0), (1, 0.45), (1, 1), (-1, 0.22), (-1, -0.22)]
+    return Polygon([F.w(u * k, v * k) for u, v in P])
+
+
+def emblem(cx, x, z, d, size, name, pre=""):
+    g = vee(x, z, d, size)
+    cx.surface(pre + "paint", g.buffer(size * 0.07, join_style=2), name, "top", clear=False, min_area=0.05, tol=0.02)
+    cx.surface(pre + "blue", g, name, "top", clear=False, min_area=0.05, tol=0.02)
+
+
+def fence(S, seq, h, mat=PANEL, t=0.2, step=8.0):
+    L = LineString(seq)
+    n = max(1, math.ceil(L.length / step))
+    q = [L.interpolate(L.length * i / n).coords[0] for i in range(n + 1)]
+    for a, b in zip(q, q[1:]):
+        S.beam(a, b, t, -0.3, h, mat)
+
+
+def bleacher(S, F, u0, u1, v0, rows, d=1, depth=0.8, rise=0.4, mat=METAL):
+    for i in range(rows):
+        a, b = sorted((v0 + d * i * depth, v0 + d * (i + 1) * depth))
+        S.prism(F.rect(u0, a, u1, b), -0.5, 0.5 + i * rise, mat)
+
+
+def net(S, F, half, h=2.4):
+    for v in (-half, half):
+        S.prism(F.rect(-0.08, v - 0.08, 0.08, v + 0.08), -0.3, h, IRON)
+    S.prism(F.rect(-0.04, -half, 0.04, half), h - 1.0, h, PANEL)
+
+
+def softball(cx, S):
+    name = "Villanova Softball Complex"
+    field = cx.osmp(575589682)
+    home = (312.0, 422.5)
+    F = Frame.along(home, (362, 437))            # +u toward centre field
+    R = lambda r, a: F.w(r * math.cos(math.radians(a)), r * math.sin(math.radians(a)))
+    # Skinned infield: an arc about the mound, squared off behind the foul lines.
+    mound = Point(F.w(13.1, 0))
+    wedge = Polygon([F.w(-9, 0), R(60, -62), R(60, 62)])
+    skin = unary_union([mound.buffer(18.3, quad_segs=12).intersection(wedge), Point(home).buffer(4.5)])
+    skin = skin.intersection(field.buffer(-2.6, join_style=2)).simplify(0.1)
+    cx.surface("turf", field, name, "pave", rect=[*F.w(30, 0), F.ux, F.uz, 40, 40], tol=0.1)
+    cx.surface("slate", field.difference(field.buffer(-2.6, join_style=2)), name + " warning track", "stall",
+               clear=False, tol=0.1)
+    # The fix6 infield stays underneath; the reshaped skin is painted over the turf.
+    cx.surface("dirt", skin, name + " infield", "stall", clear=False, tol=0.05)
+    for a in (-45, 45):
+        paint(cx, [home, R(70, a)], name + " foul line", 0.3, field.buffer(-2.6))
+    for a, r in ((-45, 18.3), (0, 25.9), (45, 18.3)):
+        cx.surface("paint", disc(*R(r, a), 0.45, 2), name + " base", "top", clear=False, min_area=0.05)
+    cx.surface("paint", disc(*F.w(13.1, 0), 0.4, 2), name + " mound", "top", clear=False, min_area=0.05)
+    emblem(cx, 358.5, 436.5, 16, 7.5, name + " V")
+    # Padded outfield wall, backstop, dugouts and bleachers.
+    fence(S, [(334.4, 477.9), (348.9, 472.7), (359.5, 465.8), (368.4, 457.4), (374.6, 444.9), (377.0, 434.7),
+              (377.8, 425.9), (375.6, 412.0), (372.6, 404.5), (367.0, 396.9), (359.1, 387.1)], 2.2, BLUE, 0.3)
+    fence(S, [(359.1, 387.1), (305.4, 417.4)], 1.2, BLUE)
+    fence(S, [(303.6, 424.0), (334.4, 477.9)], 1.2, BLUE)
+    fence(S, [(306.5, 416.8), (300.4, 416.6), (298.8, 423.6), (304.5, 425.5)], 5.0, IRON, 0.15)
+    for a, b, d in (((305.4, 417.4), (359.1, 387.1), -1), ((303.6, 424.0), (334.4, 477.9), 1)):
+        G = Frame.along(a, b)
+        v = sorted((d * 1.5, d * 4.5))
+        S.prism(G.rect(12, v[0], 22, v[1]), -0.5, 2.8, BLUE, PANEL)
+        bleacher(S, G, 3, 10, d * 2.0, 5, d)
+
+
+def curved_stand(cx):
+    """Continue the west stand of emit_stadium around the south bend."""
+    b = next((b for b in cx.C["buildings"] if b["id"] == 27925494), None)
+    if not b:
+        return
+    S = Shell()
+    rows, segs, sweep = 10, 8, math.radians(34)
+    # Same rows as stand(mut m, f, -62.0, 40.0, -40.0, -1.0, 10) in hero.blood.
+    r0 = 40.23
+    at = lambda r, t: TRACK.w(-TRACK_HS - r * math.sin(t), -r * math.cos(t))
+    P = lambda r, t, y: (at(r, t)[0], y, at(r, t)[1])
+    for i in range(rows):
+        ra, rb, y = r0 + 1.6 * i, r0 + 1.6 * (i + 1), 1.2 + 0.85 * i
+        # The first slice bridges from the straight stand's end to the bend.
+        pos = [lambda r: TRACK.w(-50.15, -r)] + [lambda r, t=sweep * k / segs: at(r, t) for k in range(segs + 1)]
+        Q = lambda k, r, h: (pos[k](r)[0], h, pos[k](r)[1])
+        for k in range(len(pos) - 1):
+            S.face([Q(k, ra, y), Q(k + 1, ra, y), Q(k + 1, rb, y), Q(k, rb, y)], SEATS)
+            c = TRACK.w(-TRACK_HS, 0)
+            m = pos[k](ra)
+            inward = (c[0] - m[0], 0, c[1] - m[1])
+            S.face([Q(k, ra, y - 0.85 if i else -4), Q(k + 1, ra, y - 0.85 if i else -4), Q(k + 1, ra, y), Q(k, ra, y)],
+                   CONCRETE, inward)
+            if i == rows - 1:
+                S.face([Q(k, rb, -4), Q(k + 1, rb, -4), Q(k + 1, rb, y), Q(k, rb, y)], CONCRETE,
+                       (-inward[0], 0, -inward[2]))
+        e0, e1 = at(ra, sweep), at(ra, sweep + 0.01)
+        S.face([P(ra, sweep, -4), P(rb, sweep, -4), P(rb, sweep, y), P(ra, sweep, y)], CONCRETE,
+               (e1[0] - e0[0], 0, e1[1] - e0[1]))
+    cx.shell(b, S, replace=False)
+
+
+def courts(cx, S):
+    g = cx.osmp(40584504)
+    cx.surface("basketball", g, "West Campus basketball court", "pave")
+    cx.clear.append(g.buffer(4))
+    o = obb(g)
+    F = Frame(*o[:4])
+    for s in (-1, 1):
+        kit(S, F, s * 14.6, 0, 0.2, 0.2, -0.3, 3.6, IRON, IRON)
+        kit(S, F, s * 14.2, 0, 0.12, 1.8, 2.9, 1.1, PAINT, PAINT)
+    for i, n in ((40532655, 1), (40532656, 1), (27030923, 2)):
+        g = cx.osmp(i)
+        cx.surface("dirt", g, "Sand volleyball court", "pave")
+        cx.clear.append(g.buffer(4))
+        o = obb(g)
+        F = Frame(*o[:4])
+        hl, hw = o[4], o[5]
+        for k in range(n):
+            v = (k - (n - 1) / 2) * (2 * hw / n)
+            L, W = min(8.0, hl - 1.5), min(4.0, hw / n - 1.0)
+            G = Frame(*F.w(0, v), F.ux, F.uz)
+            paint(cx, [G.w(-L, -W), G.w(L, -W), G.w(L, W), G.w(-L, W), G.w(-L, -W)], "Volleyball lines", 0.2)
+            net(S, G, W + 0.8)
+
+    # Fenced pad between Delurey and Military Sciences.
+    g = rrect(-293.5, -59.5, -30, 20, 10)
+    cx.surface("drive", g, "Delurey court pad", "pave")
+    F = Frame.deg(-293.5, -59.5, -30)
+    q = [F.w(-10, -2), F.w(-10, -5), F.w(10, -5), F.w(10, 5), F.w(-10, 5), F.w(-10, 2)]
+    for a, b in zip(q, q[1:]):
+        fence(S, [a, b], 1.0, IRON, 0.08)
+
+    # One surround under the four main-campus tennis courts.
+    g = poly([(374, -47.5), (410.5, -45.5), (408.5, -9), (404.5, -9), (402.5, 24.5), (370, 22.5)])
+    cx.surface("court", g, "Tennis court surround", "under")
+    for s in cx.C["surfaces"]:
+        if s.get("name") == "Higgins Tennis Complex":
+            cx.surface("court", poly(xy(s["footprint"])), "Higgins tennis surround", "under")
+
+
+def higgins(cx, S):
+    """Turn the fix6 pitches side by side, west and east of one bleacher strip."""
+    F = Frame(-224.5, -652.86, 0.9485, -0.3168)   # +u east, +v south
+    pitches = {"Higgins Soccer Complex West": (-75, 3.5, -35, 34), "Higgins Soccer Complex East": (3.5, 74, 37.5, 29.5)}
+    found = [s for s in cx.C["surfaces"] if s.get("name") in pitches and s["kind"] == "turf"]
+    if len(found) != 2:
+        return
+    for s in found:
+        u0, u1, uc, hw = pitches[s["name"]]
+        g = F.rect(u0, -60, u1, 58)
+        G = Frame(*F.w(uc, -0.5), -F.uz, F.ux)    # +u along the pitch
+        edit(s, footprint=pts(g.exterior.coords), rect=[round(v, 4) for v in (G.cx, G.cz, G.ux, G.uz, 59, (u1 - u0) / 2)])
+        for p in cx.PR["pitches"]:
+            if p.get("name") == s["name"]:
+                edit(p, ring=[[round(x, 2), round(z, 2)] for x, z in g.exterior.coords])
+        hl = 54.5
+        L = [list(G.rect(-hl, -hw, hl, hw).exterior.coords), [G.w(0, -hw), G.w(0, hw)],
+             list(disc(G.cx, G.cz, 9.15, 8).exterior.coords)]
+        for e in (-1, 1):
+            for d, w in ((16.5, 20.15), (5.5, 9.16)):
+                L.append([G.w(e * hl, -w), G.w(e * (hl - d), -w), G.w(e * (hl - d), w), G.w(e * hl, w)])
+            L.append([G.w(e * (hl - 11 - 9.15 * math.cos(math.radians(a))), 9.15 * math.sin(math.radians(a)))
+                      for a in range(-52, 53, 8)])
+            for v in (-3.66, 3.66):
+                kit(S, G, e * hl, v, 0.15, 0.15, -0.3, 2.75, PAINT, PAINT)
+            kit(S, G, e * hl, 0, 0.15, 7.5, 2.35, 0.15, PAINT, PAINT)
+        cx.surface("paint", unary_union([strip(q, 0.35, 1) for q in L]), s["name"] + " lines", "top",
+                   clear=False, min_area=0.05, tol=0.03)
+    cx.clear.append(F.rect(-75, -60, 74, 58))
+    emblem(cx, *F.w(-35, -0.5), math.degrees(math.atan2(F.uz, F.ux)), 11, "Higgins V")
+    b = next((b for b in cx.C["buildings"] if b["id"] == 90000001), None)
+    if b and not b.get("wings"):
+        g = F.rect(1.5, -22, 5.5, 22)
+        c = F.w(3.5, 0)
+        hs = [cx.th(*q) for q in g.exterior.coords]
+        base = sum(hs[:4]) / 4
+        edit(b, footprint=pts(g.exterior.coords), cx=round(c[0], 2), cz=round(c[1], 2),
+             ground=[round(base, 2), round(base - min(hs) + 1.0, 2)])
+        B = Shell()
+        G = Frame(*c, -F.uz, F.ux)                # +v points west
+        for u in (-20, 11):
+            bleacher(B, G, u, u + 9, 2.0, 5, -1, mat=SEATS)
+        kit(B, G, 0, 0, 6, 4, -1.5, 5.0, BLUE, PALE)
+        cx.shell(b, B)
+
+
+def cemetery(cx, S):
+    g = cx.osmp(26944747)
+    F = Frame.along((55.3, 16.2), (102.2, 25.1))
+    inner = g.buffer(-3.0)
+    walks = unary_union([LineString(xy(p["pts"])).buffer(2.5) for p in cx.C["paths"]
+                         if LineString(xy(p["pts"])).distance(g) < 5] + [cx.service.buffer(1.5)])
+    inner = inner.difference(walks)
+    u0, v0, u1, v1 = F.bounds(g)
+    rng = random.Random(26944747)
+    v = 5.0
+    while v < v1:
+        u = u0
+        while u < u1:
+            x, z = F.w(u, v)
+            if inner.contains(Point(x, z)) and rng.random() < 0.85:
+                kit(S, F, u, v, 0.7, 0.25, -0.2, 0.95, LIME if rng.random() < 0.7 else LIGHTFLAT, LIME)
+            u += 1.5
+        v += 3.6
+    cx.clear.append(g.buffer(-2))
+
+
+def commons_courts(cx, S):
+    halls = unary_union([foot(b) for b in cx.C["buildings"] if is_commons(b)])
+    if halls.is_empty:
+        return
+    area = halls.buffer(25)
+    walks = [LineString(xy(p["pts"])) for p in cx.C["paths"] if 864840016 <= p["id"] <= 864840026
+             or 864843253 <= p["id"] <= 864843270]
+    walk = unary_union([w.buffer(1.8) for w in walks]).difference(halls)
+    # Paved plazas at the path junctions.
+    loop = next((xy(p["pts"]) for p in cx.C["paths"] if p["id"] == 864840023), None)
+    plazas = [disc(x, z, r, 4) for x, z, r in ((-1, 168, 5), (93, 189, 5), (52, 180, 4), (224, 222, 4.5))]
+    if loop and len(loop) > 3:
+        core = poly(loop).convex_hull
+        plazas.append(core.buffer(2.0, join_style=2))
+        cx.surface("brickpad", core.buffer(-1.2, join_style=2), "Commons courtyard brick inlay", "stall")
+    paved = unary_union([walk, *plazas]).difference(halls)
+    cx.surface("concrete", paved, "Commons courtyard paving", "pave", clear=False)
+    # Planting beds along the courtyard walls and beside the walks.
+    beds = halls.buffer(3.2, join_style=2).difference(halls)
+    yards = unary_union([poly([(-6, 157), (16, 161), (10, 186), (-12, 190)]),
+                         poly([(91, 181), (109, 185), (101, 216), (84, 214)]),
+                         poly([(152, 210), (185, 222), (150, 226)]),
+                         poly([(200, 196), (226, 210), (208, 226), (196, 216)]),
+                         poly([(208, 236), (246, 250), (220, 274)])])
+    beds = unary_union([beds.intersection(yards.buffer(4)),
+                        walk.buffer(2.2).intersection(yards)]).difference(paved.buffer(0.3))
+    beds = beds.buffer(-0.6).buffer(0.6)
+    cx.surface("mulch", beds, "Commons courtyard beds", "under", clear=False, min_area=6, tol=0.3)
+    rng = random.Random(185)
+    for d in parts(beds):
+        if d.area < 8:
+            continue
+        x0, z0, x1, z1 = d.bounds
+        for _ in range(int(d.area / 7)):
+            x, z = rng.uniform(x0, x1), rng.uniform(z0, z1)
+            if d.contains(Point(x, z)):
+                S.cone(x, z, 0.7, 0.35, -0.1, 0.8, rng.choice([HEDGE, HEDGE, 58]), 5)
+    spots = [(44, 186), (60, 189), (33, 165), (76, 172), (3, 165), (-6, 176), (99, 187), (88, 198),
+             (165, 218), (176, 221), (205, 212), (214, 240), (222, 250), (185, 232)]
+    for x, z in spots:
+        p = Point(x, z)
+        if area.contains(p) and not halls.buffer(2).contains(p) and not paved.buffer(0.8).contains(p):
+            cx.new_trees.append([x, z, 2.6, 6.0, round(rng.uniform(0, 3.14), 2), 1])
+
+
+def transit(cx, S):
+    # Ballast beside the light-rail tracks south of the Commons.
+    tracks = [LineString(xy(r["pts"])) for r in cx.C["rail"] if r.get("cls") == "light_rail"]
+    zone = box(-110, 180, 200, 340)
+    bed = unary_union([t.buffer(6.0, cap_style=2) for t in tracks if t.intersects(zone)]).intersection(zone)
+    cx.surface("gravel", bed.difference(cx.bld).difference(cx.zones), "Rail ballast", "under", clear=False, tol=0.3)
+
+    # Stadium-Ithan Avenue platforms, about 50 m each.
+    for pid, tid, side in ((539886140, 26315442, 1), (539886141, 232067977, -1)):
+        r = next((r for r in cx.C["rail"] if r["id"] == pid), None)
+        t = next((r for r in cx.C["rail"] if r["id"] == tid), None)
+        if not r or not t:
+            continue
+        L = LineString(xy(t["pts"]))
+        a, b = (L.interpolate(L.project(Point(p))).coords[0] for p in ((203, 357), (233, 399)))
+        F = Frame.along(a, b)
+        n = math.dist(a, b)
+        edit(r, pts=pts([F.w(0, side * 3.6), F.w(n, side * 3.6)], close=False))
+        v0, v1 = sorted((side * 2.2, side * 5.6))
+        cx.surface("concrete", F.rect(0, v0, n, v1), "Stadium-Ithan platform", "pave")
+        c0, c1 = sorted((side * 2.6, side * 5.6))
+        S.prism(F.rect(16, c0, 28, c1), 3.0, 3.3, METAL, PALE)
+        for u in (17, 22, 27):
+            kit(S, F, u, side * 4.8, 0.2, 0.2, -0.3, 3.3, IRON, IRON)
+
+
+def fields(cx):
+    S = Shell()
+    cx.cut = True
+    n0 = sum(len(v) for v in cx.surf.values())
+    softball(cx, S)
+    curved_stand(cx)
+
+    # Pike Field throwing runway and sector.
+    cx.surface("runway", strip([(357.5, 515.5), (384, 490)], 5.5), "Pike throwing runway", "pave")
+    apex = (342.5, 500.5)
+    arc = [(apex[0] + 20.5 * math.cos(math.radians(a)), apex[1] + 20.5 * math.sin(math.radians(a)))
+           for a in range(-52, -6, 5)]
+    sec = Polygon([apex, *arc]).difference(Point(apex).buffer(3))
+    cx.surface("slate", sec, "Pike throwing sector", "pave", tol=0.05)
+    paint(cx, list(sec.exterior.coords), "Pike throwing sector lines", 0.25)
+
+    # Plaza and service apron south of the stadium, outside the track.
+    g = poly([(538, 397), (556, 404), (572, 414), (588, 419), (612, 417), (620, 433), (594, 437), (584, 440),
+              (578, 445), (560, 428), (545, 414)])
+    cx.surface("concrete", g.difference(track_oval(1.0)).difference(cx.major), "Stadium south plaza", "pave")
+
+    courts(cx, S)
+    higgins(cx, S)
+    cemetery(cx, S)
+    commons_courts(cx, S)
+    transit(cx, S)
+
+    # Planted centres inside existing plazas.
+    for p in cx.C["paths"]:
+        if p["id"] == 705834190:
+            edit(p, w=8.0)
+    for p in cx.C["plazas"]:
+        if p["id"] == 104207198:
+            c = poly(xy(p["footprint"])).centroid
+            cx.surface("island", disc(c.x, c.y, 4.3), "Gallen quad planted centre", "top", clear=False)
+            S.cone(c.x, c.y, 1.6, 0.8, -0.1, 1.0, 58, 8)
+        if p["id"] == 705834186:
+            for i in (705848429, 705848430):
+                cx.surface("island", cx.osmp(i), "Sullivan courtyard island", "top", clear=False)
+
+    # V plaza between John Barry Hall and Mendel Field.
+    g = rrect(-44, -199, -32, 12, 11)
+    cx.surface("over_brick", g, "V plaza", "pave")
+    cx.surface("over_pave", rrect(-44, -199, -32, 8, 7.5), "V plaza centre", "stall", clear=False)
+    emblem(cx, -44, -199, -122, 5.0, "V plaza emblem", "over_")
+
+    # Terrace between Dougherty and Vasey.
+    g = poly([(213, 62), (222, 60), (226, 70), (224, 78), (232, 84), (228, 94), (216, 92), (211, 84)])
+    cx.surface("concrete", g.difference(cx.bld), "Dougherty terrace", "pave")
+    # Paved circle north-west of Austin Hall.
+    cx.surface("concrete", unary_union([disc(91.5, -7, 7.5), strip([(91.5, -7), (91, -20)], 5)]),
+               "Austin north-west paving", "pave")
+    cx.shell(None, S)
+    cx.log.append("fields: %d surfaces, %d site faces" % (sum(len(v) for v in cx.surf.values()) - n0, len(S.f) // 13))
+
+
+GROUPS = [("parking", parking), ("trees", trees), ("paths", paths), ("buildings", buildings), ("roofs", roofs), ("fields", fields)]
 
 
 def main():

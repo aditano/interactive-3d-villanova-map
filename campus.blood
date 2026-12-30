@@ -84,6 +84,10 @@ pub struct Surface {
     pub footprint: Vec<Pt2>
     @std.Json(omit_empty)
     pub rect: Vec<f32> = []
+    /// Optional pre-cut triangles (x, z per corner) for shapes with holes or
+    /// thin strips that ear clipping cannot fill.
+    @std.Json(omit_empty)
+    pub tris: Vec<f32> = []
 }
 
 @derive(std.Json, Eq, Show)
