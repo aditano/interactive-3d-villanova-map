@@ -100,3 +100,38 @@ Custom roofs replace the generic extrusion through `shells`. Buildings that carr
 | south | (175, 593) Caughlin, (124, 622) McGuire, (239, 505) St. Monica, (238, 560) St. Katharine | Flat roofs with screened equipment wells | DVRPC 2025 |
 | main_west | (-509, 98) Kennedy Hall | Flat white roof. Footprint kept; **UNVERIFIED**: the larger OSM outline may reflect roof lean | DVRPC 2025 |
 | south, commons | Stanford, Donahue and Dougherty Halls | Left to the buildings stream, which rebuilds them as multi-wing models | |
+
+## Fields, courts and paving
+
+Surfaces in this group carry pre-cut triangles (`tris`), so thin markings and shapes with holes draw cleanly. Extra ground kinds (paint, gravel, mulch, slate and the overlays drawn above footpaths) are mapped in `shells.blood`.
+
+| Finding | Location | Change | Source |
+|---|---|---|---|
+| Rank 3 | (-225, -653) Higgins Soccer Complex | The fix6 pitches and bleachers ran crosswise. They now sit side by side, west and east of one bleacher strip, with pitch markings, goals and the centre V | Google, DVRPC 2025 |
+| Rank 8 | (344, 432) Villanova Softball Complex | Turf outfield, arched dirt infield, warning track, foul lines, bases, V logo, outfield wall, backstop, dugouts and bleachers | OSM way 575589682, Google |
+| Rank 10 | (-320, -730) Higgins tennis | Green surround over the concrete pad | Google |
+| athletics | (575, 410) stadium west stand | Curved extension around the south bend, outside the track oval | DVRPC 2025 |
+| athletics | (590, 428) south of the stadium | Paved plaza and service apron outside the track oval | DVRPC 2025 |
+| athletics | (370, 502), (352, 493) Pike Field | Throwing runway and grey throwing sector. The runway uses the nearest red ground material | DVRPC 2025, Google |
+| west_nw | (-179, -529), (-160, -545), (-137, -553) | Basketball court with hoops and two sand volleyball courts with nets | OSM ways 40584504, 40532655, 40532656 |
+| south | (86, 645) SW of McGuire Hall | Sand volleyball area with two courts | OSM way 27030923 |
+| main_west | (-293, -57) | Fenced paved pad. **UNVERIFIED** use, so no court lines | DVRPC 2025 |
+| main_east | (390, -12) | Continuous surround under the four tennis courts | DVRPC 2025 |
+| main_east | (357, 108) Sullivan/Sheehan courtyard | Two planted islands and an 8 m diagonal walk | OSM ways 705848429, 705848430 |
+| west_ne | (7, -522) Gallen/Klekotka quad | Planted centre inside the paved disc | DVRPC 2025 |
+| main_north | (-45, -198) | Brick-edged V plaza | DVRPC 2025, Google |
+| commons | (220, 85) between Dougherty and Vasey | Paved terrace | DVRPC 2025 |
+| commons | (92, -8) NW of Austin Hall | Paved area. **UNVERIFIED** use (possibly the grotto) | DVRPC 2025 |
+| commons | (62, 33) Augustinian cemetery | Rows of grave markers; individual positions are illustrative | OSM way 26944747 |
+| commons | (50, 165), (185, 240) Commons courtyards | Wider paving, junction plazas, brick inlay, mulch beds, shrubs and small trees. Bed outlines are approximate | DVRPC 2025, Google |
+| commons | (50, 240) | Gravel ballast beside the light-rail tracks | DVRPC 2025 |
+| south | (220, 375) Stadium-Ithan Avenue stop | Two platforms of about 50 m with canopies | DVRPC 2025 |
+
+## Off-campus edges
+
+| Finding | Location | Change | Source |
+|---|---|---|---|
+| main_west, south, athletics and the off-campus notes on the other tiles | (-330, 250), (-450, -50), (-70, 550), (500, 620) and the rest of the band within 130 m of the campus boundary | 256 low-cost houses with gable or hip roofs. Each footprint is simplified to one or two rectangles; heights come from lidar. Wall colours and roof shapes are illustrative | Microsoft Global ML Building Footprints (ODbL), USGS lidar 2015 |
+| Same | Same band | 321 widely spaced trees on canopy peaks | USGS lidar 2015 |
+
+The houses live in `context` in `data/campus.min.json` and stay out of the `buildings` list, so they cannot be selected and draw no pedestrians. `emit_context` in `shells.blood` draws them and `prepareMesh` in `web/terrain.js` sets each one level on the terrain. The bake skips any house that overlaps a building, road, track, paved surface or walk-graph edge.
