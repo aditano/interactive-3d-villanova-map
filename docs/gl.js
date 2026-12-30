@@ -15,7 +15,7 @@ uniform sampler2D tShadow, tSkyA, tSkyB;
 uniform mat4 uSM;
 uniform vec4 uShadowP; // texel, world size, depth range, mode (0 hard, 1 soft, 2 pcss)
 uniform vec4 uSkyP;    // rotA, rotB, mix, gain
-uniform float uCine, uNight, uWet, uTime, uFog, uFogStart, uHasSky;
+uniform float uCine, uNight, uWet, uTime, uFog, uFogStart, uHasSky, uDetail;
 uniform vec3 uSkyTint; uniform float uWarm;
 layout(location = 0) out vec4 oCol;
 layout(location = 1) out vec4 oAux;
@@ -425,6 +425,12 @@ void main(){
     if (uWet > 0.0 && wetK > 0.0) { alb *= 0.7; rough = 0.3; refl = 0.2; }
   }
 
+  // Fine roughness variation on desktop; phones keep the base value.
+  if (uDetail > 0.5) {
+    float rv = (fbm(vP.xz * 0.35 + vP.y * 0.2) - 0.5) * 0.14;
+    rough = clamp(rough + rv, 0.02, 1.0);
+  }
+
   if (uBump > 0.0) {
     vec3 T = ground ? vec3(1, 0, 0) : normalize(cross(vec3(0, 1, 0.001), gn));
     vec3 B = cross(gn, T);
@@ -439,9 +445,10 @@ void main(){
   if (glass > 0.0) {
     vec3 r = reflect(-V, n);
     float f = 0.05 + 0.75 * pow(1.0 - max(dot(V, n), 0.0), 4.0);
-    vec3 e = uCine > 0.5 ? env(r, 2.0 + rough * 8.0) : uSky * 1.3;
+    // HDRI reflections when skies are loaded (full desktop); phones keep a flat tint.
+    vec3 e = uHasSky > 0.5 ? env(r, 2.0 + rough * 8.0) : uSky * 1.3;
     e = mix(uBounce * 0.6, e, smoothstep(-0.25, 0.15, r.y + (ground ? 0.3 : 0.1)));
-    c += e * f * glass * (uCine > 0.5 ? 1.0 : 0.8);
+    c += e * f * glass * (uHasSky > 0.5 ? 1.0 : 0.8);
   }
   c += emit;
   float sel = (uSel > 0.5 && abs(vEx.y - uSel) < 0.5) ? 1.0 : 0.0;
@@ -1249,11 +1256,13 @@ export function createRenderer(canvas, options = {}) {
       lodEye = cam.eye;
       lodFixed(cam.eye);
       const fx = cine && !low;
+      // Full desktop always samples HDRI for glass/water; phones and low skip it.
+      const ibl = full && !phone;
       const R = low ? 700 : cam.dist < 120 ? 160 : cam.dist < 450 ? 360 : 800;
       const fwd = norm3(sub3(cam.target, cam.eye));
       if (!low) renderShadow([cam.target[0] + fwd[0] * R * 0.3, cam.target[1], cam.target[2] + fwd[2] * R * 0.3], R);
 
-      const pair = fx ? skyPair() : null;
+      const pair = (ibl || fx) ? skyPair() : null;
       let sky = L.sky, haze = L.haze;
       let skyP = [0, 0, 0, 1];
       const tint = mix3(mix3([1, 1, 1], [1.12, 1.0, 0.9], L.golden), [0.7, 0.9, 1.4], L.night);
@@ -1262,9 +1271,11 @@ export function createRenderer(canvas, options = {}) {
         const gain = L.skyGain;
         skyP = [pair.A.sunU - az, pair.B.sunU - az, pair.t, gain];
         const avg = mix3(pair.A.avg, pair.B.avg, pair.t), hor = mix3(pair.A.hor, pair.B.hor, pair.t);
-        // Image-based ambient: HDRI hue at the keyframed intensity.
-        sky = mix3(L.sky, mul3(avg, lum3(L.sky) / lum3(avg)), 0.5);
-        haze = mix3(L.haze, hor.map((v, i) => v * gain * tint[i]), 0.5);
+        // Image-based ambient only when cinematic; otherwise keep analytic sky and use HDRI for reflections.
+        if (fx) {
+          sky = mix3(L.sky, mul3(avg, lum3(L.sky) / lum3(avg)), 0.5);
+          haze = mix3(L.haze, hor.map((v, i) => v * gain * tint[i]), 0.5);
+        }
       }
       const sunC = wet ? mul3(L.sun, 0.6) : L.sun;
       const bounce = mul3([0.30, 0.28, 0.22], Math.hypot(sky[0], sky[1], sky[2]) * 0.8 + lum3(sunC) * 0.1);
@@ -1288,7 +1299,7 @@ export function createRenderer(canvas, options = {}) {
       gl.enable(gl.DEPTH_TEST);
       gl.depthFunc(gl.LEQUAL);
       common(P.mesh).tex("tDet", 3, detTex, gl.TEXTURE_2D_ARRAY).tex("tGround", 4, groundTex)
-        .f("uSel", selected).f("uBump", fx ? 1 : 0).v3("uEye", cam.eye).f("uPull", 0);
+        .f("uSel", selected).f("uBump", fx || ibl ? 1 : 0).f("uDetail", ibl ? 1 : 0).v3("uEye", cam.eye).f("uPull", 0);
       drawGeo(terrain);
       // Ground layers paint in order over the terrain, so they cannot z-fight.
       gl.depthMask(false);

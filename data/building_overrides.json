@@ -1,0 +1,131 @@
+{
+  "_comment": "Per-building geometry and material overrides for the campus accuracy pass. Applied by scripts/bake_geometry.py. Heights in metres; family maps through wall_mat_for in geom.blood.",
+  "23529512": {
+    "name": "Falvey Memorial Library",
+    "height": 17.0,
+    "family": "stone",
+    "flat": true,
+    "notes": "Large flat roof with HVAC; stone cladding. Prefer Maggitti as the current library building after Oct 2026."
+  },
+  "23529521": {
+    "name": "Old Falvey Library",
+    "height": 16.0,
+    "family": "stone",
+    "flat": true
+  },
+  "23547547": {
+    "name": "Connelly Center",
+    "height": 14.0,
+    "family": "stone",
+    "flat": true,
+    "notes": "Student center; raised entrance plaza on the south; mixed flat roofs."
+  },
+  "23529504": {
+    "name": "Bartley Hall",
+    "height": 16.0,
+    "family": "stone",
+    "flat": true,
+    "notes": "Business school; multi-wing flat roof."
+  },
+  "23529508": {
+    "name": "Mendel Science Center",
+    "height": 18.0,
+    "family": "stone",
+    "flat": true,
+    "notes": "Science center facing Mendel Field; taller than the 15 m default."
+  },
+  "23547093": {
+    "name": "Tolentine Hall",
+    "height": 16.5,
+    "family": "limestone",
+    "pitched": true,
+    "notes": "Historic limestone with pitched slate roofs."
+  },
+  "29008367": {
+    "name": "Corr Hall",
+    "height": 14.5,
+    "family": "limestone",
+    "pitched": true
+  },
+  "23547361": {
+    "name": "Vasey Hall",
+    "height": 15.0,
+    "family": "stone",
+    "pitched": true
+  },
+  "23547271": {
+    "name": "Dougherty Hall",
+    "height": 15.0,
+    "family": "stone",
+    "pitched": true,
+    "notes": "Force pitched roofs; bake previously left this flat."
+  },
+  "23547566": {
+    "name": "Alumni Hall",
+    "height": 13.5,
+    "family": "limestone",
+    "pitched": true,
+    "notes": "Terracotta roof already special-cased in geom.blood."
+  },
+  "28800407": {
+    "name": "Farley Hall",
+    "height": 12.0,
+    "family": "brick",
+    "pitched": true,
+    "aliases_note": "St. Mary's Hall is paired with Farley on campus maps; no separate OSM footprint in this extract."
+  },
+  "691286056": {
+    "name": "The Commons (Dobbin, Hovnanian, Friar)",
+    "height": 15.5,
+    "family": "stone",
+    "pitched": true,
+    "notes": "Gray granite ashlar with mansard/gabled roofs (RAMSA 2019)."
+  },
+  "707826025": {
+    "name": "The Commons (McGuinn, Trinity, Canon)",
+    "height": 15.5,
+    "family": "stone",
+    "pitched": true,
+    "notes": "Gray granite ashlar with mansard/gabled roofs (RAMSA 2019)."
+  },
+  "28355173": {
+    "name": "Vic Maggitti Hall",
+    "height": 22.0,
+    "family": "stone",
+    "hero": true,
+    "notes": "Opened Oct 2026; hero mesh in hero.blood. Reject any Kennedy Hall photos."
+  },
+  "575589677": {
+    "name": "Davis Center for Athletics and Fitness",
+    "height": 16.0,
+    "family": "arena",
+    "flat": true
+  },
+  "27925504": {
+    "name": "Finneran Pavilion",
+    "height": 22.0,
+    "family": "arena",
+    "flat": true,
+    "notes": "2018 renovation raised and reclad the arena; reject pre-2018 photos."
+  },
+  "575589669": {
+    "name": "John F. Scarpa Hall",
+    "height": 16.0,
+    "family": "stone",
+    "flat": true,
+    "notes": "Law school complex with Garey Hall."
+  },
+  "29008082": {
+    "name": "Garey Hall",
+    "height": 16.0,
+    "family": "limestone",
+    "flat": true
+  },
+  "864843280": {
+    "name": "John and Joan Mullen Center for the Performing Arts",
+    "height": 18.0,
+    "family": "stone",
+    "flat": true,
+    "notes": "Distinct from Drosdick; glass lobby and fly tower."
+  }
+}

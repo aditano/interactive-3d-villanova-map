@@ -1,0 +1,133 @@
+# Villanova reference ledger summary
+
+- Total entries: 64 (used **54**, rejected **1**, candidate **9**)
+- Images on disk: `/tmp/ledger/images`
+- Aerials: `/tmp/ledger/aerial`
+
+## Strong vs weak ground reference
+
+**Strong:** Vic Maggitti Hall (Falvey Library), Finneran Pavilion, John and Joan Mullen Center for the Performing Arts, The Commons (McGuinn, Trinity, Canon), Bartley Hall, Connelly Center, Corr Hall, Alumni Hall
+
+**Weak (aerial-primary):** Tolentine Hall, Vasey Hall, Dougherty Hall, St. Mary's Hall, Mendel Science Center, Charles Widger School of Law / Scarpa / Garey, The Oreo (Awakening sculpture)
+
+## Per-building modeling notes
+
+### Vic Maggitti Hall (Falvey Library)
+
+Five-story Collegiate Gothic precast with stone veneer; corner towers/spires; central glass atrium; primary entrance on Riley Ellipse. Model from Lower Merion Times Oct 2026 opening photo + DVRPC 2025 aerial (shows completed building on former Kennedy site). Reject Kennedy Hall or pre-completion construction photos.
+
+**Model from:** Lower Merion Times opening photo; DVRPC 2025 ortho crop (PASDA); Google satellite tile z=20 (center)
+
+### Falvey Memorial Library / Old Falvey
+
+1960s Falvey Memorial / Mendel-field side: horizontal limestone bands, flat roof, linked to Old Falvey wing. Library vacated Oct 2026; building remains for future use. Use Jan 2024 drone + Old Falvey wiki for massing.
+
+**Model from:** Falvey drone (pre-Maggitti construction view); DVRPC 2025 ortho crop (PASDA); Google satellite tile z=20 (center)
+
+### Old Falvey Library
+
+Older limestone Gothic wing west of main Falvey. Wiki 2006 for proportions; prefer 2024 drone for context.
+
+**Model from:** DVRPC 2025 ortho crop (PASDA); Google satellite tile z=20 (center)
+
+### Finneran Pavilion
+
+Hyperbolic-paraboloid roof retained; new Oct 2018 glass entry on McMahon Way, plaza and curtain wall. Model from Nov 2018 Wikimedia; reject 2005 interior/exterior pre-renovation.
+
+**Model from:** Wikimedia exterior Nov 2018; Wikimedia exterior wide; DVRPC 2025 ortho crop (PASDA); Google satellite tile z=20 (center)
+
+### John and Joan Mullen Center for the Performing Arts
+
+Fieldstone/masonry precast with limestone trim; curved north lobby toward Lancaster/Ithan; gabled roof ends; cross at parapet. RAMSA/Voith 2020 photos + aerial.
+
+**Model from:** RAMSA Lancaster/Ithan corner; PCI profile facade photo; DVRPC 2025 ortho crop (PASDA); Google satellite tile z=20 (center)
+
+### The Commons (McGuinn, Trinity, Canon)
+
+Gray granite ashlar, mansard and gabled dormers, arched connectors, courtyards. Opened 2019. RAMSA photo set.
+
+**Model from:** RAMSA Commons granite facade; RAMSA courtyard arch passage; DVRPC 2025 ortho crop (PASDA); Google satellite tile z=20 (center)
+
+### The Commons (Dobbin, Hovnanian, Friar)
+
+East/south Commons blocks along Lancaster; same material palette as west group. RAMSA 2019 + aerial.
+
+**Model from:** RAMSA Lancaster Ave curve; DVRPC 2025 ortho crop (PASDA); Google satellite tile z=20 (center)
+
+### Connelly Center
+
+1970s–80s modern student center: brick and concrete, large glass atrium volumes. ASUMag 2026 image + aerial.
+
+**Model from:** ASUMag Connelly (recent); DVRPC 2025 ortho crop (PASDA); Google satellite tile z=20 (center)
+
+### Bartley Hall
+
+VSB limestone building, symmetric facade, central entry. 2014 Wikimedia front elevation + aerial.
+
+**Model from:** Wikimedia front elevation; DVRPC 2025 ortho crop (PASDA); Google satellite tile z=20 (center)
+
+### Mendel Science Center
+
+Long modern science bar north of Mendel Field; weak ground photos—lean on DVRPC aerial and panorama.
+
+**Model from:** DVRPC 2025 ortho crop (PASDA); Google satellite tile z=20 (center)
+
+### Tolentine Hall
+
+Limestone dorm/administration on main quad. Limited public photos—DVRPC aerial primary.
+
+**Model from:** DVRPC 2025 ortho crop (PASDA); Google satellite tile z=20 (center)
+
+### Corr Hall
+
+Limestone Collegiate Gothic dorm with chapel; Wikimedia facade + aerial.
+
+**Model from:** Wikimedia Corr Hall; DVRPC 2025 ortho crop (PASDA); Google satellite tile z=20 (center)
+
+### Vasey Hall
+
+Science/administration limestone north of quad. Aerial-primary; weak ground refs.
+
+**Model from:** DVRPC 2025 ortho crop (PASDA); Google satellite tile z=20 (center)
+
+### Dougherty Hall
+
+Large limestone academic hall east of quad. Aerial-primary.
+
+**Model from:** DVRPC 2025 ortho crop (PASDA); Google satellite tile z=20 (center)
+
+### Alumni Hall
+
+Three-story limestone dorm; dome visible in distances. Wikimedia + aerial.
+
+**Model from:** Wikimedia Alumni Hall; DVRPC 2025 ortho crop (PASDA); Google satellite tile z=20 (center)
+
+### St. Mary's Hall
+
+West campus limestone dorm. Aerial-primary.
+
+**Model from:** DVRPC 2025 ortho crop (PASDA); Google satellite tile z=20 (center)
+
+### Davis Center for Athletics and Fitness
+
+West campus athletics complex adjacent to Finneran/Jake Nevin. US-30 2022 context + aerial.
+
+**Model from:** DVRPC 2025 ortho crop (PASDA); Google satellite tile z=20 (center)
+
+### Charles Widger School of Law / Scarpa / Garey
+
+Scarpa: modern law school along Lancaster; Garey: former law south. Aerial + US-30 bridge views; need dedicated Scarpa ground photo in future.
+
+**Model from:** DVRPC 2025 ortho crop (PASDA); Google satellite tile z=20 (center)
+
+### Garey Hall
+
+Limestone hall now Public Safety/Career Center. Aerial-primary.
+
+**Model from:** DVRPC 2025 ortho crop (PASDA); Google satellite tile z=20 (center)
+
+### The Oreo (Awakening sculpture)
+
+12 ft black marble disk with two circular openings plus three white travertine pylons on Riley Ellipse (moved 2011 from Connelly). Reject pre-2011 Connelly-site photos for current model.
+
+**Model from:** Villanovan Riley Ellipse (current site); DVRPC 2025 ortho crop (PASDA); Google satellite tile z=20 (center)

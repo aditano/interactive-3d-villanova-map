@@ -155,9 +155,9 @@ class Site:
         if inner.is_empty:
             return
         x0, y0, x1, y1 = inner.bounds
-        n = int(inner.area * density)
+        n = min(180, int(inner.area * density))
         placed, tries = 0, 0
-        while placed < n and tries < n * 30:
+        while placed < n and tries < max(n * 30, 1):
             tries += 1
             p = (self.rng.uniform(x0, x1), self.rng.uniform(y0, y1))
             if inner.contains(Point(p)):
@@ -558,12 +558,83 @@ def patch_graph(C):
             G["building_nodes"][i] = near(N[G["building_nodes"][i]])
 
 
+# ---- Extra planting beds (Mendel Field, Falvey, Connelly, Oreo) -------------
+
+def bed_sites(C):
+    """World-frame planting beds beyond Drosdick and the church."""
+    out = []
+
+    def world_site(name, ring, beds):
+        xs = [p[0] for p in ring]
+        zs = [p[1] for p in ring]
+        ox, oz = (min(xs) + max(xs)) / 2, (min(zs) + max(zs)) / 2
+        # Frame at 0°: world (x,z) = (ox+u, oz-v), so local u=x-ox, v=oz-z.
+        to_l = lambda x, z: (x - ox, oz - z)
+        S = Site(name, Frame(ox, oz, 0.0), Polygon([to_l(*p) for p in ring]))
+        for g, dens, kinds in beds:
+            for part in polys(g):
+                local = Polygon([to_l(x, z) for x, z in part.exterior.coords])
+                if not local.is_empty and local.area > 1:
+                    S.bed(local, dens, kinds)
+        out.append(S)
+
+    # Mendel Field: mulch beds along the brick ring and building edges (aerial).
+    mend = next((Polygon(xy(g["footprint"])).buffer(0) for g in C["greens"] if g.get("name") == "Mendel Field"), None)
+    if mend and not mend.is_empty:
+        ring = list(mend.buffer(8).exterior.coords)
+        # Density is shrubs per m²; keep beds sparse so phones stay smooth.
+        beds = [
+            (mend.buffer(2.4).difference(mend.buffer(0.8)), 0.04, (0, 1, 2)),
+            (box(-5, -160, 12, -148), 0.08, (0, 1, 3)),
+        ]
+        world_site("mendel_field", ring, [(g, d, k) for g, d, k in beds if hasattr(g, "is_empty") and not g.is_empty])
+
+    # Falvey Memorial Library south terrace beds.
+    fal = next((b for b in C["buildings"] if b["name"] == "Falvey Memorial Library"), None)
+    if fal:
+        P = Polygon(xy(fal["footprint"])).buffer(0)
+        cx, cz = fal["cx"], fal["cz"]
+        ring = [(cx - 55, cz - 45), (cx + 55, cz - 45), (cx + 55, cz + 55), (cx - 55, cz + 55)]
+        front = box(cx - 28, cz + 8, cx + 32, cz + 38).difference(P.buffer(1.5))
+        world_site("falvey_front", ring, [(front, 0.06, (0, 1, 2, 3))] if not front.is_empty else [])
+
+    # Connelly Center south entrance beds.
+    con = next((b for b in C["buildings"] if b["name"] == "Connelly Center"), None)
+    if con:
+        P = Polygon(xy(con["footprint"])).buffer(0)
+        cx, cz = con["cx"], con["cz"]
+        ring = [(cx - 50, cz - 40), (cx + 50, cz - 40), (cx + 50, cz + 50), (cx - 50, cz + 50)]
+        apron = box(cx - 22, cz - 28, cx + 26, cz - 4).difference(P.buffer(1.2))
+        world_site("connelly_front", ring, [(apron, 0.06, (0, 1, 3))] if not apron.is_empty else [])
+
+    # Oreo / Riley Ellipse: beds around the sculpture plaza.
+    oreo = Point(200.09, 17.0)
+    ring = [(170, -15), (230, -15), (230, 45), (170, 45)]
+    beds = [
+        (oreo.buffer(14).difference(oreo.buffer(6)), 0.05, (0, 1)),
+        (box(185, -8, 215, 0), 0.06, (0, 2, 3)),
+    ]
+    world_site("oreo_plaza", ring, beds)
+
+    # Bartley Hall west courtyard strip.
+    bar = next((b for b in C["buildings"] if b["name"] == "Bartley Hall"), None)
+    if bar:
+        cx, cz = bar["cx"], bar["cz"]
+        P = Polygon(xy(bar["footprint"])).buffer(0)
+        ring = [(cx - 60, cz - 50), (cx + 60, cz - 50), (cx + 60, cz + 50), (cx - 60, cz + 50)]
+        strip = box(cx - 40, cz - 35, cx - 8, cz + 10).difference(P.buffer(1.0))
+        world_site("bartley_court", ring, [(strip, 0.05, (0, 1, 2))] if not strip.is_empty else [])
+
+    return out
+
+
 def main():
     C = json.loads(CAMPUS.read_text())
     PR = json.loads(PROPS.read_text())
     D, road, aisle = drosdick()
     K = church()
-    sites = [D, K]
+    extra = bed_sites(C)
+    sites = [D, K, *extra]
     zones = unary_union([s.F.geom_w(s.zone) for s in sites])
     patch_ways(C, road, aisle, zones)
     patch_buildings(C)
@@ -586,15 +657,19 @@ def main():
     src = PR["sources"]
     src.pop("bollards", None)
     src["drosdick_front"] = "Traced from aerial imagery; see refs/SOURCES.md and scripts/bake_sites.py."
+    src["planting_beds"] = "Mulch beds and shrubs at Mendel Field, Falvey, Connelly, Bartley and the Oreo plaza from aerial traces in bake_sites.py."
     src["lamps"] = "No OSM street lamps in the bbox. Posts at Drosdick and the church follow ground photos; the rest are spaced beside paths and roads in sim.js."
     src["chairs"] = "Movable Adirondack chairs on Mendel Field and the Riley Ellipse; positions are illustrative."
     src["planters"] = "Round planter beside the Drosdick gable door (refs/drosdick/photo_6)."
     src["site_racks"] = "Inverted-U bike racks by the Drosdick side stair (refs/drosdick/photo_5)."
 
-    SITES.write_text(json.dumps({"sites": [s.out() for s in sites], "trees": D.trees + K.trees}, separators=(",", ":")))
+    trees = D.trees + K.trees
+    for s in extra:
+        trees += s.trees
+    SITES.write_text(json.dumps({"sites": [s.out() for s in sites], "trees": trees}, separators=(",", ":")))
     CAMPUS.write_text(json.dumps(C, separators=(",", ":")))
     PROPS.write_text(json.dumps(PR, separators=(",", ":")))
-    print("sites", SITES.stat().st_size, "edges", len(C["graph"]["edges"]), "trees", len(D.trees + K.trees), "cars", len(D.cars))
+    print("sites", SITES.stat().st_size, "extra", len(extra), "edges", len(C["graph"]["edges"]), "trees", len(trees), "cars", len(D.cars))
 
 
 if __name__ == "__main__":

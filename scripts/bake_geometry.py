@@ -19,14 +19,23 @@ from shapely.ops import unary_union
 ROOT = Path(__file__).resolve().parents[1]
 CAMPUS = ROOT / "data/campus.min.json"
 PROPS = ROOT / "data/props.json"
+OVERRIDES = ROOT / "data/building_overrides.json"
 
 # OSM ways tagged highway=footway without area=yes: loops around lawns.
 LOOP_PATHS = {575595865, 864843273}
 HERO = ("St. Thomas of Villanova Church", "Drosdick Hall", "Vic Maggitti Hall", "Villanova Stadium")
 FLAT_WORDS = ("Garage", "Finneran", "Jake Nevin", "Davis Center", "Mullen Center", "Plant", "Greenhouse")
 FLAT = {"Falvey Memorial Library", "Connelly Center", "John Barry Hall", "White Hall", "Driscoll Hall",
-        "Bartley Hall", "Chemical Engineering Building", "Sheehan Hall", "Sullivan Hall", "Garey Hall"}
+        "Bartley Hall", "Chemical Engineering Building", "Sheehan Hall", "Sullivan Hall", "Garey Hall",
+        "Old Falvey Library", "John F. Scarpa Hall", "Mendel Science Center"}
 STANDS = {656586815, 656586816}
+
+
+def load_overrides():
+    if not OVERRIDES.exists():
+        return {}
+    raw = json.loads(OVERRIDES.read_text())
+    return {k: v for k, v in raw.items() if not k.startswith("_")}
 
 
 def frame(ox, oz, deg):
@@ -143,12 +152,26 @@ def main():
             keep.append(p)
     C["plazas"] = keep
 
+    overrides = load_overrides()
+    force_flat = set(FLAT)
+    force_pitch = set()
+    for oid, ov in overrides.items():
+        if ov.get("flat"):
+            force_flat.add(ov.get("name", ""))
+        if ov.get("pitched"):
+            force_pitch.add(int(oid) if oid.isdigit() else oid)
+
     rng = np.random.default_rng(5)
     for b in C["buildings"]:
         if b["name"] == "Drosdick Hall":
             ring = [DROS(*q) for q in DROS_UV]
             b["footprint"] = pts(ring + ring[:1])
             b["cx"], b["cz"] = [round(q, 2) for q in DROS(10, -12)]
+        ov = overrides.get(str(b["id"]), {})
+        if ov.get("height"):
+            b["height"] = float(ov["height"])
+        if ov.get("family"):
+            b["family"] = ov["family"]
         P = poly(b["footprint"])
         samples = [th(*q) for q in P.exterior.coords] + [th(P.centroid.x, P.centroid.y)]
         lo, hi = min(samples), max(samples)
@@ -156,11 +179,23 @@ def main():
         b["ground"] = [round(base, 2), round(base - lo + 0.8, 2)]
         b.pop("roofs", None)
         b.pop("units", None)
-        if b["name"] in HERO or b["id"] in STANDS:
+        if b["name"] in HERO or b["id"] in STANDS or ov.get("hero"):
             continue
         if b["name"] == "Greenhouse":
             b["height"] = 5.0
-        if b["name"] in FLAT or b["category"] in ("Parking", "Athletics") or b["family"] in ("arena", "concrete") or b["id"] in STANDS or any(w in b["name"] for w in FLAT_WORDS) or P.area > 3500:
+        want_flat = (
+            b["id"] not in force_pitch
+            and (
+                ov.get("flat")
+                or b["name"] in force_flat
+                or b["category"] in ("Parking", "Athletics")
+                or b["family"] in ("arena", "concrete")
+                or b["id"] in STANDS
+                or any(w in b["name"] for w in FLAT_WORDS)
+                or P.area > 3500
+            )
+        )
+        if want_flat:
             core = P.buffer(-5)
             if not core.is_empty and P.area > 700 and b["category"] != "Parking":
                 ang = dom_angle(P)
@@ -168,8 +203,8 @@ def main():
                 a = math.radians(ang)
                 units = []
                 for k in range(12):
-                    ou, ov = rng.uniform(-14, 14), rng.uniform(-10, 10)
-                    x, z = rp.x + ou * math.cos(a) - ov * math.sin(a), rp.y + ou * math.sin(a) + ov * math.cos(a)
+                    ou, ovv = rng.uniform(-14, 14), rng.uniform(-10, 10)
+                    x, z = rp.x + ou * math.cos(a) - ovv * math.sin(a), rp.y + ou * math.sin(a) + ovv * math.cos(a)
                     if core.contains(Point(x, z)) and all(math.dist((x, z), units[j:j + 2]) > 7 for j in range(0, len(units), 6)):
                         units += rect_of(x, z, ang, 4.4, 3.0)
                     if len(units) >= 6 * (int(min(4, P.area / 800)) + 1):
@@ -179,8 +214,10 @@ def main():
             continue
         r = obb(P)
         roofs = []
+        # Force-pitched buildings (e.g. Dougherty) may need a looser half-width.
+        max_hw = 16.0 if b["id"] in force_pitch else 13.0
         if P.area / (4 * r[4] * r[5]) > 0.86:
-            if r[5] <= 13 and r[5] >= 2.5:
+            if r[5] <= max_hw and r[5] >= 2.5:
                 roofs = r
         else:
             ang = dom_angle(P)
@@ -188,8 +225,10 @@ def main():
             for x0, z0, x1, z1 in decompose(P, ang):
                 mx, mz = (x0 + x1) / 2, (z0 + z1) / 2
                 rr = rect_of(mx * math.cos(a) - mz * math.sin(a), mx * math.sin(a) + mz * math.cos(a), ang, x1 - x0, z1 - z0)
-                if rr[5] <= 13:
+                if rr[5] <= max_hw:
                     roofs += rr
+        if not roofs and b["id"] in force_pitch and r[5] >= 2.0:
+            roofs = r
         if roofs:
             b["roofs"] = roofs
 
