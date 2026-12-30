@@ -30,20 +30,9 @@ function status(msg) {
 }
 
 function sortBuildings(items) {
-  const landmark = (n) => {
-    const s = String(n || "").toLowerCase();
-    if (s.includes("st. thomas of villanova church")) return 0;
-    if (s.includes("finneran")) return 1;
-    if (s.includes("falvey memorial")) return 2;
-    if (s.includes("tolentine")) return 3;
-    if (s.includes("connelly")) return 4;
-    if (s.includes("bartley")) return 5;
-    if (s.includes("mendel")) return 6;
-    return 50;
-  };
   return [...items].sort((a, b) => {
-    const la = landmark(a.name);
-    const lb = landmark(b.name);
+    const la = labelPriority(a.name);
+    const lb = labelPriority(b.name);
     if (la !== lb) return la - lb;
     return String(a.name || "").localeCompare(String(b.name || ""), undefined, { sensitivity: "base" });
   });
@@ -58,16 +47,63 @@ function sourceDomain(url) {
   }
 }
 
-/**
- * Short labels for a few OSM-verified landmarks (non-overlapping).
- * Mendel Hall (way/23529508) is correct in data but reads wrong in the 3D view, so it is omitted.
- */
-const LABEL_RULES = [
-  { match: /st\.?\s*thomas of villanova church/i, short: "Church", osm: "way/837494917" },
-  { match: /falvey memorial/i, short: "Falvey", osm: "way/23529512" },
-  { match: /tolentine/i, short: "Tolentine", osm: "way/23547093" },
-  { match: /finneran/i, short: "Pavilion", osm: "way/27925504" },
-];
+/** Lower = shown first when zoomed out (collision losers drop). */
+function labelPriority(name) {
+  const s = String(name || "").toLowerCase();
+  if (/st\.?\s*thomas of villanova church/.test(s)) return 0;
+  if (/stadium/.test(s)) return 1;
+  if (/finneran|pavilion/.test(s)) return 2;
+  if (/maggitti|falvey memorial/.test(s)) return 3;
+  if (/tolentine/.test(s)) return 4;
+  if (/connelly/.test(s)) return 5;
+  if (/bartley/.test(s)) return 6;
+  if (/mendel/.test(s)) return 7;
+  if (/drosdick|scarpa|law/.test(s)) return 8;
+  if (/stanford|monastery|mullen/.test(s)) return 9;
+  return 40;
+}
+
+/** Short roof label text for long official names. */
+function shortLabel(name) {
+  const n = String(name || "").trim();
+  if (!n) return "";
+  const rules = [
+    [/st\.?\s*thomas of villanova church/i, "Church"],
+    [/vic maggitti/i, "Maggitti"],
+    [/falvey memorial library/i, "Falvey"],
+    [/old falvey/i, "Old Falvey"],
+    [/finneran pavilion/i, "Pavilion"],
+    [/villanova stadium/i, "Stadium"],
+    [/john f\.?\s*scarpa hall/i, "Scarpa"],
+    [/charles widger/i, "Scarpa"],
+    [/andrew j\.?\s*talley/i, "Talley"],
+    [/jake nevin/i, "Nevin"],
+    [/davis center/i, "Davis"],
+    [/mullen center/i, "Mullen"],
+    [/mendel science center/i, "Mendel"],
+    [/faris structural/i, "Faris Lab"],
+    [/health services/i, "HSB"],
+    [/technology services/i, "TSB"],
+    [/st\.?\s*augustine center/i, "SAC"],
+    [/st\.?\s*thomas of villanova monastery/i, "Monastery"],
+    [/st\.?\s*katharine/i, "St. Katharine"],
+    [/st\.?\s*monica/i, "St. Monica"],
+    [/st\.?\s*clare/i, "St. Clare"],
+    [/st\.?\s*rita/i, "St. Rita"],
+    [/st\.?\s*mary/i, "St. Mary"],
+    [/picotte hall/i, "Picotte"],
+    [/good counsel/i, "Good Counsel"],
+  ];
+  for (const [re, short] of rules) {
+    if (re.test(n)) return short;
+  }
+  return n
+    .replace(/\s+Hall$/i, "")
+    .replace(/\s+Building$/i, "")
+    .replace(/\s+Center$/i, "")
+    .replace(/\s+Library$/i, "")
+    .trim() || n;
+}
 
 function projectWorld(vp, x, y, z, cssW, cssH) {
   const clipX = vp[0] * x + vp[4] * y + vp[8] * z + vp[12];
@@ -76,16 +112,25 @@ function projectWorld(vp, x, y, z, cssW, cssH) {
   if (Math.abs(clipW) < 1e-5) return null;
   const ndcX = clipX / clipW;
   const ndcY = clipY / clipW;
-  if (ndcX < -1.15 || ndcX > 1.15 || ndcY < -1.15 || ndcY > 1.15) return null;
+  if (ndcX < -1.2 || ndcX > 1.2 || ndcY < -1.2 || ndcY > 1.2) return null;
   return {
     x: (ndcX * 0.5 + 0.5) * cssW,
     y: (1 - (ndcY * 0.5 + 0.5)) * cssH,
   };
 }
 
-function labelsOverlap(a, b, pad = 8) {
+function labelsOverlap(a, b, pad = 6) {
   return Math.abs(a.x - b.x) < (a.w + b.w) * 0.5 + pad &&
     Math.abs(a.y - b.y) < (a.h + b.h) * 0.5 + pad;
+}
+
+/** Max labels by camera distance (metres); closer → more labels. */
+function labelBudget(camDist) {
+  if (camDist <= 220) return 1000; // every named building
+  if (camDist <= 360) return 36;
+  if (camDist <= 520) return 18;
+  if (camDist <= 720) return 10;
+  return 6;
 }
 
 async function main() {
@@ -359,31 +404,46 @@ async function main() {
   function updateLabels(vp) {
     if (!labelsEl || !vp) return;
     const { w, h } = cssSize();
+    const camDist = Number(window.__vuCamDist) || 480;
+    const budget = labelBudget(camDist);
+    const selectedId = window.__vuSelectedId;
     const candidates = [];
-    for (const rule of LABEL_RULES) {
-      const b = buildings.find((x) => rule.match.test(x.name || ""));
-      if (!b || b.cx_cm == null || b.cz_cm == null) continue;
+    for (const b of buildings) {
+      if (!b?.name || b.cx_cm == null || b.cz_cm == null) continue;
       const x = b.cx_cm / 100;
       const z = b.cz_cm / 100;
-      const y = Math.max(8, (b.h_cm || 1000) / 100) + 4;
+      const y = Math.max(8, (b.h_cm || 1000) / 100) + 3.5;
       const p = projectWorld(vp, x, y, z, w, h);
       if (!p) continue;
+      // Cull labels that sit under the phone sheet.
+      if (isPhone() && !panel?.classList.contains("collapsed")) {
+        const sheetTop = panel.getBoundingClientRect().top;
+        const stageTop = canvas.getBoundingClientRect().top;
+        if (p.y + stageTop > sheetTop - 8) continue;
+      }
+      const text = shortLabel(b.name);
+      const isSelected = selectedId != null && selectedId >= 0 && b.i === selectedId;
       candidates.push({
-        text: rule.short,
+        text,
+        full: b.name,
         x: p.x,
         y: p.y,
-        w: rule.short.length * 7 + 16,
-        h: 18,
+        w: Math.min(text.length * 6.6 + 14, isPhone() ? 110 : 140),
+        h: isPhone() ? 15 : 17,
+        priority: isSelected ? -1 : labelPriority(b.name),
+        selected: isSelected,
       });
     }
-    // Greedy non-overlap: keep earlier (higher priority) labels.
+    candidates.sort((a, b) => a.priority - b.priority || a.full.localeCompare(b.full));
     const kept = [];
     for (const c of candidates) {
-      if (kept.some((k) => labelsOverlap(c, k))) continue;
+      if (!c.selected && kept.length >= budget) continue;
+      if (!c.selected && kept.some((k) => labelsOverlap(c, k))) continue;
       kept.push(c);
     }
+    // Selected always wins: if dropped by sheet cull, still try to keep a marker.
     labelsEl.innerHTML = kept.map((c) =>
-      `<span class="map-label" style="left:${c.x.toFixed(1)}px;top:${c.y.toFixed(1)}px">${escapeHtml(c.text)}</span>`
+      `<span class="map-label${c.selected ? " is-selected" : ""}" title="${escapeHtml(c.full)}" style="left:${c.x.toFixed(1)}px;top:${c.y.toFixed(1)}px">${escapeHtml(c.text)}</span>`
     ).join("");
   }
 
@@ -535,6 +595,12 @@ async function main() {
       renderer.draw(new Float32Array(vp), selected >= 0 ? selected + 1 : 0);
       updateLabels(vp);
       publishSelectedScreen(vp);
+      // Test/debug hooks: camera matrix + selection for Playwright assertions.
+      window.__vuViewProj = Array.from(vp);
+      window.__vuSelectedId = selected;
+      if (typeof exp.vm_camera_distance === "function") {
+        window.__vuCamDist = Number(exp.vm_camera_distance(handle)) || 480;
+      }
     }
     requestAnimationFrame(frame);
   }

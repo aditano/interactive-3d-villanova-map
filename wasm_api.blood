@@ -123,6 +123,13 @@ pub fn vm_view_proj(handle: u64, mut out: [f32]) -> bool {
     true
 }
 
+@export("vm_camera_distance")
+pub fn vm_camera_distance(handle: u64) -> f32 {
+    let .Some(a) = std.hot.try_box_take<App>(handle) else { return 480.0 }
+    defer { std.hot.box_put<App>(handle, move a) }
+    a.camera.distance
+}
+
 @export("vm_mesh_vertex_count")
 pub fn vm_mesh_vertex_count(handle: u64) -> u32 {
     let .Some(a) = std.hot.try_box_take<App>(handle) else { return 0 }

@@ -15,9 +15,9 @@
   {
     "match_osm": "way/28807390",
     "match_name": "Alumni House",
-    "name": "Alumni House",
+    "name": "Griffin Hall",
     "category": "Other",
-    "desc": "Building formerly known as Alumni House; renovated and renamed Griffin Hall to house University Communication.",
+    "desc": "Griffin Hall houses University Communication; the building was formerly known as Alumni House.",
     "inside": "University Communication offices",
     "sources": [
       "OpenStreetMap way/28807390",
@@ -92,7 +92,7 @@
   {
     "match_osm": "way/26314841",
     "match_name": "Center for Engineering Education and Research",
-    "name": "Center for Engineering Education and Research",
+    "name": "Drosdick Hall",
     "category": "Academic",
     "desc": "Home of Villanova's College of Engineering. After a $125 million, 150,000-square-foot expansion, the University opened the enlarged building as Drosdick Hall for the 2024-25 academic year, uniting every engineering department in one location.",
     "inside": "Engineering labs, the Drosdick Innovation Lab, and the Jones Family Student Learning Commons",
@@ -105,7 +105,7 @@
   {
     "match_osm": "way/575589669",
     "match_name": "Charles Widger School of Law",
-    "name": "Charles Widger School of Law",
+    "name": "John F. Scarpa Hall",
     "category": "Academic",
     "desc": "The law school building, named John F. Scarpa Hall, is home to the Villanova University Charles Widger School of Law, including the Commons, library, research centers, career strategy office, and classrooms. The building was completed in 2009 and later named for John F. Scarpa.",
     "inside": "Law school library, classrooms, clinics, and offices",
@@ -158,7 +158,7 @@
   {
     "match_osm": "way/575589677",
     "match_name": "Davis Center for Athletics & Fitness",
-    "name": "Davis Center for Athletics & Fitness",
+    "name": "Davis Center for Athletics and Fitness",
     "category": "Athletics",
     "desc": "A three-story, 55,000-square-foot athletics and fitness building on Ithan Avenue in front of Finneran Pavilion. The first two floors serve basketball offices, practice courts, and sports medicine; the third floor is a recreation fitness center open to the Villanova community.",
     "inside": "Basketball facilities and a community fitness center",
@@ -238,7 +238,7 @@
     "match_name": "Falvey Memorial Library",
     "name": "Falvey Memorial Library",
     "category": "Library",
-    "desc": "This OpenStreetMap footprint is the former Falvey Memorial Library building. On 19 October 2026 Villanova opened Vic Maggitti Hall as the new home of Falvey Library, which remains the University's primary source of academic information with a collection of more than 2.8 million titles.",
+    "desc": "Falvey Memorial Library's longtime building on the main campus quad; on 19 October 2026 Villanova opened Vic Maggitti Hall as the new home of Falvey Library, which remains the University's primary source of academic information with a collection of more than 2.8 million titles.",
     "inside": "Former library building; Falvey Library now occupies Vic Maggitti Hall",
     "sources": [
       "OpenStreetMap way/23529512",
@@ -389,7 +389,7 @@
   {
     "match_osm": "way/23557515",
     "match_name": "Katharine Hall",
-    "name": "Katharine Hall",
+    "name": "St. Katharine Hall",
     "category": "Residence",
     "desc": "St. Katharine and St. Monica Halls are twin four-story residences that opened in 1985. St. Katharine traditionally houses 160 students and is named for Mother Katharine Mary Drexel.",
     "inside": "Residence hall rooms and floor lounges",
@@ -401,14 +401,15 @@
   {
     "match_osm": "way/28355173",
     "match_name": "Kennedy Hall",
-    "name": "Kennedy Hall",
-    "category": "Academic",
-    "desc": "Former Kennedy Hall site at the center of campus; Villanova announced in 2023 plans to replace it with the new Falvey Library at Vic Maggitti Hall.",
+    "name": "Vic Maggitti Hall",
+    "category": "Library",
+    "desc": "Vic Maggitti Hall is the new home of Falvey Library, opened 19 October 2026 on the former Kennedy Hall site at the center of campus. The 150,000-square-foot building houses Falvey Library and academic support spaces.",
     "sources": [
       "OpenStreetMap way/28355173",
-      "https://www.villanova.edu/university/media/press-releases/2023/vic-maggitti-hall.html",
-      "https://www.villanova.edu/content/dam/villanova/conferenceservices/documents/Campus%20Map%20and%20Directions%202024.pdf"
-    ]
+      "https://www.villanova.edu/university/media/press-releases/2026/vmh.html",
+      "https://www.villanova.edu/university/strategic-plan/vic-maggitti-hall.html"
+    ],
+    "inside": "Falvey Library and academic support"
   },
   {
     "match_osm": "way/28800398",
@@ -437,7 +438,7 @@
   {
     "match_osm": "way/23529508",
     "match_name": "Mendel Hall",
-    "name": "Mendel Hall",
+    "name": "Mendel Science Center",
     "category": "Academic",
     "desc": "Villanova's Mendel Science Center, named for Augustinian scientist Gregor Mendel, is where faculty and students teach, study, and carry out research in the natural and physical sciences. The Biology Department is housed in Mendel Hall, and the center includes observatories used by Astrophysics and Planetary Sciences.",
     "inside": "Science teaching and research labs, including Biology and Astrophysics facilities",
@@ -478,7 +479,7 @@
   {
     "match_osm": "way/27030931",
     "match_name": "Moriarity Hall",
-    "name": "Moriarity Hall",
+    "name": "Moriarty Hall",
     "category": "Residence",
     "desc": "Moriarty Hall, opened as a residence hall in 1963, stands on Lancaster Avenue across from St. Thomas of Villanova Church and traditionally houses 46 residents. It is named for Rev. Patrick Moriarty, OSA, the University's second president.",
     "inside": "Residence hall rooms and a first-floor study lounge",
@@ -514,9 +515,9 @@
   {
     "match_osm": "way/23529521",
     "match_name": "Old Falvey Hall",
-    "name": "Old Falvey Hall",
+    "name": "Old Falvey Library",
     "category": "Library",
-    "desc": "The older wing of the former Falvey Library complex, identified on University maps as Old Falvey Library. University event listings place the Institute for Innovation and Entrepreneurship Idea Lab in Old Falvey.",
+    "desc": "The older wing of the former Falvey Library complex, known as Old Falvey Library. It houses the Institute for Innovation and Entrepreneurship Idea Lab.",
     "sources": [
       "OpenStreetMap way/23529521",
       "https://www.villanova.edu/university/events/planning/venue-vu/area-contacts.html",
@@ -530,7 +531,7 @@
     "match_name": "Picotte Hall at Dundale",
     "name": "Picotte Hall at Dundale",
     "category": "Admin",
-    "desc": "The Office of the Vice President and General Counsel is located in Picotte Hall at Dundale. University event listings also identify a first-floor event space in the building.",
+    "desc": "The Office of the Vice President and General Counsel is located in Picotte Hall at Dundale. The building also includes a first-floor event space.",
     "inside": "General Counsel offices and a first-floor event space",
     "sources": [
       "OpenStreetMap way/27896227",
@@ -553,7 +554,7 @@
   {
     "match_osm": "way/23764444",
     "match_name": "Saint Clare Hall",
-    "name": "Saint Clare Hall",
+    "name": "St. Clare Hall",
     "category": "Residence",
     "desc": "A West Campus apartment building for upperclassmen, with four residents per apartment. It is named for Saint Clare of the Cross of Montefalco.",
     "inside": "Upperclass apartment units",
@@ -565,7 +566,7 @@
   {
     "match_osm": "way/23131435",
     "match_name": "Saint Monica Hall",
-    "name": "Saint Monica Hall",
+    "name": "St. Monica Hall",
     "category": "Residence",
     "desc": "St. Monica and St. Katharine Halls are twin four-story residences that opened in 1985. St. Monica traditionally houses 160 students and is named for the mother of St. Augustine.",
     "inside": "Residence hall rooms and floor lounges",
@@ -577,7 +578,7 @@
   {
     "match_osm": "way/29009045",
     "match_name": "Saint Rita Hall",
-    "name": "Saint Rita Hall",
+    "name": "St. Rita Hall",
     "category": "Worship",
     "desc": "Built in 1912, St. Rita's Hall has served as a seminary, convent, and student residence. After a 2023 renovation it became the home of Villanova's entire Mission and Ministry division, including a multifaith prayer room.",
     "inside": "Mission and Ministry offices and a multifaith prayer room",
@@ -590,7 +591,7 @@
   {
     "match_osm": "way/28457376",
     "match_name": "Saint Thomas of Villanova Monastery",
-    "name": "Saint Thomas of Villanova Monastery",
+    "name": "St. Thomas of Villanova Monastery",
     "category": "Worship",
     "desc": "Home to more than 60 friars of the Order of St. Augustine. The monastery also houses the Augustinian Heritage Room, with artifacts tracing the history of the Augustinians in the United States.",
     "inside": "Augustinian friary and Augustinian Heritage Room",
@@ -675,7 +676,7 @@
   {
     "match_osm": "way/29007904",
     "match_name": "Structural Engineering Teaching and Research Laboratory",
-    "name": "Structural Engineering Teaching and Research Laboratory",
+    "name": "Faris Structural Engineering Teaching and Research Laboratory",
     "category": "Academic",
     "desc": "The Richard K. Faris '69 CE, '70 MSCE Structural Engineering Teaching and Research Laboratory supports full-scale and component testing of infrastructure elements for Villanova Civil and Environmental Engineering.",
     "inside": "Reaction floor, test frames, and materials labs",
@@ -773,6 +774,31 @@
       "OpenStreetMap way/574627788",
       "https://exhibits.library.villanova.edu/archive/sesquicentennial-celebration-historical-exhibit/1968-1985/chemical-engineering-annex-1974",
       "https://www.villanova.edu/university/engineering/about-us/alumni/awards-reception.html"
+    ]
+  },
+  {
+    "match_osm": "way/575589678",
+    "match_name": "",
+    "name": "Jake Nevin Field House",
+    "category": "Athletics",
+    "desc": "Athletics field house on Ithan Avenue adjacent to Villanova Stadium; the Andrew J. Talley Athletic Center was built as an addition to Jake Nevin Field House.",
+    "inside": "Athletics training and support spaces",
+    "sources": [
+      "OpenStreetMap way/575589678",
+      "https://www.villanova.edu/content/dam/villanova/conferenceservices/documents/Campus%20Map%20and%20Directions%202024.pdf",
+      "https://villanova.com/sports/2024/7/16/andrew-j-talley-athletic-center.aspx"
+    ]
+  },
+  {
+    "match_osm": "way/988376608",
+    "match_name": "Villanova University Conference Services",
+    "name": "Galberry Hall",
+    "category": "Other",
+    "desc": "Galberry Hall is listed on the official Villanova campus map in the athletics area near Lancaster Avenue; University conference and event services have been associated with this site.",
+    "inside": "Conference and event spaces",
+    "sources": [
+      "OpenStreetMap way/988376608",
+      "https://www.villanova.edu/content/dam/villanova/conferenceservices/documents/Campus%20Map%20and%20Directions%202024.pdf"
     ]
   }
 ]

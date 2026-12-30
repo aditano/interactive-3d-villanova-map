@@ -32,7 +32,7 @@ Blood cannot drive a full PBR campus renderer through `ui.web` today (that packa
 ## Features
 
 - Orbit, pan (shift-drag), and zoom with mouse and touch (including Safari)
-- Main / south / west campus coverage from OpenStreetMap footprints, paths, roads, rail, greens, water, plazas, and stadium bowl
+- Main, south, and west campus plus the Commons from OpenStreetMap footprints, paths, roads, rail, greens, water, plazas, and stadium bowl (Cabrini campus in Radnor is out of scope)
 - Click/tap a named building for name, category, height, and curated sourced facts when available
 - Search + category filter (landmark-aware building list)
 - Walking directions between buildings along OSM footways (simplified steps whose distances sum to the total)

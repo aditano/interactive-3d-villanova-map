@@ -164,8 +164,8 @@ test "spot-check routes avoid absurd detours" {
         let campus = load_campus_text(text)?
         let wg = walk_graph_from_data(campus.graph)?
         let pairs: Vec<(str, str, f32)> = [
-            ("Mendel Hall", "Falvey", 2.0),
-            ("Tolentine Hall", "Mendel Hall", 1.8),
+            ("Mendel Science Center", "Falvey", 2.0),
+            ("Tolentine Hall", "Mendel", 1.8),
             ("Bartley Hall", "Finneran", 2.0),
             ("Connelly Center", "Bartley Hall", 1.5),
         ]
@@ -244,5 +244,90 @@ test "campus building roofs match footprints" {
         assert checked > 50
         // Allow a tiny number of pathological OSM rings to be skipped by clean_ring.
         assert failed * 20 < checked
+    }
+}
+
+priv fn point_in_footprint(x: f32, z: f32, ring: [Pt2]) -> bool {
+    let inside = false
+    let n = ring.len()
+    if n < 3 {
+        return false
+    }
+    loop (i: u64 = 0) {
+        if i >= n {
+            break
+        }
+        let j = if i + 1 < n { i + 1 } else { 0 }
+        let x1 = ring[i].x
+        let z1 = ring[i].z
+        let x2 = ring[j].x
+        let z2 = ring[j].z
+        if (z1 > z) != (z2 > z) {
+            let denom = z2 - z1
+            let safe = if std.f32.abs(denom) < 1.0e-8 { 1.0e-8 } else { denom }
+            let xint = (x2 - x1) * (z - z1) / safe + x1
+            if x < xint {
+                inside = !inside
+            }
+        }
+        continue(i + 1)
+    }
+    inside
+}
+
+test "campus named buildings have unique names" {
+    provide { std.sys.Host } {
+        let text = std.sys.Fs.read_text("data/campus.min.json")?
+        let campus = load_campus_text(text)?
+        let seen: Map<str, u64> = Map.new()
+        let named: u64 = 0
+        loop (i: u64 = 0) {
+            if i >= campus.buildings.len() {
+                break
+            }
+            let b = campus.buildings.get_view(i)
+            let .Some(bv) = b else { continue(i + 1) }
+            if bv.name.is_empty() {
+                continue(i + 1)
+            }
+            named += 1
+            let key = bv.name
+            assert !seen.contains(key)
+            seen.insert(key.clone(), i)
+            continue(i + 1)
+        }
+        assert named >= 60
+        // Landmark coverage after official rename pass.
+        assert find_building_by_name(campus, "Drosdick Hall") is .Some(_)
+        assert find_building_by_name(campus, "Vic Maggitti Hall") is .Some(_)
+        assert find_building_by_name(campus, "Villanova Stadium") is .Some(_)
+        assert find_building_by_name(campus, "Jake Nevin") is .Some(_)
+        assert find_building_by_name(campus, "Griffin Hall") is .Some(_)
+    }
+}
+
+test "label anchors lie inside named footprints" {
+    provide { std.sys.Host } {
+        let text = std.sys.Fs.read_text("data/campus.min.json")?
+        let campus = load_campus_text(text)?
+        let checked: u64 = 0
+        let failed: u64 = 0
+        loop (i: u64 = 0) {
+            if i >= campus.buildings.len() {
+                break
+            }
+            let b = campus.buildings.get_view(i)
+            let .Some(bv) = b else { continue(i + 1) }
+            if bv.name.is_empty() || bv.footprint.len() < 3 {
+                continue(i + 1)
+            }
+            checked += 1
+            if !point_in_footprint(bv.cx, bv.cz, bv.footprint.view_of()) {
+                failed += 1
+            }
+            continue(i + 1)
+        }
+        assert checked >= 60
+        assert failed == 0
     }
 }

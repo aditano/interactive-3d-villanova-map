@@ -149,14 +149,22 @@ h1 {
   font-weight: 700;
   letter-spacing: 0.02em;
   color: var(--navy-deep);
-  background: rgba(248, 246, 241, 0.82);
-  border: 1px solid rgba(0, 32, 91, 0.12);
-  padding: 0.12rem 0.4rem;
-  border-radius: 4px;
-  text-shadow: 0 1px 0 rgba(255, 255, 255, 0.5);
+  background: rgba(248, 246, 241, 0.88);
+  border: 1px solid rgba(0, 32, 91, 0.14);
+  padding: 0.1rem 0.35rem;
+  border-radius: 3px;
+  text-shadow: 0 1px 0 rgba(255, 255, 255, 0.55);
   max-width: 9.5rem;
   overflow: hidden;
   text-overflow: ellipsis;
+  pointer-events: none;
+  line-height: 1.15;
+}
+.map-label.is-selected {
+  background: rgba(255, 252, 245, 0.96);
+  border-color: rgba(0, 32, 91, 0.35);
+  font-weight: 800;
+  z-index: 3;
 }
 
 .panel {
@@ -446,28 +454,14 @@ h1 {
     max-height: none;
     overflow: visible;
   }
-  .panel.has-selection {
+  .panel.has-selection,
+  .panel.has-route {
     max-height: 48%;
   }
-  .panel.has-selection .panel-body > .field:nth-of-type(2) {
-    display: none;
-  }
-  .panel.has-selection .route-controls.idle {
-    display: none;
-  }
-  .panel.has-route .panel-body > .field:nth-of-type(2) {
-    display: none;
-  }
-  /* Idle directions block is a single heading until a route is active. */
-  .route-controls.idle label.field,
-  .route-controls.idle #clear-route,
-  .route-controls.idle #route {
-    display: none;
-  }
-  .route-controls.idle h3 {
-    margin: 0;
+  /* Category + From/To stay reachable in every sheet state; details stay first. */
+  .route-controls h3 {
+    margin: 0.15rem 0;
     font-size: 0.85rem;
-    opacity: 0.75;
   }
   .panel-body > .field {
     gap: 0.12rem;

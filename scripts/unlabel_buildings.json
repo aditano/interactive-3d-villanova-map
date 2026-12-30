@@ -1,0 +1,17 @@
+[
+  {
+    "match_osm": "way/48564812",
+    "old_name": "Sovereign Bank",
+    "reason": "Neighboring business; not a Villanova campus building on the official map"
+  },
+  {
+    "match_osm": "way/1097356725",
+    "old_name": "The Agnes Irwin School",
+    "reason": "Neighboring school; not Villanova"
+  },
+  {
+    "match_osm": "way/1032365108",
+    "old_name": "Augustinian Province of Saint Thomas of Villanova",
+    "reason": "Off the official Villanova campus map key; left as unlabeled background"
+  }
+]

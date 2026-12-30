@@ -1,5 +1,10 @@
 #!/usr/bin/env python3
-"""Bake OSM-derived Villanova campus JSON for Blood std.Json decode."""
+"""Bake OSM-derived Villanova campus JSON for Blood std.Json decode.
+
+Scope: Villanova main, south, and west campus plus the Commons.
+Cabrini campus (Radnor) is out of scope and is outside data/raw's bbox.
+Do not trim south, west, or Commons footprints from the extract.
+"""
 
 from __future__ import annotations
 
@@ -454,12 +459,67 @@ class WalkGraph:
         return {"nodes": flat, "edges": edge_list, "building_nodes": []}
 
 
+UNLABEL_PATH = Path(__file__).resolve().parent / "unlabel_buildings.json"
+
+
 def load_curated() -> dict[str, dict]:
     with open(CURATED_PATH, encoding="utf-8") as f:
         rows = json.load(f)
-    by_osm = {r["match_osm"]: r for r in rows}
-    by_name = {r["match_name"].lower(): r for r in rows}
+    by_osm = {r["match_osm"]: r for r in rows if r.get("match_osm")}
+    by_name = {r["match_name"].lower(): r for r in rows if r.get("match_name")}
     return {"osm": by_osm, "name": by_name}
+
+
+def load_unlabel() -> dict[str, str]:
+    if not UNLABEL_PATH.exists():
+        return {}
+    with open(UNLABEL_PATH, encoding="utf-8") as f:
+        rows = json.load(f)
+    return {r["match_osm"]: r.get("reason") or "unlabeled" for r in rows}
+
+
+def point_in_ring(x: float, z: float, ring: list[tuple[float, float]]) -> bool:
+    inside = False
+    if len(ring) < 3:
+        return False
+    closed = ring if ring[0] == ring[-1] else ring + [ring[0]]
+    for i in range(len(closed) - 1):
+        x1, z1 = closed[i]
+        x2, z2 = closed[i + 1]
+        if (z1 > z) != (z2 > z):
+            xinters = (x2 - x1) * (z - z1) / ((z2 - z1) or 1e-15) + x1
+            if x < xinters:
+                inside = not inside
+    return inside
+
+
+def interior_point(ring: list[tuple[float, float]]) -> tuple[float, float]:
+    """Label/camera anchor guaranteed inside the footprint when possible."""
+    if not ring:
+        return (0.0, 0.0)
+    closed = ring if ring[0] == ring[-1] else ring + [ring[0]]
+    pts = closed[:-1]
+    cx = sum(p[0] for p in pts) / len(pts)
+    cz = sum(p[1] for p in pts) / len(pts)
+    if point_in_ring(cx, cz, closed):
+        return (cx, cz)
+    xs = [p[0] for p in pts]
+    zs = [p[1] for p in pts]
+    min_x, max_x = min(xs), max(xs)
+    min_z, max_z = min(zs), max(zs)
+    best: tuple[float, float] | None = None
+    best_d = -1.0
+    for i in range(14):
+        for j in range(14):
+            x = min_x + (max_x - min_x) * (i + 0.5) / 14.0
+            z = min_z + (max_z - min_z) * (j + 0.5) / 14.0
+            if not point_in_ring(x, z, closed):
+                continue
+            d = min(math.hypot(x - px, z - pz) for px, pz in pts)
+            if d > best_d:
+                best_d = d
+                best = (x, z)
+    return best if best is not None else (cx, cz)
 
 
 def apply_curated(building: dict, curated: dict[str, dict]) -> None:
@@ -468,7 +528,10 @@ def apply_curated(building: dict, curated: dict[str, dict]) -> None:
         row = curated["name"].get(building["name"].lower())
     if not row:
         return
-    building["category"] = row["category"]
+    # Official / curated display name (may differ from OSM tags).
+    if row.get("name"):
+        building["name"] = row["name"]
+    building["category"] = row.get("category") or building.get("category") or "Other"
     if row.get("desc"):
         building["desc"] = row["desc"]
     if row.get("inside"):
@@ -501,6 +564,7 @@ def main() -> int:
         src = json.load(f)
 
     curated = load_curated()
+    unlabel = load_unlabel()
     smeta = src["meta"]
 
     meta = {
@@ -517,23 +581,51 @@ def main() -> int:
     building_rings: list[list[tuple[float, float]]] = []
     for b in src["buildings"]:
         ring = raw_pts(b["f"])
-        cx, cz = centroid(ring)
+        lx, lz = interior_point(ring)
         name = b.get("n") or ""
         kind = b.get("kind") or "yes"
+        osm = b["osm"]
         rec = {
             "id": int(b["id"]),
-            "osm": b["osm"],
+            "osm": osm,
             "name": name,
             "category": category_for(kind, name),
             "height": float(b.get("h") or 10),
             "family": b.get("fam") or "default",
-            "cx": round(cx, 2),
-            "cz": round(cz, 2),
+            "cx": round(lx, 2),
+            "cz": round(lz, 2),
             "footprint": ring_from_raw(b["f"]),
         }
         apply_curated(rec, curated)
+        if osm in unlabel:
+            rec["name"] = ""
+            rec.pop("desc", None)
+            rec.pop("inside", None)
+            rec.pop("sources", None)
+            rec["category"] = category_for(kind, "")
         buildings_out.append(prune_building_optional(rec))
         building_rings.append(ring)
+
+    # Inject Villanova Stadium as a named, pickable building (bowl is also a special mesh).
+    st = src["stadium"]
+    stadium_osm = "way/27925494"
+    if not any(b.get("osm") == stadium_osm for b in buildings_out):
+        outer = raw_pts(st["outer"])
+        lx, lz = interior_point(outer)
+        stadium_rec = {
+            "id": 27925494,
+            "osm": stadium_osm,
+            "name": st.get("name") or "Villanova Stadium",
+            "category": "Athletics",
+            "height": float(st.get("h") or 15),
+            "family": "arena",
+            "cx": round(lx, 2),
+            "cz": round(lz, 2),
+            "footprint": ring_from_raw(st["outer"]),
+        }
+        apply_curated(stadium_rec, curated)
+        buildings_out.append(prune_building_optional(stadium_rec))
+        building_rings.append(outer)
 
     greens_out = [
         {
@@ -841,6 +933,11 @@ def main() -> int:
         """# Data attribution
 
 Campus geometry and labels are derived from [OpenStreetMap](https://www.openstreetmap.org/) contributors.
+Official building names follow the Villanova University Official Campus Map (July 2024)
+and current University sources where OSM tags are outdated.
+
+**Map scope:** Villanova main, south, and west campus plus the Commons.
+Cabrini campus (Radnor) is out of scope.
 
 - **Copyright:** © OpenStreetMap contributors
 - **License:** [Open Database License (ODbL) 1.0](https://opendatacommons.org/licenses/odbl/)
