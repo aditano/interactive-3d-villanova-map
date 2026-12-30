@@ -74,6 +74,13 @@ function formatHm(minutes) {
   return `${String(hh).padStart(2, "0")}:${String(mm).padStart(2, "0")}`;
 }
 
+/** 12-hour label for the visible clock only, e.g. "4:39 PM". */
+function formatClock12(minutes) {
+  const m = ((minutes % 1440) + 1440) % 1440;
+  const hh = Math.floor(m / 60);
+  return `${hh % 12 || 12}:${String(m % 60).padStart(2, "0")} ${hh < 12 ? "AM" : "PM"}`;
+}
+
 function $(id) {
   return document.getElementById(id);
 }
@@ -1495,7 +1502,7 @@ async function main() {
     }
     if (todClock) {
       const label = formatHm(civil.hour * 60 + civil.minute);
-      todClock.textContent = label;
+      todClock.textContent = formatClock12(civil.hour * 60 + civil.minute);
       todClock.dateTime = `${civil.year}-${String(civil.month).padStart(2, "0")}-${String(civil.day).padStart(2, "0")}T${label}:00`;
     }
     if (liveTime) scrubMinutes = civil.hour * 60 + civil.minute;

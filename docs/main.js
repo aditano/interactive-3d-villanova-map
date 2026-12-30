@@ -11,14 +11,14 @@ import {
   readRouteInfo,
   readSunPosition,
   asI32,
-} from "./glue.js";
-import { createRenderer } from "./gl.js";
-import { createCampusLife } from "./sim.js";
-import { prepareMesh, prepareTerrain, sampleTerrain } from "./terrain.js";
-import { addSites, createSiteLevels, gradeSites, siteTrees, stationDeckAt } from "./site.js";
-import { addCrossings, signalPlan } from "./crossings.js";
-import { createTapTracker, formatRoute, geoToWorld, groundHit, isOnCampus, routeRibbon } from "./nav.js";
-import { kindFromParam, startWeather, weatherIcon } from "./weather.js";
+} from "./glue.js?v=854ad2a-20261230214318";
+import { createRenderer } from "./gl.js?v=854ad2a-20261230214318";
+import { createCampusLife } from "./sim.js?v=854ad2a-20261230214318";
+import { prepareMesh, prepareTerrain, sampleTerrain } from "./terrain.js?v=854ad2a-20261230214318";
+import { addSites, createSiteLevels, gradeSites, siteTrees, stationDeckAt } from "./site.js?v=854ad2a-20261230214318";
+import { addCrossings, signalPlan } from "./crossings.js?v=854ad2a-20261230214318";
+import { createTapTracker, formatRoute, geoToWorld, groundHit, isOnCampus, routeRibbon } from "./nav.js?v=854ad2a-20261230214318";
+import { kindFromParam, startWeather, weatherIcon } from "./weather.js?v=854ad2a-20261230214318";
 
 const NY_TZ = "America/New_York";
 
@@ -72,6 +72,13 @@ function formatHm(minutes) {
   const hh = Math.floor(m / 60);
   const mm = m % 60;
   return `${String(hh).padStart(2, "0")}:${String(mm).padStart(2, "0")}`;
+}
+
+/** 12-hour label for the visible clock only, e.g. "4:39 PM". */
+function formatClock12(minutes) {
+  const m = ((minutes % 1440) + 1440) % 1440;
+  const hh = Math.floor(m / 60);
+  return `${hh % 12 || 12}:${String(m % 60).padStart(2, "0")} ${hh < 12 ? "AM" : "PM"}`;
 }
 
 function $(id) {
@@ -198,8 +205,8 @@ function labelBudget(camDist) {
 
 async function main() {
   status("");
-  const exp = await loadBlood(new URL("villanova_map.wasm", import.meta.url).href);
-  const campusRes = await fetch(new URL("data/campus.min.json", import.meta.url).href);
+  const exp = await loadBlood(new URL("villanova_map.wasm?v=854ad2a-20261230214318", import.meta.url).href);
+  const campusRes = await fetch(new URL("data/campus.min.json?v=854ad2a-20261230214318", import.meta.url).href);
   const campusText = await campusRes.text();
   const handle = callLoad(exp, campusText);
   if (!handle || handle === 0n) {
@@ -231,7 +238,7 @@ async function main() {
   const footprints = campusData.buildings || [];
   const loadJson = async (name) => {
     try {
-      const res = await fetch(new URL(`data/${name}`, import.meta.url).href);
+      const res = await fetch(new URL(`data/${name}?v=854ad2a-20261230214318`, import.meta.url).href);
       return res.ok ? await res.json() : null;
     } catch (err) {
       console.warn(`${name} skipped`, err);
@@ -1474,7 +1481,7 @@ async function main() {
     }
     if (todClock) {
       const label = formatHm(civil.hour * 60 + civil.minute);
-      todClock.textContent = label;
+      todClock.textContent = formatClock12(civil.hour * 60 + civil.minute);
       todClock.dateTime = `${civil.year}-${String(civil.month).padStart(2, "0")}-${String(civil.day).padStart(2, "0")}T${label}:00`;
     }
     if (liveTime) scrubMinutes = civil.hour * 60 + civil.minute;

@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-/** Desktop/tablet drawer, phone sheet and weather icon, driven through the UI. */
+/** Desktop/tablet drawer, phone sheet, weather icon, clock contrast and About placement, driven through the UI. */
 import fs from "node:fs";
 import { chromium } from "../.tools/node_modules/playwright/index.mjs";
 import { codeFromText, iconFromCode, weatherIcon } from "../web/weather.js";
@@ -27,7 +27,7 @@ for (const [text, code] of [["Mostly Cloudy", 3], ["Mostly Clear", 2], ["Fair", 
 
 const browser = await chromium.launch({ args: ["--ignore-gpu-blocklist", "--enable-webgl", "--use-gl=swiftshader", "--enable-unsafe-swiftshader"] });
 
-async function open({ w = 1280, h = 800, touch = false, query = "", weather = 2, nws = null, quality = process.env.QUALITY || "low" } = {}) {
+async function open({ w = 1280, h = 800, touch = false, query = "", time = "13:00", weather = 2, nws = null, quality = process.env.QUALITY || "low" } = {}) {
   const ctx = await browser.newContext({ viewport: { width: w, height: h }, isMobile: touch, hasTouch: touch });
   const page = await ctx.newPage();
   page.setDefaultTimeout(90000);
@@ -40,7 +40,7 @@ async function open({ w = 1280, h = 800, touch = false, query = "", weather = 2,
       ? r.fulfill({ status: 503, body: "{}" })
       : r.fulfill({ json: { properties: { textDescription: nws, temperature: { value: 6 } } } }));
   }
-  await page.goto(`${BASE}?date=2026-06-17&time=13:00&quality=${quality}&manual=1${query}`, { waitUntil: "domcontentloaded" });
+  await page.goto(`${BASE}?date=2026-06-17&time=${time}&quality=${quality}&manual=1${query}`, { waitUntil: "domcontentloaded" });
   await page.waitForFunction(() => window.__vuViewProj && window.__vuHeightAt && window.__vuWeather);
   return { ctx, page };
 }
@@ -70,6 +70,134 @@ const snap = async (page, name) => {
   await page.waitForTimeout(900);
   await page.screenshot({ path: `${SHOTS}/${name}.png` });
 };
+
+const overlaps = (a, b) => a.width > 0 && b.width > 0 && a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
+const hittable = (page, sel) => page.evaluate((s) => {
+  const el = document.querySelector(s), r = el.getBoundingClientRect();
+  const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+  return hit === el || el.contains(hit);
+}, sel);
+
+/**
+ * Worst-case WCAG contrast of an element's text. Translucent backgrounds are
+ * composited over pure black and pure white, which bounds any rendered scene.
+ */
+const contrast = (page, sel) => page.evaluate((s) => {
+  const parse = (c) => {
+    const n = c.match(/[\d.]+/g).map(Number);
+    return [n[0], n[1], n[2], n[3] ?? 1];
+  };
+  const over = (f, b) => [0, 1, 2].map((i) => f[i] * f[3] + b[i] * (1 - f[3]));
+  const lum = (c) => {
+    const [r, g, b] = c.map((v) => { v /= 255; return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; });
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  };
+  const el = document.querySelector(s);
+  const layers = [];
+  let opacity = 1;
+  for (let n = el; n && !n.classList.contains("shell"); n = n.parentElement) {
+    const cs = getComputedStyle(n);
+    layers.unshift(parse(cs.backgroundColor));
+    // Ignore the header's fade-in; only settled opacity counts.
+    if (!n.classList.contains("top")) opacity *= Number(cs.opacity);
+  }
+  const fg = parse(getComputedStyle(el).color);
+  fg[3] *= opacity;
+  return Math.min(...[[0, 0, 0], [255, 255, 255]].map((scene) => {
+    const bg = layers.reduce((acc, l) => over(l, acc), scene);
+    const [hi, lo] = [lum(over(fg, bg)), lum(bg)].sort((a, b) => b - a);
+    return (hi + 0.05) / (lo + 0.05);
+  }));
+}, sel);
+
+async function clockPinned(page, label, w) {
+  await page.evaluate(() => Promise.all(document.querySelector(".top").getAnimations().map((a) => a.finished.catch(() => {}))));
+  const c = await box(page, ".tod-clock"), brand = await box(page, ".brand");
+  const pos = await page.$eval(".tod-clock", (el) => getComputedStyle(el).position);
+  check((pos === "absolute" || pos === "fixed") && c.top >= 0 && c.top <= 16 && w - c.right >= 0 && w - c.right <= 16,
+    `${label}: clock pinned top-right ${fmt(c)}`);
+  check(!overlaps(c, brand), `${label}: clock clear of the title ${fmt(brand)}`);
+}
+
+async function clockChecks() {
+  const cases = [
+    ["13:00", "1:00 PM", "day", "clear"], ["12:00", "12:00 PM", null, "clouds"], ["16:39", "4:39 PM", null, "rain"],
+    ["06:30", "6:30 AM", null, "snow"], ["09:05", "9:05 AM", null, "storm"],
+    ["23:30", "11:30 PM", "night", "clear"], ["00:05", "12:05 AM", "night", "clouds"], ["22:15", "10:15 PM", null, "rain"],
+    ["02:00", "2:00 AM", null, "snow"], ["03:45", "3:45 AM", null, "storm"],
+  ];
+  for (const [time, text, phase, weather] of cases) {
+    const { ctx, page } = await open({ time, query: `&weather=${weather}` });
+    const label = `clock ${time} ${weather}`;
+    const got = await page.evaluate(() => ({
+      text: document.getElementById("tod-clock").textContent,
+      iso: document.getElementById("tod-clock").getAttribute("datetime"),
+      ny: window.__vuSun?.ny, tod: document.body.dataset.tod, kind: window.__vuWeather.kind,
+    }));
+    check(got.text === text, `${label}: shows "${got.text}"`);
+    check(got.iso === `2026-06-17T${time}:00` && got.ny === time, `${label}: datetime and __vuSun.ny stay 24-hour`);
+    check((phase ? got.tod === phase : !!got.tod) && got.kind === weather, `${label}: scene is ${got.tod}/${got.kind}`);
+    const ratio = await contrast(page, "#tod-clock");
+    check(ratio >= 4.5, `${label}: contrast ${ratio.toFixed(2)}:1 >= 4.5`);
+    const chip = await box(page, "#weather-chip"), clock = await box(page, ".tod-clock");
+    check(!overlaps(chip, clock) && (await contrast(page, "#weather-chip")) >= 4.5, `${label}: debug chip readable and clear of the clock`);
+    await ctx.close();
+  }
+
+  const { ctx, page } = await open({ time: "23:30", weather: 0 });
+  check((await page.locator(".tod-tz").count()) === 0 && !/\bET\b/.test(await page.textContent(".top")), "clock: no time zone label");
+  check((await page.locator(".tod-clock > #weather-icon").isVisible()) && (await page.locator(".tod-clock > #tod-clock").count()) === 1, "clock: weather icon shares the chip");
+  const css = await page.evaluate(() => [...document.styleSheets].flatMap((sh) => { try { return [...sh.cssRules]; } catch { return []; } })
+    .filter((r) => r.selectorText === ".tod-clock").map((r) => r.cssText).join("\n"));
+  check(/safe-area-inset-top/.test(css) && /safe-area-inset-right/.test(css), "clock: respects safe-area insets");
+  await clockPinned(page, "desktop 1280x800", 1280);
+  for (const phase of ["dawn", "day", "golden", "dusk", "night"]) {
+    await page.evaluate((p) => { document.body.dataset.tod = p; }, phase);
+    const ratio = await contrast(page, "#tod-clock");
+    check(ratio >= 4.5, `clock ${phase}: contrast ${ratio.toFixed(2)}:1 >= 4.5`);
+  }
+  await snap(page, "clock_night");
+  await ctx.close();
+}
+
+async function aboutChecks() {
+  const sizes = [
+    ["phone", 390, 844], ["phone", 430, 932], ["small phone", 320, 568],
+    ["Duo outer", 466, 678], ["Duo outer short", 466, 590], ["Duo inner", 669, 951], ["Duo inner", 951, 669],
+    ["Duo outer landscape", 678, 466], ["landscape", 844, 390], ["landscape", 932, 430], ["small landscape", 568, 320],
+  ];
+  const { ctx, page } = await open({ w: 390, h: 844, touch: true });
+  const press = (sel) => page.locator(sel).tap();
+  for (const [name, w, h] of sizes) {
+    const label = `${name} ${w}x${h}`;
+    await page.setViewportSize({ width: w, height: h });
+    await settle(page);
+    await clockPinned(page, label, w);
+    const phone = w < 700 || h <= 500;
+    const toggle = phone ? "#sheet-toggle" : "#drawer-tab";
+    const clear = async (state) => {
+      await settle(page);
+      const a = await box(page, "#about-toggle"), p = await box(page, "#panel");
+      const others = [await box(page, ".brand"), await box(page, ".tod-clock")];
+      check(inside(a, w, h) && !overlaps(a, p) && !others.some((o) => overlaps(a, o)) && (await hittable(page, "#about-toggle")),
+        `${label} ${state}: About ${fmt(a)} clear of search ${fmt(p)}`);
+      await press("#about-toggle");
+      const pop = await box(page, "#about-panel");
+      check(inside(pop, w, h) && pop.height >= 60 && (await hittable(page, "#about-close")), `${label} ${state}: About panel usable ${fmt(pop)}`);
+      if (phone) check(!overlaps(pop, p), `${label} ${state}: About panel clear of search`);
+      await press("#about-close");
+    };
+    await clear("collapsed");
+    await press(toggle);
+    await clear("expanded");
+    await page.evaluate(() => window.__vuSelectByName("Falvey"));
+    await clear("selected");
+    await page.evaluate(() => window.__vuSelectByName("__none__"));
+    if (await page.evaluate(() => !document.getElementById("panel").classList.contains("collapsed"))) await press(toggle);
+    await settle(page);
+  }
+  await ctx.close();
+}
 
 async function drawer(label, w, h, touch) {
   const { ctx, page } = await open({ w, h, touch });
@@ -123,6 +251,9 @@ async function drawer(label, w, h, touch) {
 }
 
 try {
+  await clockChecks();
+  await aboutChecks();
+
   await drawer("desktop 1280x800", 1280, 800, false);
   await drawer("laptop 1024x700", 1024, 700, false);
   await drawer("tablet 768x1024", 768, 1024, true);
