@@ -8,7 +8,7 @@
 
 **Strong:** Vic Maggitti Hall (Falvey Library), Finneran Pavilion, John and Joan Mullen Center for the Performing Arts, The Commons (McGuinn, Trinity, Canon), Bartley Hall, Connelly Center, Corr Hall, Alumni Hall
 
-**Weak (aerial-primary):** Tolentine Hall, Vasey Hall, Dougherty Hall, St. Mary's Hall, Mendel Science Center, Charles Widger School of Law / Scarpa / Garey, The Oreo (Awakening sculpture)
+**Weak (aerial-primary):** Tolentine Hall, Vasey Hall, Dougherty Hall, St. Mary's Hall, Mendel Science Center, Charles Widger School of Law / Scarpa / Garey
 
 ## Per-building modeling notes
 
@@ -26,9 +26,9 @@ Five-story Collegiate Gothic precast with stone veneer; corner towers/spires; ce
 
 ### Old Falvey Library
 
-Older limestone Gothic wing west of main Falvey. Wiki 2006 for proportions; prefer 2024 drone for context.
+Older limestone Gothic wing west of main Falvey. Wikimedia 2006 elevation + 2024 Falvey drone for context.
 
-**Model from:** DVRPC 2025 ortho crop (PASDA); Google satellite tile z=20 (center)
+**Model from:** Wikimedia Old Falvey; DVRPC 2025 ortho crop (PASDA); Google satellite tile z=20 (center)
 
 ### Finneran Pavilion
 
