@@ -6,6 +6,7 @@
  * Output is merged into the mesh prepared by terrain.js.
  */
 import { MESH_STRIDE, meshHeight, normalAt } from "./terrain.js";
+import * as station from "./station_site.js";
 
 // Material ids shared with gl.js and bake_sites.py.
 const M = {
@@ -31,18 +32,6 @@ const STEP_HALF = 2.1, STEP_RUN = 3.2;
 // Bridge centreline in the church frame, north to south (OSM way/691286372, 724633806).
 const LINE = [[-70, AXIS], [-105, 0.8], [-129, 0.9], [-161.2, 1.6], [-201.7, 2.4], [-213, 3.9]];
 const NORTH = -70, SOUTH = -213, ROAD_V = -116, SPAN = 9.6, HALF = 2.2;
-
-// North Spring Mill Road over the Keystone Corridor (OSM way/27925309).
-const STATION = {
-  road: [-4.68, -285.20, 18.89, -300.31, 42.47, -315.42, 66.04, -330.53, 88.70, -345.05],
-  sidewalk: [-1.91, -279.94, 41.98, -306.45, 81.04, -329.95, 96.58, -339.44],
-  tunnel: [77.08, -288.05, 83.67, -283.65, 93.24, -299.22, 95.37, -302.68, 88.06, -306.34],
-  south_portal: [80.38, -285.85],
-  north_portal: [91.72, -304.51],
-  half: 5.0,
-  sidewalk_w: 1.8,
-};
-const CLIP_PAVE = new Set([M.asphalt, M.path, M.road, M.curb, M.arterial]);
 
 function axisU(v) {
   for (let i = 1; i < LINE.length; i++) {
@@ -83,71 +72,19 @@ export function gradeSites(grid, buildings) {
       grid.heights[i] = h + fill * side * 1.1;
     }
   }
-  return grid;
-}
-
-function stationSpec(data) {
-  return { ...STATION, ...(data?.station || {}) };
-}
-
-function stationFrame(spec = STATION) {
-  const P = pairs(spec.road);
-  const a = P[0], b = P[P.length - 1];
-  const dx = b[0] - a[0], dz = b[1] - a[1], L = Math.hypot(dx, dz) || 1;
-  return { F: frame([a[0], a[1], dx / L, dz / L]), L, P };
-}
-
-function nearPoly(P, x, z, r) {
-  for (let i = 1; i < P.length; i++) {
-    const ax = P[i - 1][0], az = P[i - 1][1], bx = P[i][0], bz = P[i][1];
-    const dx = bx - ax, dz = bz - az, d2 = dx * dx + dz * dz || 1;
-    const t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / d2));
-    if (Math.hypot(x - (ax + dx * t), z - (az + dz * t)) < r) return true;
-  }
-  return false;
-}
-
-function stationDeckY(grid, F, L) {
-  const yS = meshHeight(grid, ...F.w(10, 0));
-  const yN = meshHeight(grid, ...F.w(L + 8, 0));
-  return Math.max(yS, yN, -3.85);
+  return station.gradeStation(grid);
 }
 
 /** Deck height on the Spring Mill span, or null off the raised roadway. */
-export function stationDeckAt(grid, x, z, spec = STATION) {
-  if (!grid?.heights) return null;
-  const { F, L } = stationFrame(spec);
-  const [u, v] = F.l(x, z);
-  const half = spec.half + spec.sidewalk_w + 1.1;
-  if (u < 16 || u > L + 10 || v > spec.half + 1.4 || v < -half) return null;
-  const yDeck = stationDeckY(grid, F, L);
-  const g = meshHeight(grid, x, z);
-  if (u < 30) return lerp(g, yDeck, smooth((u - 16) / 14));
-  if (u > L - 4) return lerp(yDeck, g, smooth((u - (L - 4)) / 14));
-  return yDeck;
+export function stationDeckAt(grid, x, z) {
+  return station.deckAt(grid, x, z);
 }
 
-function onStationPave(spec, x, z) {
-  const { F, L } = stationFrame(spec);
-  const [u, v] = F.l(x, z);
-  if (u >= 14 && u <= L + 12 && v <= spec.half + 1.6 && v >= -(spec.half + spec.sidewalk_w + 1.4)) return true;
-  return nearPoly(pairs(spec.tunnel), x, z, 3.1);
-}
-
-function clipStationGround(ground, spec) {
-  const keep = [];
-  for (let i = 0; i < ground.length; i += 36) {
-    const m = Math.round(ground[i + 8]);
-    const cx = (ground[i] + ground[i + 12] + ground[i + 24]) / 3;
-    const cz = (ground[i + 2] + ground[i + 14] + ground[i + 26]) / 3;
-    const drop = CLIP_PAVE.has(m) && onStationPave(spec, cx, cz);
-    if (!drop) for (let k = 0; k < 36; k++) keep.push(ground[i + k]);
-  }
-  return Float32Array.from(keep);
-}
+/** Keep vehicles passing beneath the Spring Mill deck on the ground. */
+export const settleActors = station.settleActors;
 
 /** Heights of the raised plaza and the bridge deck. */
-export function createSiteLevels(grid, buildings = [], sites = null) {
+export function createSiteLevels(grid, buildings = []) {
   const ground = (u, v) => meshHeight(grid, ...CHURCH.w(u, v));
   const plaza = churchBase(buildings) + PLAZA.rise;
   const foot = ground(AXIS, PLAZA.v0 - STEP_RUN);
@@ -181,11 +118,8 @@ export function createSiteLevels(grid, buildings = [], sites = null) {
     return null;
   };
 
-  const spec = stationSpec(sites);
   const walkAt = (x, z) => {
-    const g = meshHeight(grid, x, z);
-    const deck = stationDeckAt(grid, x, z, spec);
-    if (deck != null) return Math.max(g, deck);
+    const g = station.walkAt(grid, x, z);
     const [u, v] = CHURCH.l(x, z);
     if (Math.abs(u) > 14 || v > -20 || v < SOUTH) return g;
     const y = raised(u, v) ?? (onDeck(u, v) ? deckAt(v) : null);
@@ -198,10 +132,8 @@ export function createSiteLevels(grid, buildings = [], sites = null) {
    */
   const profile = (pts) => {
     const L = pts.map((p) => CHURCH.l(p.x, p.z));
-    const out = pts.map((p) => meshHeight(grid, p.x, p.z));
+    const out = station.walkProfile(grid, pts, pts.map((p) => meshHeight(grid, p.x, p.z)));
     for (let i = 0; i < pts.length; i++) {
-      const deck = stationDeckAt(grid, pts[i].x, pts[i].z, spec);
-      if (deck != null) out[i] = Math.max(out[i], deck);
       const [u, v] = L[i];
       if (Math.abs(u) > 14 || v > -20 || v < SOUTH - 2) continue;
       const a = L[Math.max(0, i - 1)], b = L[Math.min(L.length - 1, i + 1)];
@@ -743,91 +675,8 @@ function buildBridge(B, L, detail) {
   for (const s of [-1, 1]) B.beam(at(-203, s * 1.75), at(SOUTH, s * 1.75), 0.15, Y(-203) - 8, Y(-203) + 1, Y(SOUTH) - 8, Y(SOUTH) + 1, M.field, { top: M.lime });
 }
 
-// ---- Villanova Station: Spring Mill road bridge and track underpass ------
-
-function buildStationBridge(B, grid, spec, detail) {
-  const { F, L } = stationFrame(spec);
-  B.F = F;
-  const yDeck = stationDeckY(grid, F, L);
-  const half = spec.half, walk = spec.sidewalk_w;
-  const gAt = (u, v = 0) => meshHeight(grid, ...F.w(u, v));
-  const Y = (u) => {
-    const g = gAt(u);
-    if (u < 30) return lerp(g, yDeck, smooth((u - 16) / 14));
-    if (u > L - 4) return lerp(yDeck, g, smooth((u - (L - 4)) / 14));
-    return yDeck;
-  };
-  const U0 = 12, U1 = L + 14;
-  const n = Math.max(8, Math.round((U1 - U0) / (detail ? 3.2 : 6)));
-  const open0 = 46, open1 = 78; // track band under the deck
-  for (let k = 0; k < n; k++) {
-    const a = lerp(U0, U1, k / n), b = lerp(U0, U1, (k + 1) / n);
-    const ya = Y(a), yb = Y(b), ga = gAt(a), gb = gAt(b);
-    const open = (a + b) / 2 > open0 && (a + b) / 2 < open1;
-    const thick = open ? 0.85 : 0.35;
-    B.beam([a, 0], [b, 0], half, ya - thick, ya, yb - thick, yb, M.soffit, { top: M.road, bottom: open });
-    B.beam([a, -(half + walk / 2)], [b, -(half + walk / 2)], walk / 2, ya - 0.12, ya + 0.08, yb - 0.12, yb + 0.08, M.concrete, { top: M.path });
-    if (!open) {
-      B.beam([a, 0], [b, 0], half + 0.35, Math.min(ga, gb) - 1.2, ya - thick, Math.min(ga, gb) - 1.2, yb - thick, M.concrete);
-    }
-    for (const s of [1, -1]) {
-      const v = s > 0 ? half + 0.18 : -(half + walk + 0.18);
-      B.beam([a, v], [b, v], 0.22, ya, ya + 1.05, yb, yb + 1.05, M.concrete);
-      B.beam([a, v], [b, v], 0.28, ya + 1.05, ya + 1.18, yb + 1.05, yb + 1.18, M.lime);
-    }
-  }
-  // Abutments at the ends of the open rail span.
-  for (const u of [open0, open1]) {
-    const y = Y(u), g = gAt(u);
-    B.box(u - 1.1, -(half + walk + 0.4), u + 1.1, half + 0.5, g - 1.4, y - 0.8, M.concrete);
-  }
-  // Wing walls easing the fill back to grade.
-  for (const [u, dir] of [[U0 + 2, -1], [U1 - 2, 1]]) {
-    const y = Y(u), g = gAt(u);
-    for (const s of [1, -1]) {
-      const v = s > 0 ? half + 0.4 : -(half + walk + 0.4);
-      B.beam([u, v], [u + dir * 8, v + s * 1.6], 0.28, g - 0.8, y + 0.4, g - 0.4, g + 0.7, M.concrete);
-    }
-  }
-
-  // Pedestrian underpass: hide the draped tunnel ribbons and show the portals.
-  const south = spec.south_portal, north = spec.north_portal;
-  const portal = (p, q) => {
-    const mx = (p[0] + q[0]) / 2, mz = (p[1] + q[1]) / 2;
-    const dx = q[0] - p[0], dz = q[1] - p[1], len = Math.hypot(dx, dz) || 1;
-    const ux = dx / len, uz = dz / len, px = -uz, pz = ux;
-    const g = meshHeight(grid, mx, mz);
-    const hw = 1.7, hd = 1.3, h = 2.6;
-    const corner = (sx, sz, y) => [mx + ux * sx * hd + px * sz * hw, mz + uz * sx * hd + pz * sz * hw, y];
-    const W = WORLD;
-    const save = B.F;
-    B.F = W;
-    B.hexa(
-      [corner(-1, -1, g - 0.4), corner(1, -1, g - 0.4), corner(1, 1, g - 0.4), corner(-1, 1, g - 0.4)],
-      [corner(-1, -1, g + h), corner(1, -1, g + h), corner(1, 1, g + h), corner(-1, 1, g + h)],
-      M.concrete, { bottom: false },
-    );
-    B.quad(corner(-1, -0.72, g + 0.05), corner(-1, 0.72, g + 0.05), corner(-1, 0.72, g + 2.15), corner(-1, -0.72, g + 2.15), M.dark, [mx, mz, g + 1]);
-    B.F = save;
-  };
-  portal(south, [south[0] + 2.4, south[1] + 1.6]);
-  portal(north, [north[0] - 2.2, north[1] - 1.5]);
-  const save = B.F;
-  B.F = WORLD;
-  const tun = pairs(spec.tunnel);
-  for (let i = 1; i < tun.length; i++) {
-    const a = tun[i - 1], b = tun[i];
-    const ya = meshHeight(grid, a[0], a[1]) - 0.15, yb = meshHeight(grid, b[0], b[1]) - 0.15;
-    B.beam(a, b, 1.15, ya - 0.2, ya, yb - 0.2, yb, M.dark, { top: M.path });
-  }
-  B.F = save;
-}
-
-const WORLD = { w: (x, z) => [x, z], l: (x, z) => [x, z] };
-
 /** Append site ground layers and solids to a mesh from prepareMesh. */
 export function addSites(mesh, data, grid, levels, detail = true, plan = []) {
-  const spec = stationSpec(data);
   const ground = [], verts = [], idx = [];
   const merge = (B) => {
     const base = mesh.vertices.length / MESH_STRIDE + verts.length / MESH_STRIDE;
@@ -846,12 +695,18 @@ export function addSites(mesh, data, grid, levels, detail = true, plan = []) {
   buildPlaza(B, levels);
   buildBridge(B, levels, detail);
   merge(B);
-  const S = new Builder(stationFrame(spec).F);
-  buildStationBridge(S, grid, spec, detail);
+  const S = new Builder(station.BRIDGE_F);
+  // The rail frame is mirrored against the site frames, so flip the text axis.
+  const text = (c, f, y, str, size, w, m) => {
+    S.F = station.RAIL_F;
+    const P = panelAt(S, c, f, y);
+    lettering(S, str, size, w, (x, h) => P.at(-x, h), P.at(0, 0, -1), m);
+  };
+  station.buildStation(S, ground, grid, detail, text);
   merge(S);
   const cat = (T, a, b) => { const o = new T(a.length + b.length); o.set(a); o.set(b, a.length); return o; };
   return {
-    ground: cat(Float32Array, clipStationGround(mesh.ground, spec), ground),
+    ground: cat(Float32Array, station.clipGround(mesh.ground, grid, detail), ground),
     vertices: cat(Float32Array, mesh.vertices, verts),
     indices: cat(Uint32Array, mesh.indices, idx),
   };
@@ -875,5 +730,5 @@ export function siteTrees(trees, data) {
       return false;
     });
   });
-  return [...trees.filter((t) => !paved(t[0], t[1])), ...(data.trees || [])];
+  return [...trees.filter((t) => !paved(t[0], t[1]) && !station.stationClears(t[0], t[1])), ...(data.trees || [])];
 }
