@@ -2,9 +2,9 @@
  * WebGL2 renderer for the Textured 3D campus map.
  * Scene is drawn in linear HDR into the post chain in cinematic.js.
  */
-import { QUAD_VS, createPost, invert4, loadHdr, makeProgram } from "./cinematic.js?v=4813cca-20261230215001";
-import { buildTerrainMesh, meshHeight, sampleTerrain } from "./terrain.js?v=4813cca-20261230215001";
-import { ACTOR_STRIDE } from "./sim.js?v=4813cca-20261230215001";
+import { QUAD_VS, createPost, invert4, loadHdr, makeProgram } from "./cinematic.js?v=3c54f40-20261230215123";
+import { buildTerrainMesh, meshHeight, sampleTerrain } from "./terrain.js?v=3c54f40-20261230215123";
+import { ACTOR_STRIDE } from "./sim.js?v=3c54f40-20261230215123";
 
 // Warm practicals (linear-ish blackbody tints) shared by every tier.
 const WARM = `
@@ -1587,7 +1587,7 @@ export function createRenderer(canvas, options = {}) {
       if (canvas.width !== width || canvas.height !== height) { canvas.width = width; canvas.height = height; }
     },
     async loadTextures(base) {
-      const imgs = await Promise.all([...DET, "ground"].map((n) => loadImage(`${base}${n}.jpg?v=4813cca-20261230215001`).catch(() => null)));
+      const imgs = await Promise.all([...DET, "ground"].map((n) => loadImage(`${base}${n}.jpg?v=3c54f40-20261230215123`).catch(() => null)));
       gl.bindTexture(gl.TEXTURE_2D_ARRAY, detTex);
       DET.forEach((_, i) => { if (imgs[i]) gl.texSubImage3D(gl.TEXTURE_2D_ARRAY, 0, 0, 0, i, 512, 512, 1, gl.RGBA, gl.UNSIGNED_BYTE, imgs[i]); });
       gl.generateMipmap(gl.TEXTURE_2D_ARRAY);
@@ -1601,7 +1601,7 @@ export function createRenderer(canvas, options = {}) {
     },
     async loadSkies(base) {
       await Promise.all(["dawn", "day", "golden", "dusk", "night"].map(async (n) => {
-        try { skies[n] = prepareSky(gl, await loadHdr(`${base}${n}_1k.hdr?v=4813cca-20261230215001`), n === "golden" || n === "dawn" || n === "dusk"); } catch (err) { console.warn("HDRI", n, err); }
+        try { skies[n] = prepareSky(gl, await loadHdr(`${base}${n}_1k.hdr?v=3c54f40-20261230215123`), n === "golden" || n === "dawn" || n === "dusk"); } catch (err) { console.warn("HDRI", n, err); }
       }));
     },
     setTerrain(g) {
