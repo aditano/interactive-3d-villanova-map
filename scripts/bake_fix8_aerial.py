@@ -221,6 +221,9 @@ class Ctx:
         for k in ("surfaces", "paths", "roads", "plazas", "rail"):
             C[k] = undo_list(C[k])
         C["meta"].pop("fix8", None)
+        for i, b in C.pop("fix8_unbrick", []):
+            if b not in C["brick_paths"]:
+                C["brick_paths"].insert(min(i, len(C["brick_paths"])), b)
         for k in ("parking", "pitches"):
             self.PR[k] = undo_list(self.PR[k])
         self.PR["sources"].pop("fix8", None)
@@ -292,6 +295,12 @@ class Ctx:
             if b["id"] == key or (isinstance(key, str) and key in b["name"]):
                 return b
         raise KeyError(key)
+
+    def unbrick(self, i):
+        B = self.C["brick_paths"]
+        if i in B:
+            self.C.setdefault("fix8_unbrick", []).insert(0, [B.index(i), i])
+            B.remove(i)
 
     def next_id(self):
         self.nid += 1
@@ -678,7 +687,181 @@ def trees(cx):
     cx.log.append("trees: %d canopy trees added" % (n + 1))
 
 
-GROUPS = [("parking", parking), ("trees", trees)]
+# ---- 3. paths, roads, crosswalks ---------------------------------------------
+
+# crossing id: (painted length m, shift along the walk from first to last point)
+CROSSINGS = {
+    "aer-w12": (12.0, 3.5),          # #70 Burns Hall
+    "osm-n254987470": (21.4, 0.0),   # #11 station junction
+    "osm-n254986975": (9.5, 0.0),    # #9 Farley
+    "osm-n254986976": (10.0, 0.0),   # #10 Farley
+    "aer-w06": (10.5, 0.0),          # #68 Tolentine
+    "aer-w07": (10.5, 0.0),          # #69 Tolentine
+    "aer-w17": (12.0, 0.0),          # #75 law garage
+    "osm-n8915979363": (10.0, 0.0),  # #26 station
+    "osm-n13769053443": (10.0, 0.0), # #35 Mendel
+    "osm-n13667135469": (24.0, -3.0),  # #30 Spring Mill, east end at x~-479
+    "osm-n8060691393": (20.0, 0.0),  # #21 Commons entrance
+    "osm-n6299434779": (11.0, 0.0),  # #16 Commons drive
+    "aer-n-ithan-entrance": (17.7, 0.0),  # #53 North Ithan
+    "osm-n8915701385": (10.0, 0.0),  # #24 Davis
+    "aer-s-ithan-garage": (13.5, 0.0),    # #49 South Ithan
+    "aer-commons-drive": (10.0, 0.0),     # #50 Commons drive
+    "aer-s-ithan-south": (12.5, 0.0),     # #51 South Campus entrance
+    "osm-n14164882854": (10.0, -1.5),     # #38 Mullen entrance
+}
+
+
+def paths(cx):
+    C = cx.C
+    block = cx.bld.buffer(0.3)
+    n0 = len(C["paths"])
+
+    def asphalt(name, g, layer="pave"):
+        g = g.difference(block)
+        cx.surface("drive", g, name, layer, min_area=2)
+        cx.nocar.append(g.buffer(1.0))
+        return g
+
+    def widen(rid, a, b, w, name, shift=0.0):
+        L = LineString(cx.seg(rid, a, b))
+        if shift:
+            L = L.offset_curve(shift)
+        return asphalt(name, L.buffer(w / 2, cap_style=2))
+
+    def road_w(rid, w):
+        for r in C["roads"]:
+            if r["id"] == rid:
+                edit(r, w=w)
+                cx.clear.append(LineString(xy(r["pts"])).buffer(w / 2 + 1))
+
+    def walk(seq, name, w=2.0, cls="footway"):
+        cx.path(seq, name, w, cls)
+
+    def find_path(i):
+        return next((p for p in C["paths"] if p["id"] == i), None)
+
+    def flare(rid, at, toward, w0, w1, name):
+        """Tapered entrance: w0 wide at `at`, w1 wide at `toward`."""
+        s = cx.seg(rid, at, toward)
+        F = Frame.along(s[0], s[-1])
+        L = math.dist(s[0], s[-1])
+        return asphalt(name, Polygon([F.w(0, -w0 / 2), F.w(L, -w1 / 2), F.w(L, w1 / 2), F.w(0, w0 / 2)]))
+
+    # Sidewalks and walks.
+    L = LineString(cx.osm(864843257))
+    walk(list(substring(L, L.project(Point(394, 322)), L.project(Point(557, 452))).coords),
+         "Lancaster Avenue sidewalk across from the stadium")
+    lanc = LineString(cx.seg(423650576, (30, 126), (272, 212)))
+    walk(list(lanc.offset_curve(-10.3).simplify(0.3).coords), "Lancaster Avenue north sidewalk", 2.2)
+    L = LineString(cx.osm(104043654))
+    walk(list(substring(L, 0, L.project(Point(-155, 9))).coords), "Simpson Hall walk")
+    walk([(453, 86), (462, 76), (472, 67), (483, 57)], "Driscoll southeast walk", 2.2)
+    walk([(131, -422.5), (151, -425), (147, -431)], "St. Mary's south walk", 2.4)
+    walk([(-319, -40), (-316, -45), (-312, -51), (-307, -56), (-302, -58)], "Military Sciences walk", 2.4)
+    for i, side in ((1573497192, "south"), (1573497198, "north")):
+        if not find_path(i):
+            walk(cx.osm(i), f"Villanova Station {side} ramp", 1.8)
+    p = find_path(575589690)
+    if p:
+        edit(p, w=3.6)
+        cx.surface("concrete", disc(417, 34.5, 5.0), "Driscoll walk circle")
+    for seq in ([(-412, -805), (-360, -795), (-318, -786)], [(-404, -811), (-348, -827), (-328, -840)],
+                [(-360, -795), (-328, -840)]):
+        cx.surface("dirt", strip(seq, 2.6, 1), "Meadow trail", "pave")
+
+    # Riley Ellipse: the real walk is a wide concrete ring inside the old brick one.
+    ring = find_path(575595865)
+    if ring:
+        old = poly(xy(ring["pts"]))
+        lawn = cx.osmp(427856094).buffer(-2.5).buffer(2.5)
+        new = lawn.buffer(2.6, quad_segs=4).simplify(0.3)
+        cx.unbrick(575595865)
+        edit(ring, pts=pts(new.exterior.coords), w=4.6)
+        cx.clear.append(new.exterior.buffer(3.5))
+        south = old.buffer(3.0).difference(lawn).intersection(box(165, -12, 235, 40))
+        cx.surface("brickpad", south, "Riley Ellipse brick surround", "pave")
+        crescent = lawn.union(affinity.translate(lawn, 0.5, 5.5)).buffer(2.6)
+        cx.surface("concrete", crescent.difference(lawn.buffer(0.2)), "Riley Ellipse walk", "top")
+        for p in C["paths"]:
+            if p is ring or p.get("_fix") == TAG:
+                continue
+            q = xy(p["pts"])
+            for end in (0, -1):
+                e = Point(q[end])
+                if old.exterior.distance(e) < 2.5 and new.exterior.distance(e) > 1.5:
+                    t = nearest_points(new.exterior, e)[0]
+                    q = [(t.x, t.y)] + q if end == 0 else q + [(t.x, t.y)]
+            if len(q) != len(p["pts"]):
+                edit(p, pts=pts(q, close=False))
+
+    # Roads.
+    dun = [(-58, -813), (-59, -820), (-50, -826), (-25, -840), (0, -848), (30, -853)]
+    if cx.graph_hits(LineString(dun).buffer(1.0)) == 0:
+        C["roads"].append({"id": cx.next_id(), "name": "", "cls": "service", "w": 5.0, "_fix": TAG,
+                           "pts": pts(dun, close=False)})
+        cx.clear.append(strip(dun, 8))
+    else:
+        asphalt("Dundale link drive", strip(dun, 5))
+    widen(40532807, (16, -413), (-54, -431), 9.0, "Farley drive")
+    widen(23557344, (-68, -104), (-100, -132), 11.0, "Tolentine drive")
+    cx.surface("brickpad", poly([(-84, -129), (-76, -137), (-64, -128), (-70, -116), (-76, -119)]).difference(block),
+               "Tolentine brick plaza")
+    widen(578765779, (-79, 101), (-97, 178), 11.0, "Commons entrance drive")
+    flare(578765779, (-80.5, 107), (-85.5, 128), 30.0, 12.0, "Commons entrance flare")
+    flare(578765779, (-97.5, 180), (-94.5, 166), 18.0, 11.0, "Commons drive south flare")
+    asphalt("Station junction", poly([(46, -367), (52, -370), (66, -377), (68, -371), (64, -362), (66, -348),
+                                      (58, -350), (50, -358)]))
+    road_w(575589688, 8.0)
+    widen(23557323, (308, -56), (344, 18), 8.0, "Connelly loop approach")
+    widen(40532673, (352, 9), (359, -14), 8.0, "Connelly loop approach")
+    road_w(575589687, 8.0)
+    asphalt("Connelly junction", disc(345, 8, 9).union(poly([(336, -2), (345, 6), (353, -2), (352, 12), (344, 20)])))
+    asphalt("South Ithan junction", poly([(206, 300), (214, 298), (226, 296), (232, 300), (226, 306), (236, 314),
+                                          (232, 326), (220, 334), (212, 330), (214, 318)]))
+    flare(770603607, (418, 323), (404, 337), 20.0, 9.0, "Mullen entrance flare")
+    widen(770603607, (404, 337), (392, 348), 9.0, "Mullen entrance")
+    asphalt("North Ithan entrance flare", poly([(486, 164), (496, 158), (506, 158), (508, 172), (500, 180), (490, 176)]))
+    asphalt("Davis apron", poly([(560, 180), (572, 168), (582, 164), (582, 176), (574, 186), (564, 186)]))
+    asphalt("Law garage junction", poly([(174, -374), (186, -378), (194, -374), (194, -360), (180, -358), (176, -364)]))
+    widen(599866497, (131, -330), (134, -308), 10.0, "Station drive")
+    widen(40532673, (88, -266), (110, -254), 10.0, "Mendel drive")
+    # Austin and Garey drives sit ~3 m off; pave the real side and keep the centreline for routing.
+    widen(23557471, (85, -20.5), (136, -6), 6.0, "Austin drive", shift=-2.0)
+    widen(29008097, (331, -438), (370, -370), 7.0, "Garey drive", shift=2.0)
+
+    # Crosswalks: paint only covers asphalt, so lay asphalt under the full length.
+    done = 0
+    for x in cx.X["crossings"]:
+        if x["id"] not in CROSSINGS or x.get("drawn_by"):
+            continue
+        ln, sh = CROSSINGS[x["id"]]
+        q = pairs(x["pts"])
+        a, b = q[0], q[-1]
+        ux, uz = unit(b[0] - a[0], b[1] - a[1])
+        cur = math.dist(a, b)
+        m = ((a[0] + b[0]) / 2 + ux * sh, (a[1] + b[1]) / 2 + uz * sh)
+        s0, s1 = -ln / 2, ln / 2
+        A = (m[0] + ux * s0, m[1] + uz * s0)
+        B = (m[0] + ux * s1, m[1] + uz * s1)
+        # Keep every original point inside the new line so routing still matches.
+        e0 = min(s0, -cur / 2 - sh)
+        e1 = max(s1, cur / 2 - sh)
+        P0, P1 = (m[0] + ux * e0, m[1] + uz * e0), (m[0] + ux * e1, m[1] + uz * e1)
+        edit(x, pts=[round(v, 2) for v in (*P0, *P1)], half=round(ln / 2, 1))
+        dx, dz = unit(*x.get("dir", (uz, -ux)))
+        if abs(dx * uz - dz * ux) < 0.45:
+            dx, dz = uz, -ux
+        d = 3.0
+        pad = Polygon([(A[0] - dx * d, A[1] - dz * d), (B[0] - dx * d, B[1] - dz * d),
+                       (B[0] + dx * d, B[1] + dz * d), (A[0] + dx * d, A[1] + dz * d)])
+        asphalt(f"Crosswalk apron {x['id']}", pad, "top")
+        cx.clear.append(pad.buffer(3))
+        done += 1
+    cx.log.append("paths: %d walks added, %d crosswalks lengthened" % (len(C["paths"]) - n0, done))
+
+
+GROUPS = [("parking", parking), ("trees", trees), ("paths", paths)]
 
 
 def main():
