@@ -1,13 +1,13 @@
 # Villanova map — cross-device testing
 
-- **Commit tested:** `87685b3008dec769013099c4ebe097fe1462c56e` (`87685b3`)
-- **Base URL:** `http://127.0.0.1:8790/interactive-3d-villanova-map/`
-- **Date:** 2026-12-30T02:55:13.994Z
+- **Commit tested:** `d5587174bc50856e32b94c4a161cfcad3b3c2824` (`d558717`)
+- **Base URL:** `http://127.0.0.1:8790/interactive-3d-villanova-map/?quality=low`
+- **Date:** 2026-12-30T13:00:29.006Z
 - **Harness:** `scripts/cross_device_test.mjs` (Playwright Chromium / Firefox / WebKit)
 
 ## Summary
 
-Checks: **303 passed**, **20 failed** across 11 device/engine configurations.
+Checks: **325 passed**, **5 failed** across 11 device/engine configurations.
 
 Headless software rendering FPS/load times are **not representative** of real GPU devices.
 
@@ -17,17 +17,17 @@ Headless software rendering FPS/load times are **not representative** of real GP
 | --- | --- | --- | --- | --- | --- |
 | desktop-1440x900 | chromium | 1440x900 | load-no-console-errors | PASS |  |
 | desktop-1440x900 | chromium | 1440x900 | load-no-failed-requests | PASS |  |
-| desktop-1440x900 | chromium | 1440x900 | webgl-nonblank | PASS | {"ok":true,"via":"readPixels","nonzero":4096,"avg":87.20320638020833,"w":64,"h":64} |
+| desktop-1440x900 | chromium | 1440x900 | webgl-nonblank | PASS | {"ok":true,"via":"readPixels","nonzero":4096,"avg":101.94270833333333,"w":64,"h":64} |
 | desktop-1440x900 | chromium | 1440x900 | orbit-mouse-drag | PASS | viewProj changed |
 | desktop-1440x900 | chromium | 1440x900 | pan-shift-drag | PASS | viewProj changed |
 | desktop-1440x900 | chromium | 1440x900 | zoom-wheel | PASS | viewProj changed |
 | desktop-1440x900 | chromium | 1440x900 | drag-does-not-select | PASS | before=86 after=86 h2=1 |
 | desktop-1440x900 | chromium | 1440x900 | scene-click-selects-building | PASS | selected="St. Thomas of Villanova Church" |
 | desktop-1440x900 | chromium | 1440x900 | panel-sections-no-overlap | PASS | sections=3 |
-| desktop-1440x900 | chromium | 1440x900 | selected-in-clear-map | PASS | xy=(561,438) clearBottom=850 phone=false |
+| desktop-1440x900 | chromium | 1440x900 | selected-in-clear-map | PASS | xy=(537,424) clearBottom=900 phone=false |
 | desktop-1440x900 | chromium | 1440x900 | search-falvey | PASS | count=2 |
 | desktop-1440x900 | chromium | 1440x900 | search-maggitti | PASS | count=1 |
-| desktop-1440x900 | chromium | 1440x900 | map-labels-present | PASS | labels=17 |
+| desktop-1440x900 | chromium | 1440x900 | map-labels-present | PASS | labels=15 |
 | desktop-1440x900 | chromium | 1440x900 | search-no-results | PASS | count=0 |
 | desktop-1440x900 | chromium | 1440x900 | category-library | PASS | count=3 |
 | desktop-1440x900 | chromium | 1440x900 | route-computed | PASS | Walking route 273 m · ~3 min Head out and continue 36 m. Turn left and continu |
@@ -35,7 +35,7 @@ Headless software rendering FPS/load times are **not representative** of real GP
 | desktop-1440x900 | chromium | 1440x900 | details-collapsed-on-route | PASS |  |
 | desktop-1440x900 | chromium | 1440x900 | clear-route | PASS |  |
 | desktop-1440x900 | chromium | 1440x900 | route-from-to-buttons | PASS | buttons Walking route 273 m · ~3 min Head out and contin |
-| desktop-1440x900 | chromium | 1440x900 | panel-scroll | PASS | scroll 0→5 |
+| desktop-1440x900 | chromium | 1440x900 | panel-scroll | FAIL | scroll 0→0 |
 | desktop-1440x900 | chromium | 1440x900 | sheet-collapse | PASS | n/a — desktop panel layout at this width |
 | desktop-1440x900 | chromium | 1440x900 | controls-reachable-idle | PASS | idle |
 | desktop-1440x900 | chromium | 1440x900 | controls-reachable-selected | PASS | selected |
@@ -46,17 +46,17 @@ Headless software rendering FPS/load times are **not representative** of real GP
 | desktop-1440x900 | chromium | 1440x900 | random-routes | PASS | ok=3 fail=0 |
 | desktop-1440x900 | webkit | 1440x900 | load-no-console-errors | PASS |  |
 | desktop-1440x900 | webkit | 1440x900 | load-no-failed-requests | PASS |  |
-| desktop-1440x900 | webkit | 1440x900 | webgl-nonblank | PASS | {"ok":true,"via":"readPixels","nonzero":4096,"avg":97.84920247395833,"w":64,"h":64} |
+| desktop-1440x900 | webkit | 1440x900 | webgl-nonblank | PASS | {"ok":true,"via":"readPixels","nonzero":4096,"avg":102.85685221354167,"w":64,"h":64} |
 | desktop-1440x900 | webkit | 1440x900 | orbit-mouse-drag | PASS | viewProj changed |
 | desktop-1440x900 | webkit | 1440x900 | pan-shift-drag | PASS | viewProj changed |
-| desktop-1440x900 | webkit | 1440x900 | zoom-wheel | FAIL | viewProj unchanged |
+| desktop-1440x900 | webkit | 1440x900 | zoom-wheel | PASS | viewProj changed |
 | desktop-1440x900 | webkit | 1440x900 | drag-does-not-select | PASS | before=86 after=86 h2=1 |
 | desktop-1440x900 | webkit | 1440x900 | scene-click-selects-building | PASS | selected="St. Thomas of Villanova Church" |
 | desktop-1440x900 | webkit | 1440x900 | panel-sections-no-overlap | PASS | sections=3 |
-| desktop-1440x900 | webkit | 1440x900 | selected-in-clear-map | PASS | xy=(561,438) clearBottom=850 phone=false |
+| desktop-1440x900 | webkit | 1440x900 | selected-in-clear-map | PASS | xy=(537,424) clearBottom=900 phone=false |
 | desktop-1440x900 | webkit | 1440x900 | search-falvey | PASS | count=2 |
 | desktop-1440x900 | webkit | 1440x900 | search-maggitti | PASS | count=1 |
-| desktop-1440x900 | webkit | 1440x900 | map-labels-present | PASS | labels=17 |
+| desktop-1440x900 | webkit | 1440x900 | map-labels-present | PASS | labels=15 |
 | desktop-1440x900 | webkit | 1440x900 | search-no-results | PASS | count=0 |
 | desktop-1440x900 | webkit | 1440x900 | category-library | PASS | count=3 |
 | desktop-1440x900 | webkit | 1440x900 | route-computed | PASS | Walking route 273 m · ~3 min Head out and continue 36 m. Turn left and continue |
@@ -64,7 +64,7 @@ Headless software rendering FPS/load times are **not representative** of real GP
 | desktop-1440x900 | webkit | 1440x900 | details-collapsed-on-route | PASS |  |
 | desktop-1440x900 | webkit | 1440x900 | clear-route | PASS |  |
 | desktop-1440x900 | webkit | 1440x900 | route-from-to-buttons | PASS | buttons Walking route 273 m · ~3 min Head out and continu |
-| desktop-1440x900 | webkit | 1440x900 | panel-scroll | PASS | scroll 0→22 |
+| desktop-1440x900 | webkit | 1440x900 | panel-scroll | FAIL | scroll 0→0 |
 | desktop-1440x900 | webkit | 1440x900 | sheet-collapse | PASS | n/a — desktop panel layout at this width |
 | desktop-1440x900 | webkit | 1440x900 | controls-reachable-idle | PASS | idle |
 | desktop-1440x900 | webkit | 1440x900 | controls-reachable-selected | PASS | selected |
@@ -75,17 +75,17 @@ Headless software rendering FPS/load times are **not representative** of real GP
 | desktop-1440x900 | webkit | 1440x900 | random-routes | PASS | ok=3 fail=0 |
 | desktop-1440x900 | firefox | 1440x900 | load-no-console-errors | PASS |  |
 | desktop-1440x900 | firefox | 1440x900 | load-no-failed-requests | PASS |  |
-| desktop-1440x900 | firefox | 1440x900 | webgl-nonblank | PASS | {"ok":true,"via":"readPixels","nonzero":4096,"avg":87.17146809895833,"w":64,"h":64} |
+| desktop-1440x900 | firefox | 1440x900 | webgl-nonblank | PASS | {"ok":true,"via":"readPixels","nonzero":4096,"avg":103.45499674479167,"w":64,"h":64} |
 | desktop-1440x900 | firefox | 1440x900 | orbit-mouse-drag | PASS | viewProj changed |
 | desktop-1440x900 | firefox | 1440x900 | pan-shift-drag | PASS | viewProj changed |
-| desktop-1440x900 | firefox | 1440x900 | zoom-wheel | FAIL | viewProj unchanged |
+| desktop-1440x900 | firefox | 1440x900 | zoom-wheel | PASS | viewProj changed |
 | desktop-1440x900 | firefox | 1440x900 | drag-does-not-select | PASS | before=86 after=86 h2=1 |
 | desktop-1440x900 | firefox | 1440x900 | scene-click-selects-building | PASS | selected="St. Thomas of Villanova Church" |
 | desktop-1440x900 | firefox | 1440x900 | panel-sections-no-overlap | PASS | sections=3 |
-| desktop-1440x900 | firefox | 1440x900 | selected-in-clear-map | PASS | xy=(562,439) clearBottom=850 phone=false |
+| desktop-1440x900 | firefox | 1440x900 | selected-in-clear-map | PASS | xy=(537,424) clearBottom=900 phone=false |
 | desktop-1440x900 | firefox | 1440x900 | search-falvey | PASS | count=2 |
 | desktop-1440x900 | firefox | 1440x900 | search-maggitti | PASS | count=1 |
-| desktop-1440x900 | firefox | 1440x900 | map-labels-present | PASS | labels=17 |
+| desktop-1440x900 | firefox | 1440x900 | map-labels-present | PASS | labels=15 |
 | desktop-1440x900 | firefox | 1440x900 | search-no-results | PASS | count=0 |
 | desktop-1440x900 | firefox | 1440x900 | category-library | PASS | count=3 |
 | desktop-1440x900 | firefox | 1440x900 | route-computed | PASS | Walking route 273 m · ~3 min Head out and continue 36 m. Turn left and continu |
@@ -93,7 +93,7 @@ Headless software rendering FPS/load times are **not representative** of real GP
 | desktop-1440x900 | firefox | 1440x900 | details-collapsed-on-route | PASS |  |
 | desktop-1440x900 | firefox | 1440x900 | clear-route | PASS |  |
 | desktop-1440x900 | firefox | 1440x900 | route-from-to-buttons | PASS | buttons Walking route 273 m · ~3 min Head out and contin |
-| desktop-1440x900 | firefox | 1440x900 | panel-scroll | PASS | scroll 0→1 |
+| desktop-1440x900 | firefox | 1440x900 | panel-scroll | FAIL | scroll 0→0 |
 | desktop-1440x900 | firefox | 1440x900 | sheet-collapse | PASS | n/a — desktop panel layout at this width |
 | desktop-1440x900 | firefox | 1440x900 | controls-reachable-idle | PASS | idle |
 | desktop-1440x900 | firefox | 1440x900 | controls-reachable-selected | PASS | selected |
@@ -104,9 +104,9 @@ Headless software rendering FPS/load times are **not representative** of real GP
 | desktop-1440x900 | firefox | 1440x900 | random-routes | PASS | ok=3 fail=0 |
 | iPhone SE | webkit | 320x568 (portrait) | load-no-console-errors | PASS |  |
 | iPhone SE | webkit | 320x568 (portrait) | load-no-failed-requests | PASS |  |
-| iPhone SE | webkit | 320x568 (portrait) | webgl-nonblank | PASS | {"ok":true,"via":"readPixels","nonzero":4096,"avg":97.93408203125,"w":64,"h":64} |
+| iPhone SE | webkit | 320x568 (portrait) | webgl-nonblank | PASS | {"ok":true,"via":"readPixels","nonzero":4096,"avg":103.168212890625,"w":64,"h":64} |
 | iPhone SE | webkit | 320x568 (portrait) | panel-sections-no-overlap | PASS | sections=3 |
-| iPhone SE | webkit | 320x568 (portrait) | selected-in-clear-map | PASS | xy=(159,148) clearBottom=291 phone=true |
+| iPhone SE | webkit | 320x568 (portrait) | selected-in-clear-map | PASS | xy=(160,103) clearBottom=284 phone=true |
 | iPhone SE | webkit | 320x568 (portrait) | touch-one-finger-drag | PASS | viewProj changed |
 | iPhone SE | webkit | 320x568 (portrait) | touch-pinch-zoom | PASS | viewProj changed |
 | iPhone SE | webkit | 320x568 (portrait) | touch-two-finger-pan | PASS | viewProj changed |
@@ -114,7 +114,7 @@ Headless software rendering FPS/load times are **not representative** of real GP
 | iPhone SE | webkit | 320x568 (portrait) | touch-drag-does-not-select | PASS | before=86 after=86 |
 | iPhone SE | webkit | 320x568 (portrait) | search-falvey | PASS | count=2 |
 | iPhone SE | webkit | 320x568 (portrait) | search-maggitti | PASS | count=1 |
-| iPhone SE | webkit | 320x568 (portrait) | map-labels-present | PASS | labels=4 |
+| iPhone SE | webkit | 320x568 (portrait) | map-labels-present | PASS | labels=2 |
 | iPhone SE | webkit | 320x568 (portrait) | search-no-results | PASS | count=0 |
 | iPhone SE | webkit | 320x568 (portrait) | category-library | PASS | count=3 |
 | iPhone SE | webkit | 320x568 (portrait) | route-computed | PASS | Walking route 273 m · ~3 min Head out and continue 36 m. Turn left and continue |
@@ -122,20 +122,22 @@ Headless software rendering FPS/load times are **not representative** of real GP
 | iPhone SE | webkit | 320x568 (portrait) | details-collapsed-on-route | PASS |  |
 | iPhone SE | webkit | 320x568 (portrait) | clear-route | PASS |  |
 | iPhone SE | webkit | 320x568 (portrait) | route-from-to-buttons | PASS | buttons Walking route 273 m · ~3 min Head out and continu |
-| iPhone SE | webkit | 320x568 (portrait) | panel-scroll-collapse | FAIL | mouse.wheel: Mouse wheel is not supported in mobile WebKit |
-| iPhone SE | webkit | 320x568 (portrait) | no-horizontal-overflow | PASS | panel 286/286 |
+| iPhone SE | webkit | 320x568 (portrait) | panel-scroll | PASS | scroll 0→160 |
+| iPhone SE | webkit | 320x568 (portrait) | sheet-collapse | PASS |  |
+| iPhone SE | webkit | 320x568 (portrait) | sheet-expand | PASS |  |
+| iPhone SE | webkit | 320x568 (portrait) | no-horizontal-overflow | PASS | panel 304/304 |
 | iPhone SE | webkit | 320x568 (portrait) | tap-target-sizes | PASS | bad=0/40 |
 | iPhone SE | webkit | 320x568 (portrait) | controls-reachable-idle | PASS | idle |
 | iPhone SE | webkit | 320x568 (portrait) | controls-reachable-selected | PASS | selected |
 | iPhone SE | webkit | 320x568 (portrait) | details-first-after-select | PASS | first=details |
 | iPhone SE | webkit | 320x568 (portrait) | controls-reachable-route | PASS | route |
 | iPhone SE | webkit | 320x568 (portrait) | random-routes | PASS | ok=5 fail=0 |
-| iPhone SE | webkit | 320x568 (portrait) | orientation-rotate-still-renders | PASS | {"ok":true,"via":"readPixels","nonzero":4096,"avg":97.71915690104167,"w":64,"h":64} |
+| iPhone SE | webkit | 320x568 (portrait) | orientation-rotate-still-renders | PASS | {"ok":true,"via":"readPixels","nonzero":4096,"avg":113.314208984375,"w":64,"h":64} |
 | iPhone SE | webkit | 568x320 (landscape) | load-no-console-errors | PASS |  |
 | iPhone SE | webkit | 568x320 (landscape) | load-no-failed-requests | PASS |  |
-| iPhone SE | webkit | 568x320 (landscape) | webgl-nonblank | PASS | {"ok":true,"via":"readPixels","nonzero":4096,"avg":97.94905598958333,"w":64,"h":64} |
+| iPhone SE | webkit | 568x320 (landscape) | webgl-nonblank | PASS | {"ok":true,"via":"readPixels","nonzero":4096,"avg":108.01424153645833,"w":64,"h":64} |
 | iPhone SE | webkit | 568x320 (landscape) | panel-sections-no-overlap | PASS | sections=3 |
-| iPhone SE | webkit | 568x320 (landscape) | selected-in-clear-map | PASS | xy=(283,62) clearBottom=140 phone=true |
+| iPhone SE | webkit | 568x320 (landscape) | selected-in-clear-map | PASS | xy=(284,58) clearBottom=136 phone=true |
 | iPhone SE | webkit | 568x320 (landscape) | touch-one-finger-drag | PASS | viewProj changed |
 | iPhone SE | webkit | 568x320 (landscape) | touch-pinch-zoom | PASS | viewProj changed |
 | iPhone SE | webkit | 568x320 (landscape) | touch-two-finger-pan | PASS | viewProj changed |
@@ -143,37 +145,37 @@ Headless software rendering FPS/load times are **not representative** of real GP
 | iPhone SE | webkit | 568x320 (landscape) | touch-drag-does-not-select | PASS | before=86 after=86 |
 | iPhone SE | webkit | 568x320 (landscape) | search-falvey | PASS | count=2 |
 | iPhone SE | webkit | 568x320 (landscape) | search-maggitti | PASS | count=1 |
-| iPhone SE | webkit | 568x320 (landscape) | map-labels-present | PASS | labels=13 |
+| iPhone SE | webkit | 568x320 (landscape) | map-labels-present | PASS | labels=11 |
 | iPhone SE | webkit | 568x320 (landscape) | search-no-results | PASS | count=0 |
 | iPhone SE | webkit | 568x320 (landscape) | category-library | PASS | count=3 |
-| iPhone SE | webkit | 568x320 (landscape) | route-computed | FAIL |  |
-| iPhone SE | webkit | 568x320 (landscape) | route-steps-visible | FAIL |  |
+| iPhone SE | webkit | 568x320 (landscape) | route-computed | PASS | Walking route 273 m · ~3 min Head out and continue 36 m. Turn left and continue |
+| iPhone SE | webkit | 568x320 (landscape) | route-steps-visible | PASS |  |
 | iPhone SE | webkit | 568x320 (landscape) | details-collapsed-on-route | PASS |  |
 | iPhone SE | webkit | 568x320 (landscape) | clear-route | PASS |  |
-| iPhone SE | webkit | 568x320 (landscape) | route-from-to-buttons | FAIL | buttons |
-| iPhone SE | webkit | 568x320 (landscape) | panel-scroll | FAIL | panel-scroll not measurable |
+| iPhone SE | webkit | 568x320 (landscape) | route-from-to-buttons | PASS | buttons Walking route 273 m · ~3 min Head out and continu |
+| iPhone SE | webkit | 568x320 (landscape) | panel-scroll | PASS | scroll 0→160 |
 | iPhone SE | webkit | 568x320 (landscape) | sheet-collapse | PASS |  |
 | iPhone SE | webkit | 568x320 (landscape) | sheet-expand | PASS |  |
-| iPhone SE | webkit | 568x320 (landscape) | no-horizontal-overflow | PASS | panel 534/534 |
+| iPhone SE | webkit | 568x320 (landscape) | no-horizontal-overflow | PASS | panel 552/552 |
 | iPhone SE | webkit | 568x320 (landscape) | tap-target-sizes | PASS | bad=0/40 |
 | iPhone SE | webkit | 568x320 (landscape) | controls-reachable-idle | PASS | idle |
 | iPhone SE | webkit | 568x320 (landscape) | controls-reachable-selected | PASS | selected |
 | iPhone SE | webkit | 568x320 (landscape) | details-first-after-select | PASS | first=details |
 | iPhone SE | webkit | 568x320 (landscape) | controls-reachable-route | PASS | route |
-| iPhone SE | webkit | 568x320 (landscape) | orientation-rotate-still-renders | PASS | {"ok":true,"via":"readPixels","nonzero":4096,"avg":97.94791666666667,"w":64,"h":64} |
+| iPhone SE | webkit | 568x320 (landscape) | orientation-rotate-still-renders | PASS | {"ok":true,"via":"readPixels","nonzero":4096,"avg":95.79996744791667,"w":64,"h":64} |
 | iPhone 15 | webkit | 393x659 (portrait) | load-no-console-errors | PASS |  |
 | iPhone 15 | webkit | 393x659 (portrait) | load-no-failed-requests | PASS |  |
-| iPhone 15 | webkit | 393x659 (portrait) | webgl-nonblank | PASS | {"ok":true,"via":"readPixels","nonzero":4096,"avg":97.75276692708333,"w":64,"h":64} |
+| iPhone 15 | webkit | 393x659 (portrait) | webgl-nonblank | PASS | {"ok":true,"via":"readPixels","nonzero":4096,"avg":105.056396484375,"w":64,"h":64} |
 | iPhone 15 | webkit | 393x659 (portrait) | panel-sections-no-overlap | PASS | sections=3 |
-| iPhone 15 | webkit | 393x659 (portrait) | selected-in-clear-map | PASS | xy=(195,168) clearBottom=344 phone=true |
+| iPhone 15 | webkit | 393x659 (portrait) | selected-in-clear-map | PASS | xy=(196,119) clearBottom=332 phone=true |
 | iPhone 15 | webkit | 393x659 (portrait) | touch-one-finger-drag | PASS | viewProj changed |
-| iPhone 15 | webkit | 393x659 (portrait) | touch-pinch-zoom | FAIL | viewProj unchanged |
+| iPhone 15 | webkit | 393x659 (portrait) | touch-pinch-zoom | PASS | viewProj changed |
 | iPhone 15 | webkit | 393x659 (portrait) | touch-two-finger-pan | PASS | viewProj changed |
 | iPhone 15 | webkit | 393x659 (portrait) | touch-tap-selects-building | PASS | after-scene="St. Thomas of Villanova Church" list="St. Thomas of Villanova Church" |
 | iPhone 15 | webkit | 393x659 (portrait) | touch-drag-does-not-select | PASS | before=86 after=86 |
 | iPhone 15 | webkit | 393x659 (portrait) | search-falvey | PASS | count=2 |
 | iPhone 15 | webkit | 393x659 (portrait) | search-maggitti | PASS | count=1 |
-| iPhone 15 | webkit | 393x659 (portrait) | map-labels-present | PASS | labels=5 |
+| iPhone 15 | webkit | 393x659 (portrait) | map-labels-present | PASS | labels=2 |
 | iPhone 15 | webkit | 393x659 (portrait) | search-no-results | PASS | count=0 |
 | iPhone 15 | webkit | 393x659 (portrait) | category-library | PASS | count=3 |
 | iPhone 15 | webkit | 393x659 (portrait) | route-computed | PASS | Walking route 273 m · ~3 min Head out and continue 36 m. Turn left and continue |
@@ -181,58 +183,60 @@ Headless software rendering FPS/load times are **not representative** of real GP
 | iPhone 15 | webkit | 393x659 (portrait) | details-collapsed-on-route | PASS |  |
 | iPhone 15 | webkit | 393x659 (portrait) | clear-route | PASS |  |
 | iPhone 15 | webkit | 393x659 (portrait) | route-from-to-buttons | PASS | buttons Walking route 273 m · ~3 min Head out and continu |
-| iPhone 15 | webkit | 393x659 (portrait) | panel-scroll-collapse | FAIL | mouse.wheel: Mouse wheel is not supported in mobile WebKit |
-| iPhone 15 | webkit | 393x659 (portrait) | no-horizontal-overflow | PASS | panel 359/359 |
+| iPhone 15 | webkit | 393x659 (portrait) | panel-scroll | PASS | scroll 0→160 |
+| iPhone 15 | webkit | 393x659 (portrait) | sheet-collapse | PASS |  |
+| iPhone 15 | webkit | 393x659 (portrait) | sheet-expand | PASS |  |
+| iPhone 15 | webkit | 393x659 (portrait) | no-horizontal-overflow | PASS | panel 377/377 |
 | iPhone 15 | webkit | 393x659 (portrait) | tap-target-sizes | PASS | bad=0/40 |
 | iPhone 15 | webkit | 393x659 (portrait) | controls-reachable-idle | PASS | idle |
 | iPhone 15 | webkit | 393x659 (portrait) | controls-reachable-selected | PASS | selected |
 | iPhone 15 | webkit | 393x659 (portrait) | details-first-after-select | PASS | first=details |
 | iPhone 15 | webkit | 393x659 (portrait) | controls-reachable-route | PASS | route |
 | iPhone 15 | webkit | 393x659 (portrait) | random-routes | PASS | ok=5 fail=0 |
-| iPhone 15 | webkit | 393x659 (portrait) | orientation-rotate-still-renders | PASS | {"ok":true,"via":"readPixels","nonzero":4096,"avg":98.19783528645833,"w":64,"h":64} |
+| iPhone 15 | webkit | 393x659 (portrait) | orientation-rotate-still-renders | PASS | {"ok":true,"via":"readPixels","nonzero":4096,"avg":105.4150390625,"w":64,"h":64} |
 | iPhone 15 | webkit | 659x393 (landscape) | load-no-console-errors | PASS |  |
 | iPhone 15 | webkit | 659x393 (landscape) | load-no-failed-requests | PASS |  |
-| iPhone 15 | webkit | 659x393 (landscape) | webgl-nonblank | PASS | {"ok":true,"via":"readPixels","nonzero":4096,"avg":97.97900390625,"w":64,"h":64} |
+| iPhone 15 | webkit | 659x393 (landscape) | webgl-nonblank | PASS | {"ok":true,"via":"readPixels","nonzero":4096,"avg":107.2568359375,"w":64,"h":64} |
 | iPhone 15 | webkit | 659x393 (landscape) | panel-sections-no-overlap | PASS | sections=3 |
-| iPhone 15 | webkit | 659x393 (landscape) | selected-in-clear-map | PASS | xy=(328,72) clearBottom=164 phone=true |
+| iPhone 15 | webkit | 659x393 (landscape) | selected-in-clear-map | PASS | xy=(329,71) clearBottom=170 phone=true |
 | iPhone 15 | webkit | 659x393 (landscape) | touch-one-finger-drag | PASS | viewProj changed |
-| iPhone 15 | webkit | 659x393 (landscape) | touch-pinch-zoom | FAIL | viewProj unchanged |
+| iPhone 15 | webkit | 659x393 (landscape) | touch-pinch-zoom | PASS | viewProj changed |
 | iPhone 15 | webkit | 659x393 (landscape) | touch-two-finger-pan | PASS | viewProj changed |
 | iPhone 15 | webkit | 659x393 (landscape) | touch-tap-selects-building | PASS | after-scene="St. Thomas of Villanova Church" list="St. Thomas of Villanova Church" |
 | iPhone 15 | webkit | 659x393 (landscape) | touch-drag-does-not-select | PASS | before=86 after=86 |
 | iPhone 15 | webkit | 659x393 (landscape) | search-falvey | PASS | count=2 |
 | iPhone 15 | webkit | 659x393 (landscape) | search-maggitti | PASS | count=1 |
-| iPhone 15 | webkit | 659x393 (landscape) | map-labels-present | PASS | labels=16 |
+| iPhone 15 | webkit | 659x393 (landscape) | map-labels-present | PASS | labels=11 |
 | iPhone 15 | webkit | 659x393 (landscape) | search-no-results | PASS | count=0 |
 | iPhone 15 | webkit | 659x393 (landscape) | category-library | PASS | count=3 |
-| iPhone 15 | webkit | 659x393 (landscape) | route-computed | FAIL |  |
-| iPhone 15 | webkit | 659x393 (landscape) | route-steps-visible | FAIL |  |
+| iPhone 15 | webkit | 659x393 (landscape) | route-computed | PASS | Walking route 273 m · ~3 min Head out and continue 36 m. Turn left and continue |
+| iPhone 15 | webkit | 659x393 (landscape) | route-steps-visible | PASS |  |
 | iPhone 15 | webkit | 659x393 (landscape) | details-collapsed-on-route | PASS |  |
 | iPhone 15 | webkit | 659x393 (landscape) | clear-route | PASS |  |
-| iPhone 15 | webkit | 659x393 (landscape) | route-from-to-buttons | FAIL | buttons |
-| iPhone 15 | webkit | 659x393 (landscape) | panel-scroll | FAIL | panel-scroll not measurable |
+| iPhone 15 | webkit | 659x393 (landscape) | route-from-to-buttons | PASS | buttons Walking route 273 m · ~3 min Head out and continu |
+| iPhone 15 | webkit | 659x393 (landscape) | panel-scroll | PASS | scroll 0→160 |
 | iPhone 15 | webkit | 659x393 (landscape) | sheet-collapse | PASS |  |
 | iPhone 15 | webkit | 659x393 (landscape) | sheet-expand | PASS |  |
-| iPhone 15 | webkit | 659x393 (landscape) | no-horizontal-overflow | PASS | panel 625/625 |
+| iPhone 15 | webkit | 659x393 (landscape) | no-horizontal-overflow | PASS | panel 643/643 |
 | iPhone 15 | webkit | 659x393 (landscape) | tap-target-sizes | PASS | bad=0/40 |
 | iPhone 15 | webkit | 659x393 (landscape) | controls-reachable-idle | PASS | idle |
 | iPhone 15 | webkit | 659x393 (landscape) | controls-reachable-selected | PASS | selected |
 | iPhone 15 | webkit | 659x393 (landscape) | details-first-after-select | PASS | first=details |
 | iPhone 15 | webkit | 659x393 (landscape) | controls-reachable-route | PASS | route |
-| iPhone 15 | webkit | 659x393 (landscape) | orientation-rotate-still-renders | PASS | {"ok":true,"via":"readPixels","nonzero":4096,"avg":98.04752604166667,"w":64,"h":64} |
+| iPhone 15 | webkit | 659x393 (landscape) | orientation-rotate-still-renders | PASS | {"ok":true,"via":"readPixels","nonzero":4096,"avg":96.53019205729167,"w":64,"h":64} |
 | iPad (gen 7) | webkit | 810x1080 (portrait) | load-no-console-errors | PASS |  |
 | iPad (gen 7) | webkit | 810x1080 (portrait) | load-no-failed-requests | PASS |  |
-| iPad (gen 7) | webkit | 810x1080 (portrait) | webgl-nonblank | PASS | {"ok":true,"via":"readPixels","nonzero":4096,"avg":97.32731119791667,"w":64,"h":64} |
+| iPad (gen 7) | webkit | 810x1080 (portrait) | webgl-nonblank | PASS | {"ok":true,"via":"readPixels","nonzero":4096,"avg":108.69840494791667,"w":64,"h":64} |
 | iPad (gen 7) | webkit | 810x1080 (portrait) | panel-sections-no-overlap | PASS | sections=3 |
-| iPad (gen 7) | webkit | 810x1080 (portrait) | selected-in-clear-map | PASS | xy=(404,253) clearBottom=563 phone=true |
+| iPad (gen 7) | webkit | 810x1080 (portrait) | selected-in-clear-map | PASS | xy=(405,196) clearBottom=550 phone=true |
 | iPad (gen 7) | webkit | 810x1080 (portrait) | touch-one-finger-drag | PASS | viewProj changed |
-| iPad (gen 7) | webkit | 810x1080 (portrait) | touch-pinch-zoom | FAIL | viewProj unchanged |
+| iPad (gen 7) | webkit | 810x1080 (portrait) | touch-pinch-zoom | PASS | viewProj changed |
 | iPad (gen 7) | webkit | 810x1080 (portrait) | touch-two-finger-pan | PASS | viewProj changed |
 | iPad (gen 7) | webkit | 810x1080 (portrait) | touch-tap-selects-building | PASS | after-scene="St. Thomas of Villanova Church" list="St. Thomas of Villanova Church" |
 | iPad (gen 7) | webkit | 810x1080 (portrait) | touch-drag-does-not-select | PASS | before=86 after=86 |
 | iPad (gen 7) | webkit | 810x1080 (portrait) | search-falvey | PASS | count=2 |
 | iPad (gen 7) | webkit | 810x1080 (portrait) | search-maggitti | PASS | count=1 |
-| iPad (gen 7) | webkit | 810x1080 (portrait) | map-labels-present | PASS | labels=7 |
+| iPad (gen 7) | webkit | 810x1080 (portrait) | map-labels-present | PASS | labels=4 |
 | iPad (gen 7) | webkit | 810x1080 (portrait) | search-no-results | PASS | count=0 |
 | iPad (gen 7) | webkit | 810x1080 (portrait) | category-library | PASS | count=3 |
 | iPad (gen 7) | webkit | 810x1080 (portrait) | route-computed | PASS | Walking route 273 m · ~3 min Head out and continue 36 m. Turn left and continue |
@@ -240,23 +244,25 @@ Headless software rendering FPS/load times are **not representative** of real GP
 | iPad (gen 7) | webkit | 810x1080 (portrait) | details-collapsed-on-route | PASS |  |
 | iPad (gen 7) | webkit | 810x1080 (portrait) | clear-route | PASS |  |
 | iPad (gen 7) | webkit | 810x1080 (portrait) | route-from-to-buttons | PASS | buttons Walking route 273 m · ~3 min Head out and continu |
-| iPad (gen 7) | webkit | 810x1080 (portrait) | panel-scroll-collapse | FAIL | mouse.wheel: Mouse wheel is not supported in mobile WebKit |
-| iPad (gen 7) | webkit | 810x1080 (portrait) | no-horizontal-overflow | PASS | panel 776/776 |
+| iPad (gen 7) | webkit | 810x1080 (portrait) | panel-scroll | PASS | scroll 0→160 |
+| iPad (gen 7) | webkit | 810x1080 (portrait) | sheet-collapse | PASS |  |
+| iPad (gen 7) | webkit | 810x1080 (portrait) | sheet-expand | PASS |  |
+| iPad (gen 7) | webkit | 810x1080 (portrait) | no-horizontal-overflow | PASS | panel 794/794 |
 | iPad (gen 7) | webkit | 810x1080 (portrait) | tap-target-sizes | PASS | bad=0/40 |
 | iPad (gen 7) | webkit | 810x1080 (portrait) | controls-reachable-idle | PASS | idle |
 | iPad (gen 7) | webkit | 810x1080 (portrait) | controls-reachable-selected | PASS | selected |
 | iPad (gen 7) | webkit | 810x1080 (portrait) | details-first-after-select | PASS | first=details |
 | iPad (gen 7) | webkit | 810x1080 (portrait) | controls-reachable-route | PASS | route |
 | iPad (gen 7) | webkit | 810x1080 (portrait) | random-routes | PASS | ok=5 fail=0 |
-| iPad (gen 7) | webkit | 810x1080 (portrait) | orientation-rotate-still-renders | PASS | {"ok":true,"via":"readPixels","nonzero":4096,"avg":97.20735677083333,"w":64,"h":64} |
+| iPad (gen 7) | webkit | 810x1080 (portrait) | orientation-rotate-still-renders | PASS | {"ok":true,"via":"readPixels","nonzero":4096,"avg":121.831787109375,"w":64,"h":64} |
 | iPad (gen 7) | webkit | 1080x810 (landscape) | load-no-console-errors | PASS |  |
 | iPad (gen 7) | webkit | 1080x810 (landscape) | load-no-failed-requests | PASS |  |
-| iPad (gen 7) | webkit | 1080x810 (landscape) | webgl-nonblank | PASS | {"ok":true,"via":"readPixels","nonzero":4096,"avg":97.55794270833333,"w":64,"h":64} |
+| iPad (gen 7) | webkit | 1080x810 (landscape) | webgl-nonblank | PASS | {"ok":true,"via":"readPixels","nonzero":4096,"avg":107.602294921875,"w":64,"h":64} |
 | iPad (gen 7) | webkit | 1080x810 (landscape) | panel-sections-no-overlap | PASS | sections=3 |
-| iPad (gen 7) | webkit | 1080x810 (landscape) | selected-in-clear-map | PASS | xy=(400,387) clearBottom=760 phone=false |
-| iPad (gen 7) | webkit | 1080x810 (landscape) | touch-one-finger-drag | FAIL | viewProj unchanged |
+| iPad (gen 7) | webkit | 1080x810 (landscape) | selected-in-clear-map | PASS | xy=(377,377) clearBottom=810 phone=false |
+| iPad (gen 7) | webkit | 1080x810 (landscape) | touch-one-finger-drag | PASS | viewProj changed |
 | iPad (gen 7) | webkit | 1080x810 (landscape) | touch-pinch-zoom | PASS | viewProj changed |
-| iPad (gen 7) | webkit | 1080x810 (landscape) | touch-two-finger-pan | FAIL | viewProj unchanged |
+| iPad (gen 7) | webkit | 1080x810 (landscape) | touch-two-finger-pan | PASS | viewProj changed |
 | iPad (gen 7) | webkit | 1080x810 (landscape) | touch-tap-selects-building | PASS | after-scene="St. Thomas of Villanova Church" list="St. Thomas of Villanova Church" |
 | iPad (gen 7) | webkit | 1080x810 (landscape) | touch-drag-does-not-select | PASS | before=86 after=86 |
 | iPad (gen 7) | webkit | 1080x810 (landscape) | search-falvey | PASS | count=2 |
@@ -269,27 +275,28 @@ Headless software rendering FPS/load times are **not representative** of real GP
 | iPad (gen 7) | webkit | 1080x810 (landscape) | details-collapsed-on-route | PASS |  |
 | iPad (gen 7) | webkit | 1080x810 (landscape) | clear-route | PASS |  |
 | iPad (gen 7) | webkit | 1080x810 (landscape) | route-from-to-buttons | PASS | buttons Walking route 273 m · ~3 min Head out and continu |
-| iPad (gen 7) | webkit | 1080x810 (landscape) | panel-scroll-collapse | FAIL | mouse.wheel: Mouse wheel is not supported in mobile WebKit |
+| iPad (gen 7) | webkit | 1080x810 (landscape) | panel-scroll | PASS | scroll 0→87 |
+| iPad (gen 7) | webkit | 1080x810 (landscape) | sheet-collapse | PASS | n/a — desktop panel layout at this width |
 | iPad (gen 7) | webkit | 1080x810 (landscape) | no-horizontal-overflow | PASS | panel 350/350 |
 | iPad (gen 7) | webkit | 1080x810 (landscape) | tap-target-sizes | PASS | bad=0/39 |
 | iPad (gen 7) | webkit | 1080x810 (landscape) | controls-reachable-idle | PASS | idle |
 | iPad (gen 7) | webkit | 1080x810 (landscape) | controls-reachable-selected | PASS | selected |
 | iPad (gen 7) | webkit | 1080x810 (landscape) | details-first-after-select | PASS | first=details |
 | iPad (gen 7) | webkit | 1080x810 (landscape) | controls-reachable-route | PASS | route |
-| iPad (gen 7) | webkit | 1080x810 (landscape) | orientation-rotate-still-renders | PASS | {"ok":true,"via":"readPixels","nonzero":4096,"avg":97.06982421875,"w":64,"h":64} |
+| iPad (gen 7) | webkit | 1080x810 (landscape) | orientation-rotate-still-renders | PASS | {"ok":true,"via":"readPixels","nonzero":4096,"avg":98.10880533854167,"w":64,"h":64} |
 | Pixel 7 | chromium | 412x839 (portrait) | load-no-console-errors | PASS |  |
 | Pixel 7 | chromium | 412x839 (portrait) | load-no-failed-requests | PASS |  |
-| Pixel 7 | chromium | 412x839 (portrait) | webgl-nonblank | PASS | {"ok":true,"via":"readPixels","nonzero":4096,"avg":85.44807942708333,"w":64,"h":64} |
+| Pixel 7 | chromium | 412x839 (portrait) | webgl-nonblank | PASS | {"ok":true,"via":"readPixels","nonzero":4096,"avg":107.78824869791667,"w":64,"h":64} |
 | Pixel 7 | chromium | 412x839 (portrait) | panel-sections-no-overlap | PASS | sections=3 |
-| Pixel 7 | chromium | 412x839 (portrait) | selected-in-clear-map | PASS | xy=(205,204) clearBottom=437 phone=true |
+| Pixel 7 | chromium | 412x839 (portrait) | selected-in-clear-map | PASS | xy=(206,152) clearBottom=425 phone=true |
 | Pixel 7 | chromium | 412x839 (portrait) | touch-one-finger-drag | PASS | viewProj changed |
-| Pixel 7 | chromium | 412x839 (portrait) | touch-pinch-zoom | PASS | viewProj changed |
-| Pixel 7 | chromium | 412x839 (portrait) | touch-two-finger-pan | PASS | viewProj changed |
+| Pixel 7 | chromium | 412x839 (portrait) | touch-pinch-zoom | FAIL | viewProj unchanged |
+| Pixel 7 | chromium | 412x839 (portrait) | touch-two-finger-pan | FAIL | viewProj unchanged |
 | Pixel 7 | chromium | 412x839 (portrait) | touch-tap-selects-building | PASS | after-scene="St. Thomas of Villanova Church" list="St. Thomas of Villanova Church" |
 | Pixel 7 | chromium | 412x839 (portrait) | touch-drag-does-not-select | PASS | before=86 after=86 |
 | Pixel 7 | chromium | 412x839 (portrait) | search-falvey | PASS | count=2 |
 | Pixel 7 | chromium | 412x839 (portrait) | search-maggitti | PASS | count=1 |
-| Pixel 7 | chromium | 412x839 (portrait) | map-labels-present | PASS | labels=4 |
+| Pixel 7 | chromium | 412x839 (portrait) | map-labels-present | PASS | labels=2 |
 | Pixel 7 | chromium | 412x839 (portrait) | search-no-results | PASS | count=0 |
 | Pixel 7 | chromium | 412x839 (portrait) | category-library | PASS | count=3 |
 | Pixel 7 | chromium | 412x839 (portrait) | route-computed | PASS | Walking route 273 m · ~3 min Head out and continue 36 m. Turn left and continu |
@@ -300,19 +307,19 @@ Headless software rendering FPS/load times are **not representative** of real GP
 | Pixel 7 | chromium | 412x839 (portrait) | panel-scroll | PASS | scroll 0→160 |
 | Pixel 7 | chromium | 412x839 (portrait) | sheet-collapse | PASS |  |
 | Pixel 7 | chromium | 412x839 (portrait) | sheet-expand | PASS |  |
-| Pixel 7 | chromium | 412x839 (portrait) | no-horizontal-overflow | PASS | panel 378/378 |
+| Pixel 7 | chromium | 412x839 (portrait) | no-horizontal-overflow | PASS | panel 396/396 |
 | Pixel 7 | chromium | 412x839 (portrait) | tap-target-sizes | PASS | bad=0/40 |
 | Pixel 7 | chromium | 412x839 (portrait) | controls-reachable-idle | PASS | idle |
 | Pixel 7 | chromium | 412x839 (portrait) | controls-reachable-selected | PASS | selected |
 | Pixel 7 | chromium | 412x839 (portrait) | details-first-after-select | PASS | first=details |
 | Pixel 7 | chromium | 412x839 (portrait) | controls-reachable-route | PASS | route |
 | Pixel 7 | chromium | 412x839 (portrait) | random-routes | PASS | ok=5 fail=0 |
-| Pixel 7 | chromium | 412x839 (portrait) | orientation-rotate-still-renders | PASS | {"ok":true,"via":"readPixels","nonzero":4096,"avg":85.49251302083333,"w":64,"h":64} |
+| Pixel 7 | chromium | 412x839 (portrait) | orientation-rotate-still-renders | PASS | {"ok":true,"via":"readPixels","nonzero":4096,"avg":112.624267578125,"w":64,"h":64} |
 | Pixel 7 | chromium | 839x412 (landscape) | load-no-console-errors | PASS |  |
 | Pixel 7 | chromium | 839x412 (landscape) | load-no-failed-requests | PASS |  |
-| Pixel 7 | chromium | 839x412 (landscape) | webgl-nonblank | PASS | {"ok":true,"via":"readPixels","nonzero":4096,"avg":87.15283203125,"w":64,"h":64} |
+| Pixel 7 | chromium | 839x412 (landscape) | webgl-nonblank | PASS | {"ok":true,"via":"readPixels","nonzero":4096,"avg":109.67569986979167,"w":64,"h":64} |
 | Pixel 7 | chromium | 839x412 (landscape) | panel-sections-no-overlap | PASS | sections=3 |
-| Pixel 7 | chromium | 839x412 (landscape) | selected-in-clear-map | PASS | xy=(418,84) clearBottom=196 phone=true |
+| Pixel 7 | chromium | 839x412 (landscape) | selected-in-clear-map | PASS | xy=(419,75) clearBottom=178 phone=true |
 | Pixel 7 | chromium | 839x412 (landscape) | touch-one-finger-drag | PASS | viewProj changed |
 | Pixel 7 | chromium | 839x412 (landscape) | touch-pinch-zoom | PASS | viewProj changed |
 | Pixel 7 | chromium | 839x412 (landscape) | touch-two-finger-pan | PASS | viewProj changed |
@@ -320,7 +327,7 @@ Headless software rendering FPS/load times are **not representative** of real GP
 | Pixel 7 | chromium | 839x412 (landscape) | touch-drag-does-not-select | PASS | before=86 after=86 |
 | Pixel 7 | chromium | 839x412 (landscape) | search-falvey | PASS | count=2 |
 | Pixel 7 | chromium | 839x412 (landscape) | search-maggitti | PASS | count=1 |
-| Pixel 7 | chromium | 839x412 (landscape) | map-labels-present | PASS | labels=17 |
+| Pixel 7 | chromium | 839x412 (landscape) | map-labels-present | PASS | labels=13 |
 | Pixel 7 | chromium | 839x412 (landscape) | search-no-results | PASS | count=0 |
 | Pixel 7 | chromium | 839x412 (landscape) | category-library | PASS | count=3 |
 | Pixel 7 | chromium | 839x412 (landscape) | route-computed | PASS | Walking route 273 m · ~3 min Head out and continue 36 m. Turn left and continu |
@@ -328,32 +335,32 @@ Headless software rendering FPS/load times are **not representative** of real GP
 | Pixel 7 | chromium | 839x412 (landscape) | details-collapsed-on-route | PASS |  |
 | Pixel 7 | chromium | 839x412 (landscape) | clear-route | PASS |  |
 | Pixel 7 | chromium | 839x412 (landscape) | route-from-to-buttons | PASS | buttons Walking route 273 m · ~3 min Head out and contin |
-| Pixel 7 | chromium | 839x412 (landscape) | panel-scroll | FAIL | panel-scroll not measurable |
+| Pixel 7 | chromium | 839x412 (landscape) | panel-scroll | PASS | scroll 0→160 |
 | Pixel 7 | chromium | 839x412 (landscape) | sheet-collapse | PASS |  |
 | Pixel 7 | chromium | 839x412 (landscape) | sheet-expand | PASS |  |
-| Pixel 7 | chromium | 839x412 (landscape) | no-horizontal-overflow | PASS | panel 805/805 |
+| Pixel 7 | chromium | 839x412 (landscape) | no-horizontal-overflow | PASS | panel 823/823 |
 | Pixel 7 | chromium | 839x412 (landscape) | tap-target-sizes | PASS | bad=0/40 |
 | Pixel 7 | chromium | 839x412 (landscape) | controls-reachable-idle | PASS | idle |
 | Pixel 7 | chromium | 839x412 (landscape) | controls-reachable-selected | PASS | selected |
 | Pixel 7 | chromium | 839x412 (landscape) | details-first-after-select | PASS | first=details |
 | Pixel 7 | chromium | 839x412 (landscape) | controls-reachable-route | PASS | route |
-| Pixel 7 | chromium | 839x412 (landscape) | orientation-rotate-still-renders | PASS | {"ok":true,"via":"readPixels","nonzero":4096,"avg":85.12906901041667,"w":64,"h":64} |
+| Pixel 7 | chromium | 839x412 (landscape) | orientation-rotate-still-renders | PASS | {"ok":true,"via":"readPixels","nonzero":4096,"avg":98.42667643229167,"w":64,"h":64} |
 
 ## Load time & FPS (headless caveat)
 
 | Config | Load ms | FPS est (1s rAF) |
 | --- | ---: | ---: |
-| chromium desktop-1440x900 1440x900 | 18903 | 1 |
-| webkit desktop-1440x900 1440x900 | 6562 | 3 |
-| firefox desktop-1440x900 1440x900 | 4878 | 3 |
-| webkit iPhone SE 320x568 | 3239 | — |
-| webkit iPhone SE 568x320 | 2924 | — |
-| webkit iPhone 15 393x659 | 3992 | — |
-| webkit iPhone 15 659x393 | 2882 | — |
-| webkit iPad (gen 7) 810x1080 | 3728 | — |
-| webkit iPad (gen 7) 1080x810 | 3829 | — |
-| chromium Pixel 7 412x839 | 6677 | — |
-| chromium Pixel 7 839x412 | 9199 | — |
+| chromium desktop-1440x900 1440x900 | 9617 | 3 |
+| webkit desktop-1440x900 1440x900 | 4988 | 38 |
+| firefox desktop-1440x900 1440x900 | 9499 | 3 |
+| webkit iPhone SE 320x568 | 27895 | — |
+| webkit iPhone SE 568x320 | 23394 | — |
+| webkit iPhone 15 393x659 | 4108 | — |
+| webkit iPhone 15 659x393 | 4373 | — |
+| webkit iPad (gen 7) 810x1080 | 5487 | — |
+| webkit iPad (gen 7) 1080x810 | 5243 | — |
+| chromium Pixel 7 412x839 | 4918 | — |
+| chromium Pixel 7 839x412 | 4514 | — |
 
 ## Touch input method
 
