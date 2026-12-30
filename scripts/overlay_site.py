@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Aerial | traced outlines over the aerial | top-down render, for one site."""
+"""Aerial, traced outlines, top-down render and a render/aerial blend for one site."""
 import json
 import sys
 from pathlib import Path
@@ -44,13 +44,14 @@ def main(site, aerial, render, out):
         font = ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf", 20)
     except OSError:
         font = ImageFont.load_default()
-    panels = [(A, "Aerial"), (O, "Traced outlines (curbs yellow, walls cyan)"), (R, "3D model, top-down")]
-    sheet = Image.new("RGB", (A.width * 3 + 16, A.height + 40), (18, 20, 24))
+    panels = [(A, "Aerial"), (O, "Traced outlines (curbs yellow, walls cyan)"),
+              (R, "3D model, top-down"), (Image.blend(A, R, 0.5), "3D model over aerial (50%)")]
+    sheet = Image.new("RGB", (A.width * 2 + 8, (A.height + 40) * 2), (18, 20, 24))
     d = ImageDraw.Draw(sheet)
     for i, (im, label) in enumerate(panels):
-        x = i * (A.width + 8)
-        sheet.paste(im, (x, 40))
-        d.text((x + 10, 8), label, fill=(235, 235, 235), font=font)
+        x, y = (i % 2) * (A.width + 8), (i // 2) * (A.height + 40)
+        sheet.paste(im, (x, y + 40))
+        d.text((x + 10, y + 8), label, fill=(235, 235, 235), font=font)
     sheet.save(out, quality=90)
 
 

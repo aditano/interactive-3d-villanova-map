@@ -575,6 +575,13 @@ export function createCampusLife(campus, props, phone, heightAt = () => 0, walkP
   // Lamps have their own budget, so they never crowd out parked cars or chairs.
   const roomLeft = () => fixed.length / ACTOR_STRIDE - lamps.length < propCap;
 
+  // Adirondack / movable seating (props.chairs from bake; photos when OSM empty).
+  const seating = props.chairs || [];
+  for (const [x, z] of seating) {
+    if (!roomLeft()) break;
+    push(fixed, x, z, (x + z) * 0.01, [0.15, 0.35, 0.55], KIND.chair);
+  }
+
   const parked = props.cars || [];
   const stride = Math.max(1, parked.length / parkCap);
   for (let f = 0; f < parked.length && roomLeft(); f += stride) {
@@ -583,17 +590,10 @@ export function createCampusLife(campus, props, phone, heightAt = () => 0, walkP
   }
   for (const m of stopMarks) push(fixed, m.x, m.z, m.yaw, [0.05, 0.16, 0.42], KIND.sign);
 
-  // OSM amenity nodes (bins, bike racks, picnic tables) + photo-placed seating.
+  // OSM amenity nodes.
   for (const [x, z] of props.bins || []) push(fixed, x, z, 0, [0.12, 0.12, 0.14], KIND.bin, 0, 0, 0, 1);
   for (const [x, z] of props.bike_racks || []) push(fixed, x, z, 0, [0.15, 0.15, 0.18], KIND.bike);
   for (const [x, z] of props.picnic_tables || []) push(fixed, x, z, 0.2, [0.42, 0.3, 0.18], KIND.table);
-
-  // Adirondack / movable seating (props.chairs from bake; photos when OSM empty).
-  const seating = props.chairs || [];
-  for (const [x, z] of seating) {
-    if (!roomLeft()) break;
-    push(fixed, x, z, (x + z) * 0.01, [0.15, 0.35, 0.55], KIND.chair);
-  }
 
   const fixedBuf = new Float32Array(fixed);
 

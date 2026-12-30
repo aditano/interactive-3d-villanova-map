@@ -31,7 +31,7 @@ const VIEWS = [
   ["church_3", "church", "church/photo_3.jpg", [29, -52, 1.6], [2, -14, 20], 1.15, "14:00", 1.13],
   ["church_5", "church", "church/photo_5.jpg", [-34, -64, 1.6], [-14, -21, 28], 1.2, "15:30", 0.75],
   ["church_7", "church", "church/photo_7.jpg", [10, -113, 1.6], [-4, -21, 17], 0.85, "14:00", 1.33],
-  ["verify_bridge_from_road", "church", "bridge/bridge_bowman_04.jpg", [30, -122, 1.8], [0, -111, 6.5], 0.68, "13:00", 2.2],
+  ["verify_bridge_from_road", "church", "bridge/bridge_bowman_04.jpg", [16, -129, 1.7], [0, -110, 5], 0.95, "13:00", 2.2],
   ["bridge_south", "church", "bridge/bridge_bowman_06.jpg", [12.5, -196, 1.6], [4, -160, 8], 0.95, "15:00", 1.52],
 ];
 

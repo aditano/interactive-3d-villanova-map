@@ -626,11 +626,11 @@ void main(){
   bool mark = vC.z > 0.5;
   float d = mark ? length(vC.xy) : abs(vC.x);
   if (d > 1.0) discard;
-  vec3 hue = vC.z > 1.5 ? vec3(1.0, 0.42, 0.12) : mark ? vec3(0.2, 1.0, 0.5) : vec3(0.1, 0.75, 1.0);
+  vec3 hue = vC.z > 1.5 ? vec3(1.0, 0.42, 0.12) : mark ? vec3(0.2, 1.0, 0.5) : vec3(0.02, 0.5, 1.0);
   float core = 1.0 - smoothstep(mark ? 0.3 : 0.16, mark ? 0.38 : 0.26, d);
   float halo = exp(-d * 3.2) * (1.0 - d);
   float pulse = mark ? 1.0 : 0.85 + 0.35 * smoothstep(0.6, 1.0, sin(vC.y * 0.35 - uTime * 4.0));
-  vec3 c = mix(hue, mix(hue, vec3(1.0), 0.65), core) * pulse;
+  vec3 c = mix(hue, mix(hue, vec3(1.0), 0.45), core) * pulse;
   oCol = vec4(c * uGain, clamp(max(core, halo * 1.3), 0.0, 1.0) * uAlpha);
   oAux = vec4(0.0);
 }`;
@@ -1327,7 +1327,7 @@ export function createRenderer(canvas, options = {}) {
         gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ZERO, gl.ONE);
         gl.depthMask(false);
         gl.drawBuffers([gl.COLOR_ATTACHMENT0, gl.NONE]);
-        P.route.use().m4("uVP", cam.vp).f("uGain", 1.6 / L.exposure).f("uTime", clock)
+        P.route.use().m4("uVP", cam.vp).f("uGain", 1.3 / L.exposure).f("uTime", clock)
           .f("uWidth", Math.max(2.2, cam.dist * 0.022));
         gl.depthFunc(gl.GREATER);
         P.route.f("uAlpha", 0.4);

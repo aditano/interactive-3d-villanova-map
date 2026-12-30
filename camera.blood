@@ -153,7 +153,13 @@ pub fn camera_fit_bounds_aspect(mut c: Camera, min_x: f32, max_x: f32, min_z: f3
     let need_w = 0.5 * across / (t * a * free_w)
     let need_h = 0.5 * along * std.f32.sin(c.pitch) / (t * free_h)
     let need = if need_w > need_h { need_w } else { need_h }
-    camera_focus_clear_of_panel(mut c, cx, cz, std.num.clamp(need + along * 0.25, 140.0, 1300.0), panel_mode)
+    camera_focus_clear_of_panel(mut c, cx, cz, std.num.clamp(need + along * 0.15, 140.0, 1300.0), panel_mode)
+    if panel_mode == 2 {
+        // Centre the route in the strip of map between the top bar and the sheet.
+        let shift = c.distance * 0.36 * t / std.f32.sin(c.pitch) * 1.1
+        c.target_x = cx + shift * std.f32.sin(c.yaw)
+        c.target_z = cz + shift * std.f32.cos(c.yaw)
+    }
 }
 
 /// Intersect a ray with the y=0 ground plane.

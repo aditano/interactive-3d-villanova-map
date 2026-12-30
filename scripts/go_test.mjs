@@ -33,6 +33,16 @@ const snap = async (page, name) => {
   await page.waitForTimeout(400);
   await page.screenshot({ path: `${SHOTS}/fix_${name}.png` });
 };
+// Every route point lands on screen and clear of the panel.
+const framed = (page) => page.evaluate(() => {
+  const m = window.__vuViewProj, P = document.getElementById("panel").getBoundingClientRect();
+  return window.__vuRoute.pts.every(({ x, z }) => {
+    const y = window.__vuWalkHeightAt(x, z), w = m[3] * x + m[7] * y + m[11] * z + m[15];
+    const sx = (((m[0] * x + m[4] * y + m[8] * z + m[12]) / w) * 0.5 + 0.5) * innerWidth;
+    const sy = (0.5 - ((m[1] * x + m[5] * y + m[9] * z + m[13]) / w) * 0.5) * innerHeight;
+    return sx > 0 && sx < innerWidth && sy > 0 && sy < innerHeight && (sx < P.left || sx > P.right || sy < P.top || sy > P.bottom);
+  });
+});
 const pick = async (page, q) => {
   await page.locator("#go").click();
   await page.locator("#go-pick").click();
@@ -61,7 +71,8 @@ try {
   let r = await pick(page, "Villanova Church");
   check(r.distanceM > 150 && r.distanceM < 280, `Church to Drosdick is ${Math.round(r.distanceM)} m`);
   check(/\d+ m · ~\d+ min walk/.test(await page.textContent("#route-summary")), `summary: ${await page.textContent("#route-summary")}`);
-  check(before !== (await page.evaluate(() => window.__vuViewProj.join())), "camera fits the route");
+  check(before !== (await page.evaluate(() => window.__vuViewProj.join())), "camera moves to the route");
+  check(await framed(page), "Church to Drosdick route is framed above the sheet");
   await snap(page, "go_route_drosdick");
   await page.locator("#route-clear").click();
   check(await page.evaluate(() => !window.__vuRoute), "Clear removes the route");
@@ -75,6 +86,7 @@ try {
   });
   check(/Commons/.test(r.from) && r.distanceM > 420 && r.distanceM < 700, `Commons to Connelly is ${Math.round(r.distanceM)} m`);
   check(nearBridge, "Commons route crosses the Lancaster bridge");
+  check(await framed(page), "Commons route is framed above the sheet");
   await snap(page, "go_route_commons");
   await page.locator("#route-clear").click();
 
@@ -108,6 +120,15 @@ try {
   await away.page.locator("#go-search").waitFor();
   check(/off campus/.test(await away.page.textContent("#go-note")), "off-campus location falls back to picking");
   await away.ctx.close();
+
+  const desk = await open({ viewport: { width: 1280, height: 800 }, isMobile: false, hasTouch: false });
+  await select(desk.page, "Connelly Center");
+  r = await pick(desk.page, "McGuinn");
+  check(await framed(desk.page), "desktop route is framed clear of the panel");
+  await desk.page.locator("#route-clear").click();
+  await desk.page.keyboard.press("Escape");
+  check(await desk.page.evaluate(() => !window.__vuRoute && window.__vuSelectedId < 0), "desktop clear and Escape work");
+  await desk.ctx.close();
 } finally {
   await browser.close();
 }
