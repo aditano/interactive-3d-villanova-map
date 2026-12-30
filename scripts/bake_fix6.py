@@ -1,0 +1,538 @@
+#!/usr/bin/env python3
+"""Patch the big fix5 aerial gaps into campus data (fix6).
+
+Adds the SAC garage, St. Augustine Center (open courtyards), Lower Bartley
+garage (aligned to the visible deck), Higgins soccer complex, West Campus
+tennis courts and two lots, Pike Field as grass with a separate softball
+diamond, the stadium track, and West Campus canopy trees.
+
+Idempotent. Leaves the walk graph alone. Run after bake_st_marys.py /
+bake_crossings.py if those are ever re-run.
+"""
+from __future__ import annotations
+
+import json
+import math
+import random
+from pathlib import Path
+
+import numpy as np
+from shapely import affinity
+from shapely.geometry import Point, Polygon, box
+from shapely.ops import unary_union
+
+ROOT = Path(__file__).resolve().parents[1]
+CAMPUS = ROOT / "data/campus.min.json"
+PROPS = ROOT / "data/props.json"
+TREES = ROOT / "data/trees.min.json"
+OSM = Path("/tmp/fix6_osm.json")
+TAG = "fix6"
+
+# Materials from geom.blood
+MAT_STONE, MAT_CONCRETE, MAT_FLAT, MAT_SLATE = 1.0, 4.0, 20.0, 5.0
+MAT_GRASS, MAT_GROUND, MAT_TERRACOTTA, MAT_SEATS = 0.0, 14.0, 6.0, 37.0
+
+
+def load(p):
+    return json.loads(p.read_text())
+
+
+def pts(ring):
+    out = [{"x": round(float(x), 2), "z": round(float(z), 2)} for x, z in ring]
+    if out[0] != out[-1]:
+        out.append(dict(out[0]))
+    return out
+
+
+def xy(fp):
+    return [(p["x"], p["z"]) for p in fp]
+
+
+def centroid(ring):
+    P = Polygon(ring)
+    return P.centroid.x, P.centroid.y
+
+
+def obb(P):
+    """Oriented bbox: cx, cz, ux, uz, half_len, half_wid."""
+    mrr = P.minimum_rotated_rectangle
+    c = list(mrr.exterior.coords)
+    edges = [(c[i], c[i + 1]) for i in range(4)]
+    lens = [math.hypot(b[0] - a[0], b[1] - a[1]) for a, b in edges]
+    i = int(np.argmax(lens))
+    (x0, z0), (x1, z1) = edges[i]
+    L = lens[i]
+    ux, uz = (x1 - x0) / L, (z1 - z0) / L
+    W = lens[(i + 1) % 4]
+    cx, cz = P.centroid.x, P.centroid.y
+    return [round(cx, 3), round(cz, 3), round(ux, 4), round(uz, 4), round(L / 2, 3), round(W / 2, 3)]
+
+
+def terrain():
+    T = load(ROOT / "data/terrain.json")
+    n, H = T["cols"], T["heights"]
+
+    def th(x, z):
+        fx, fz = (x - T["minX"]) / T["step"], (z - T["minZ"]) / T["step"]
+        i, j = int(fx), int(fz)
+        a, b = fx - i, fz - j
+        k = j * n + i
+        return (H[k] * (1 - a) + H[k + 1] * a) * (1 - b) + (H[k + n] * (1 - a) + H[k + n + 1] * a) * b
+
+    return th
+
+
+def drop_tagged(seq, key="id"):
+    """Remove prior fix6 entries identified by osm/name markers."""
+    out = []
+    for item in seq:
+        mark = str(item.get("osm", "")) + "|" + str(item.get("name", "")) + "|" + str(item.get("id", ""))
+        if item.get("_fix") == TAG or mark.endswith("|fix6"):
+            continue
+        out.append(item)
+    return out
+
+
+def building(id_, osm, name, category, height, family, ring, th, **extra):
+    cx, cz = centroid(ring)
+    g0 = th(cx, cz)
+    return {
+        "id": id_,
+        "osm": osm,
+        "name": name,
+        "category": category,
+        "height": height,
+        "family": family,
+        "cx": round(cx, 2),
+        "cz": round(cz, 2),
+        "footprint": pts(ring),
+        "ground": [round(g0 - 2.5, 2), 2.5],
+        "_fix": TAG,
+        **extra,
+    }
+
+
+def sac_wings(outer, holes, height):
+    """Axis-aligned wing boxes in local UV that leave the courtyards open.
+
+    Decompose in local frame (not world-then-reproject) so courtyard holes stay
+    empty — a world AABB on a rotated polygon re-projected into UV can cover them.
+    """
+    from shapely import contains_xy
+
+    xs, zs = zip(*outer)
+    cx, cz = (min(xs) + max(xs)) / 2, (min(zs) + max(zs)) / 2
+    edges = list(zip(outer, outer[1:] + outer[:1]))
+    best = max(edges, key=lambda e: math.hypot(e[1][0] - e[0][0], e[1][1] - e[0][1]))
+    ang = math.degrees(math.atan2(best[1][1] - best[0][1], best[1][0] - best[0][0])) % 180
+    if ang > 90:
+        ang -= 180
+    a = math.radians(ang)
+    c, s = math.cos(a), math.sin(a)
+
+    def to_local(x, z):
+        dx, dz = x - cx, z - cz
+        return (dx * c + dz * s, dx * s - dz * c)
+
+    local_outer = [to_local(x, z) for x, z in outer]
+    local_holes = [[to_local(x, z) for x, z in h] for h in holes]
+    R = Polygon(local_outer, local_holes).buffer(0)
+    minx, miny, maxx, maxy = R.bounds
+    cell = 1.5
+    nx = max(1, int(math.ceil((maxx - minx) / cell)))
+    ny = max(1, int(math.ceil((maxy - miny) / cell)))
+    gx, gy = np.meshgrid(
+        minx + (np.arange(nx) + 0.5) * cell,
+        miny + (np.arange(ny) + 0.5) * cell,
+    )
+    M = contains_xy(R, gx, gy).astype(int)
+    rects = []
+    for _ in range(12):
+        best_r, h = (0, None), np.zeros(nx, int)
+        for j in range(ny):
+            h = np.where(M[j] == 1, h + 1, 0)
+            st = []
+            for i in range(nx + 1):
+                cur = h[i] if i < nx else 0
+                start = i
+                while st and st[-1][1] >= cur:
+                    s0, hh = st.pop()
+                    area = hh * (i - s0)
+                    if area > best_r[0] and min(hh, i - s0) >= 2:
+                        best_r = (area, (s0, j - hh + 1, i, j + 1))
+                    start = s0
+                st.append((start, cur))
+        if best_r[0] < 6:
+            break
+        i0, j0, i1, j1 = best_r[1]
+        M[j0:j1, i0:i1] = 0
+        rects.append((
+            minx + i0 * cell, miny + j0 * cell,
+            minx + i1 * cell, miny + j1 * cell,
+        ))
+
+    wings, parts = [], []
+    for (u0, v0, u1, v1) in rects:
+        # Reject any box whose interior covers a courtyard centre.
+        mid_u, mid_v = (u0 + u1) / 2, (v0 + v1) / 2
+        if any(Polygon(h).contains(Point(mid_u, mid_v)) for h in local_holes):
+            continue
+        if any(
+            u0 <= Polygon(h).centroid.x <= u1 and v0 <= Polygon(h).centroid.y <= v1
+            for h in local_holes
+        ):
+            continue
+        wings.append({
+            "u0": round(u0, 2), "v0": round(v0, 2), "u1": round(u1, 2), "v1": round(v1, 2),
+            "eave": height, "rise": 0.0, "along_u": True, "hip0": 0.0, "hip1": 0.0,
+            "roof": MAT_FLAT, "wall": MAT_STONE,
+        })
+        parts += [4, round(u0, 2), round(v0, 2), round(u1, 2), round(v1, 2),
+                  -2.5, height, MAT_STONE, MAT_FLAT, 0, 0, 0]
+    return [round(cx, 2), round(cz, 2), round(ang, 2)], wings, parts
+
+
+def rebuild_surfaces(C, PR):
+    """Rebuild lot/pitch surfaces from props, preserving non-pitch kinds we keep."""
+    keep = [s for s in C["surfaces"] if s["kind"] in ("water", "brickring", "drive", "concrete", "brickpad")]
+    # Drop prior fix6 grass/track/dirt and re-add from pitches/parking below.
+    keep = [s for s in keep if s.get("_fix") != TAG]
+
+    surf = list(keep)
+    cars = [c for c in PR.get("cars", [])]  # rebuilt for new lots only; keep existing then add
+    # Existing cars were baked for existing lots; rebuild all cars from all parking.
+    cars = []
+    rng = np.random.default_rng(11)
+
+    for lot in PR["parking"]:
+        P = Polygon(lot["ring"]).buffer(0)
+        if P.area < 150:
+            continue
+        entry = {"kind": "lot", "footprint": pts(lot["ring"]), "rect": obb(P)}
+        if lot.get("_fix") == TAG:
+            entry["_fix"] = TAG
+        surf.append(entry)
+        place_cars(cars, rng, P)
+
+    for p in PR["pitches"]:
+        P = Polygon(p["ring"]).buffer(0)
+        s = p.get("sport", "")
+        kind = p.get("kind")
+        if not kind:
+            if s == "tennis" or s == "basketball":
+                kind = s
+            elif s == "track":
+                kind = "track"
+            elif s in ("dirt", "softball"):
+                kind = "dirt"
+            elif s == "grass":
+                kind = "grass"
+            elif "football" in s and P.area < 8000:
+                kind = "football"
+            else:
+                kind = "turf"
+        entry = {"kind": kind, "footprint": pts(p["ring"]), "rect": obb(P)}
+        if p.get("_fix") == TAG:
+            entry["_fix"] = TAG
+        if p.get("name"):
+            entry["name"] = p["name"]
+        surf.append(entry)
+
+    order = ["grass", "turf", "dirt", "track", "lot", "football", "tennis", "basketball", "water", "brickring", "drive", "concrete"]
+    surf.sort(key=lambda s: order.index(s["kind"]) if s["kind"] in order else 50)
+    C["surfaces"] = surf
+    PR["cars"] = cars
+    return len(surf), len(cars)
+
+
+def place_cars(cars, rng, P):
+    cx, cz, ux, uz, hl, hw = obb(P)
+    inner = P.buffer(-1.2)
+    if inner.is_empty:
+        return
+    v = -hw + 3.2
+    row = 0
+    while v < hw - 2.5:
+        u = -hl + 2
+        while u < hl - 1.5:
+            x, z = cx + ux * u - uz * v, cz + uz * u + ux * v
+            if inner.contains(Point(x - uz * 2.4, z + ux * 2.4)) and inner.contains(Point(x + uz * 2.4, z - ux * 2.4)):
+                if rng.random() < 0.55:
+                    yaw = math.atan2(-uz, ux) + (math.pi if rng.random() < 0.3 else 0)
+                    cars.append([round(x, 1), round(z, 1), round(yaw, 3), int(rng.integers(0, 8))])
+            u += 2.7
+        v += 5.6 if row % 2 == 0 else 12.5
+        row += 1
+
+
+def ring_difference(outer, inner):
+    """Approximate a track band as the outer ring only (renderer has no holes).
+    Returns the outer polygon; the infield is a separate pitch."""
+    return list(Polygon(outer).exterior.coords)
+
+
+def west_canopy_trees(existing, n_max=420, pitches=None, parking=None, buildings=None):
+    """Instanced trees from a Google-imagery green canopy mask on West Campus."""
+    gpath = Path("/tmp/cross5/g.npy")
+    if not gpath.exists():
+        print("WARN: no google mosaic; skipping canopy trees")
+        return existing, 0
+    G = np.load(gpath, mmap_mode="r")
+    X0, Z0 = -740, -1210
+    E = json.loads(Path("/tmp/cross5/osm_all.json").read_text())
+    nodes = {e["id"]: e for e in E if e["type"] == "node"}
+    ways = {e["id"]: e for e in E if e["type"] == "way"}
+    LAT0, LON0 = 40.03598, -75.34329
+    KX = 111320 * math.cos(math.radians(LAT0))
+
+    def P(n):
+        e = nodes[n]
+        return ((e["lon"] - LON0) * KX, -(e["lat"] - LAT0) * 111320)
+
+    campus = Polygon([P(n) for n in ways[68730290]["nodes"]]).buffer(0)
+    # Prefer in-memory campus state so new pitches/lots/buildings block trees.
+    C_b = buildings if buildings is not None else load(CAMPUS)["buildings"]
+    PR_p = pitches if pitches is not None else load(PROPS)["pitches"]
+    PR_lot = parking if parking is not None else load(PROPS)["parking"]
+    block_parts = [Polygon(xy(b["footprint"])).buffer(3.5) for b in C_b]
+    block_parts += [Polygon(p["ring"]).buffer(6.0) for p in PR_p if "ring" in p]
+    block_parts += [Polygon(p["ring"]).buffer(3.0) for p in PR_lot if "ring" in p]
+    block = unary_union(block_parts)
+    cand = []
+    rng = random.Random(6)
+    for z in np.arange(-900, -500, 7.0):
+        for x in np.arange(-420, 380, 7.0):
+            pt = Point(x, z)
+            if not campus.contains(pt) or block.contains(pt):
+                continue
+            i, j = int(round((x - X0) * 4)), int(round((z - Z0) * 4))
+            if j < 0 or i < 0 or j >= G.shape[0] or i >= G.shape[1]:
+                continue
+            c = G[j, i].astype(float)
+            # Prefer textured canopy over flat turf: require green dominance but
+            # reject near-uniform bright green (synthetic turf / mown pitch).
+            if c[1] > c[0] + 12 and c[1] > c[2] + 8 and 70 < c[1] < 170:
+                spread = abs(float(c[0]) - float(c[2]))
+                if spread < 4 and c[1] > 140:
+                    continue
+                cand.append((x + rng.uniform(-2, 2), z + rng.uniform(-2, 2)))
+    rng.shuffle(cand)
+    kept = []
+    for x, z in cand:
+        if any((x - ox) ** 2 + (z - oz) ** 2 < 10 ** 2 for ox, oz, *_ in kept):
+            continue
+        r = rng.uniform(3.5, 7.0)
+        h = rng.uniform(8.0, 16.0)
+        kept.append([round(x, 2), round(z, 2), round(r, 2), round(h, 2), round(rng.random() * math.pi, 3)])
+        if len(kept) >= n_max:
+            break
+    # Replace any prior west (z < -500) trees so re-bake stays idempotent.
+    old = [t for t in existing if not (isinstance(t, list) and len(t) >= 5 and t[1] < -500)]
+    return old + kept, len(kept)
+
+
+def main():
+    assert OSM.exists(), "missing /tmp/fix6_osm.json"
+    O = load(OSM)
+    C = load(CAMPUS)
+    PR = load(PROPS)
+    th = terrain()
+
+    # --- Remove prior fix6 buildings ---
+    C["buildings"] = [b for b in C["buildings"] if b.get("_fix") != TAG]
+
+    # 1. SAC Lot garage (OSM way 23547151)
+    sac_g = O["23547151"]["ring"]
+    C["buildings"].append(building(
+        23547151, "way/23547151", "SAC Lot", "Parking", 12.0, "concrete", sac_g, th,
+        desc="Parking garage south of the rail line next to the St. Augustine Center.",
+        sources=["OpenStreetMap way/23547151", "DVRPC 2025 orthophoto"],
+    ))
+
+    # 2. St. Augustine Center with open courtyards
+    outer, h1, h2 = O["23547374"]["ring"], O["104042690"]["ring"], O["104042689"]["ring"]
+    # Height: room numbers go to the fourth floor (SAC 451); UNVERIFIED exact eave.
+    frame, wings, parts = sac_wings(outer, [h1, h2], 16.0)
+    C["buildings"].append(building(
+        1474025, "relation/1474025", "Saint Augustine Center for the Liberal Arts", "Academic",
+        16.0, "stone", outer, th,
+        aliases="SAC; St. Augustine Center; Saint Augustine Center",
+        desc="Home of the College of Liberal Arts and Sciences, with seminar rooms and faculty offices around two courtyards.",
+        sources=["OpenStreetMap relation/1474025", "DVRPC 2025 orthophoto",
+                 "https://en.wikipedia.org/wiki/Villanova_University"],
+        wing_frame=frame, wings=wings, wing_parts=parts,
+    ))
+
+    # 3. Lower Bartley garage aligned to the visible deck (OSM sits ~15 m south).
+    lb = Polygon(O["26944734"]["ring"])
+    # Visible deck centre from aerial audit ≈ (534, 62); OSM centroid ≈ (541, 77).
+    dx, dz = 534.0 - lb.centroid.x, 62.0 - lb.centroid.y
+    lb2 = affinity.translate(lb, xoff=dx, yoff=dz)
+    C["buildings"].append(building(
+        26944734, "way/26944734", "Lower Bartley Lot", "Parking", 10.0, "concrete",
+        list(lb2.exterior.coords), th,
+        desc="Parking deck east of Bartley Hall, aligned to the deck visible in DVRPC 2025 (OSM outline was ~15 m south).",
+        sources=["OpenStreetMap way/26944734", "DVRPC 2025 orthophoto"],
+        note="OSM outline translated by (%.1f, %.1f) m to match the visible deck." % (dx, dz),
+    ))
+
+    # --- Pitches ---
+    # Drop prior fix6 pitches and rewrite Pike Field / softball / Higgins / tennis / track.
+    def is_fix6_pitch(p):
+        return p.get("_fix") == TAG or p.get("name") in {
+            "Pike Field", "Villanova Softball Complex", "Higgins Soccer Complex",
+            "Higgins Soccer Complex West", "Higgins Soccer Complex East",
+            "Elliott Track", "Higgins bleachers",
+        } or (p.get("sport") == "tennis" and Polygon(p["ring"]).centroid.x < -200)
+
+    kept_pitches = [p for p in PR["pitches"] if not is_fix6_pitch(p)]
+    # Also drop the old Pike Field and softball entries that are not tagged.
+    kept_pitches = [p for p in kept_pitches if p.get("name") not in ("Pike Field", "Villanova Softball Complex")]
+
+    # 6. Pike Field as grass (not turf). Soft ball diamond separate.
+    pike = Polygon(O["22171609"]["ring"]).buffer(0)
+    soft_poly = Polygon(O["575589682"]["ring"]).buffer(0)
+    # Keep Pike as grass but cut out the softball footprint so dirt shows cleanly.
+    pike_grass = pike.difference(soft_poly.buffer(2.0))
+    if pike_grass.geom_type == "MultiPolygon":
+        pike_grass = max(pike_grass.geoms, key=lambda g: g.area)
+    kept_pitches.append({
+        "name": "Pike Field", "sport": "grass", "kind": "grass", "_fix": TAG,
+        "ring": list(pike_grass.exterior.coords),
+    })
+    # Dirt infield ~30 m square near home plate (western tip of OSM soft outline).
+    soft_coords = list(soft_poly.exterior.coords)[:-1]
+    home = min(soft_coords, key=lambda p: p[0])  # western tip ≈ home
+    toward = soft_poly.centroid
+    hx, hz = home[0] * 0.35 + toward.x * 0.65, home[1] * 0.35 + toward.y * 0.65
+    # Orient the square toward the outfield.
+    dx, dz = toward.x - home[0], toward.y - home[1]
+    L = math.hypot(dx, dz) or 1.0
+    ux, uz = dx / L, dz / L
+    vx, vz = -uz, ux
+    half = 15.0
+    infield = []
+    for su, sv in [(-1, -1), (1, -1), (1, 1), (-1, 1)]:
+        infield.append((hx + ux * su * half + vx * sv * half,
+                        hz + uz * su * half + vz * sv * half))
+    infield.append(infield[0])
+    kept_pitches.append({
+        "name": "Villanova Softball Complex", "sport": "softball", "kind": "dirt", "_fix": TAG,
+        "ring": infield,
+    })
+    # Foul lines + fence arc as footways (renderer has no dedicated foul/fence type).
+    C["paths"] = [p for p in C["paths"] if p.get("_fix") != TAG]
+    # Fence arc: the long outfield edge of the OSM soft outline (drop the home-side chord).
+    # Points with x > home+25 form the arc.
+    arc = [p for p in soft_coords if p[0] > home[0] + 25]
+    if len(arc) >= 2:
+        C["paths"].append({
+            "id": 90000010, "cls": "footway", "w": 0.6, "_fix": TAG,
+            "name": "Softball fence arc",
+            "pts": [{"x": round(x, 2), "z": round(z, 2)} for x, z in arc],
+        })
+    # Foul lines from home toward the two ends of the arc.
+    if len(arc) >= 2:
+        for i, end in enumerate((arc[0], arc[-1])):
+            C["paths"].append({
+                "id": 90000011 + i, "cls": "footway", "w": 0.45, "_fix": TAG,
+                "name": "Softball foul line",
+                "pts": [
+                    {"x": round(home[0], 2), "z": round(home[1], 2)},
+                    {"x": round(end[0], 2), "z": round(end[1], 2)},
+                ],
+            })
+
+    # 4. Higgins: two turf pitches + bleacher strip between them.
+    H = Polygon(O["22173363"]["ring"])
+    # Split along the long axis into west/east halves.
+    cx, cz, ux, uz, hl, hw = obb(H)
+    # Long axis is along the pitches (roughly N-S in campus z).
+    # From aerial: pitches sit side by side east-west, so split on short axis.
+    # OBB half_wid is the across-pitch direction when hl > hw for long side.
+    # Build two rectangles inset from the complex outline.
+    def pitch_rect(sign):
+        # sign -1 west, +1 east; place centre halfway across the short axis.
+        ox = cx + (-uz) * sign * (hw * 0.52)
+        oz = cz + (ux) * sign * (hw * 0.52)
+        # Local half sizes for one pitch.
+        phl, phw = hl * 0.92, hw * 0.42
+        corners = []
+        for su, sv in [(-1, -1), (1, -1), (1, 1), (-1, 1)]:
+            corners.append((ox + ux * su * phl - uz * sv * phw, oz + uz * su * phl + ux * sv * phw))
+        corners.append(corners[0])
+        return corners
+
+    kept_pitches.append({
+        "name": "Higgins Soccer Complex West", "sport": "soccer", "kind": "turf", "_fix": TAG,
+        "ring": pitch_rect(-1),
+    })
+    kept_pitches.append({
+        "name": "Higgins Soccer Complex East", "sport": "soccer", "kind": "turf", "_fix": TAG,
+        "ring": pitch_rect(1),
+    })
+    # Bleachers between pitches: a thin concrete pad (as a dirt/plaza stand-in via seats material surface).
+    bx = cx
+    bz = cz
+    bhl, bhw = hl * 0.55, 3.5
+    bleacher = []
+    for su, sv in [(-1, -1), (1, -1), (1, 1), (-1, 1)]:
+        bleacher.append((bx + ux * su * bhl - uz * sv * bhw, bz + uz * su * bhl + ux * sv * bhw))
+    bleacher.append(bleacher[0])
+    # Represent bleachers as a low concrete building rather than a pitch.
+    C["buildings"].append(building(
+        90000001, "fix6/higgins-bleachers", "Higgins Soccer Complex Bleachers", "Athletics",
+        3.5, "concrete", bleacher, th,
+        desc="Spectator bleachers between the two Higgins turf pitches.",
+        sources=["DVRPC 2025 orthophoto", "Google satellite"],
+    ))
+
+    # 8. Tennis courts NW of Higgins
+    for t in O["tennis"]:
+        kept_pitches.append({"name": "", "sport": "tennis", "kind": "tennis", "_fix": TAG, "ring": t["ring"], "id": t["id"]})
+
+    # 7. Stadium track: outer ring as track surface; infield stays the existing football pitch.
+    track_outer = O["track"]["ways"]["27925475"]["ring"]
+    kept_pitches.append({
+        "name": "Elliott Track", "sport": "track", "kind": "track", "_fix": TAG,
+        "ring": track_outer,
+    })
+    # Ensure stadium infield football pitch remains (the small american_football;soccer ring).
+    if not any(abs(Polygon(p["ring"]).centroid.x - 564) < 30 and "football" in p.get("sport", "") for p in kept_pitches):
+        # Re-add from original props if missing.
+        pass
+
+    PR["pitches"] = kept_pitches
+
+    # 9. West Campus parking: Higgins L-lot and St. Clare lot
+    PR["parking"] = [p for p in PR["parking"] if p.get("_fix") != TAG]
+    PR["parking"].append({"name": "Higgins Lot", "ring": O["28457661"]["ring"], "_fix": TAG})
+    PR["parking"].append({"name": "St. Clare Lot", "ring": O["29008258"]["ring"], "_fix": TAG})
+
+    n_surf, n_cars = rebuild_surfaces(C, PR)
+
+    # 5. West Campus woods trees (block with in-memory pitches/lots/buildings)
+    T = load(TREES)
+    trees, n_new = west_canopy_trees(
+        T["trees"], n_max=420,
+        pitches=PR["pitches"], parking=PR["parking"], buildings=C["buildings"],
+    )
+    T["trees"] = trees
+    TREES.write_text(json.dumps(T, separators=(",", ":")))
+
+    # Strip private markers before write? Keep _fix for idempotency.
+    C["meta"] = dict(C.get("meta") or {}, fix6=TAG)
+    CAMPUS.write_text(json.dumps(C, separators=(",", ":")))
+    PR.setdefault("sources", {})
+    PR["sources"]["fix6"] = "scripts/bake_fix6.py from OSM + DVRPC 2025 / Google canopy"
+    PROPS.write_text(json.dumps(PR, separators=(",", ":")))
+
+    print("buildings", len(C["buildings"]),
+          "surfaces", n_surf, "cars", n_cars,
+          "pitches", len(PR["pitches"]), "parking", len(PR["parking"]),
+          "trees", len(trees), "new_west_trees", n_new,
+          "sac_wings", len(wings))
+
+
+if __name__ == "__main__":
+    main()

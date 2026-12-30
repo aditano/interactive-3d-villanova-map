@@ -194,7 +194,8 @@ void main(){
   vec3 n = normalize(vN);
   if (dot(n, V) < 0.0 && abs(n.y) < 0.5) n = -n;
   vec3 gn = n;
-  bool ground = vEx.y < 0.5 && (m == 0 || (m >= 7 && m <= 10) || m == 14 || (m >= 21 && m <= 29) || (m >= 44 && m <= 53) || m == 80 || m == 81);
+  // m==6 (MAT_TERRACOTTA) is also a ground surface when used for the running track.
+  bool ground = vEx.y < 0.5 && (m == 0 || m == 6 || (m >= 7 && m <= 10) || m == 14 || (m >= 21 && m <= 29) || (m >= 44 && m <= 53) || m == 80 || m == 81);
   vec2 uv = vUv;
   vec2 wuv = ground ? vP.xz : uv;
   gdx = dFdx(wuv); gdy = dFdy(wuv);
@@ -214,7 +215,20 @@ void main(){
     gm = mix(vec3(1.0, 0.0, 0.3), gm, smoothstep(0.0, 0.05, edge));
     ao = mix(0.45, 1.0, gm.r);
     float macro = fbm(vP.xz * 0.012);
-    if (m == 14 || m == 0 || m == 27 || m == 45) {
+    if (m == 14) {
+      // Dirt / skinned infield (MAT_GROUND). Kept distinct from grass.
+      vec3 d = det(5.0, wuv, 2.0);
+      alb = lin(vec3(0.42, 0.30, 0.18)) * (1.0 + d.z * 0.55 + (macro - 0.5) * 0.25);
+      bump = d.xy; bs = 0.7; rough = 0.95;
+    } else if (m == 6) {
+      // Red running track (MAT_TERRACOTTA used as a ground surface).
+      vec3 d = det(5.0, wuv, 4.0);
+      alb = lin(vec3(0.62, 0.22, 0.14)) * (1.0 + d.z * 0.35 + (macro - 0.5) * 0.15);
+      // Subtle lane suggestion along the long axis.
+      float lane = line(fract(abs(uv.x) / 1.22) - 0.5, 0.015, aa);
+      alb = mix(alb, lin(vec3(0.72, 0.28, 0.16)), lane * 0.35);
+      bump = d.xy; bs = 0.4; rough = 0.75; wetK = 0.6;
+    } else if (m == 0 || m == 27 || m == 45) {
       vec3 d1 = det(3.0, wuv, 5.0), d2 = det(3.0, wuv.yx, 23.0);
       vec3 g1 = lin(vec3(0.31, 0.39, 0.21)), g2 = lin(vec3(0.40, 0.43, 0.24));
       float var = uCine > 0.5 ? 1.0 : 0.45;
@@ -489,7 +503,7 @@ void main(){
   // Winter snow buildup on grass and roofs (roofs = upward-facing slate/tile mats).
   if (uSnow > 0.05) {
     float cover = 0.0;
-    if (ground && (m == 14 || m == 0 || m == 27 || m == 45)) {
+    if (ground && (m == 0 || m == 27 || m == 45)) {
       cover = uSnow * (0.55 + 0.45 * smoothstep(0.35, 0.7, fbm(vP.xz * 0.08)));
     } else if (!ground && gn.y > 0.55 && (m == 5 || m == 6 || m == 17 || m == 20)) {
       cover = uSnow * (0.65 + 0.35 * smoothstep(0.4, 0.75, fbm(vP.xz * 0.15 + vP.y)));
@@ -550,10 +564,12 @@ void main(){
   float m = floor(vEx.x + 0.5) - kind * 100.0;
   vec3 n = normalize(vN);
   vec3 alb = vec3(0.30, 0.28, 0.25);
-  if (m == 14.0 || m == 0.0 || m == 27.0 || m == 45.0) alb = vec3(0.09, 0.14, 0.04);
+  if (m == 0.0 || m == 27.0 || m == 45.0) alb = vec3(0.09, 0.14, 0.04);
+  else if (m == 14.0) alb = vec3(0.28, 0.20, 0.12);
+  else if (m == 6.0) alb = vec3(0.42, 0.14, 0.08);
   else if (m == 7.0 || m == 23.0 || m == 28.0 || m == 44.0 || m == 46.0) alb = vec3(0.10);
   else if (m == 8.0 || m == 9.0 || m == 29.0 || m == 47.0 || (m >= 52.0 && m <= 54.0) || m == 62.0) alb = vec3(0.38, 0.36, 0.32);
-  else if (m == 2.0 || m == 21.0 || m == 6.0 || m == 48.0) alb = vec3(0.28, 0.11, 0.07);
+  else if (m == 2.0 || m == 21.0 || m == 48.0) alb = vec3(0.28, 0.11, 0.07);
   else if (m == 49.0) alb = vec3(0.15, 0.18, 0.21);
   else if (m == 50.0) alb = vec3(0.08, 0.05, 0.03);
   else if (m == 51.0 || m == 61.0) alb = vec3(0.7);
@@ -1315,7 +1331,13 @@ export function createRenderer(canvas, options = {}) {
       route = data.length ? geometry(data, [3, 2, 3]) : null;
     },
     setTrees(list) {
-      const keep = full || options.allTrees ? list : list.filter((_, i) => i % (low ? 5 : 2) === 0);
+      // Phone/low thin the list. West-campus canopy trees (z < -500) are denser, so
+      // drop them harder so adding the woods does not regress phone frame time.
+      const keep = full || options.allTrees ? list : list.filter((t, i) => {
+        const west = t[1] < -500;
+        if (low) return i % (west ? 8 : 5) === 0;
+        return i % (west ? 4 : 2) === 0;
+      });
       trees = geometry(treeMesh(full ? 130 : low ? 10 : 44), [3, 3, 3]);
       const inst = new Float32Array(keep.length * 6);
       keep.forEach((t, i) => inst.set([t[0], sampleTerrain(grid, t[0], t[1]), t[1], t[2], t[3], t[4] ?? 0.5], i * 6));

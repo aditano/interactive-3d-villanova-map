@@ -619,7 +619,24 @@ pub fn emit_surface(mut m: Mesh, s: Surface) {
         return
     }
     let r = s.rect.view_of()
-    let mat = if s.kind == "lot" { MAT_LOT } else if s.kind == "football" { MAT_FOOTBALL } else if s.kind == "tennis" { MAT_TENNIS } else if s.kind == "basketball" { MAT_BASKET } else { MAT_TURF }
+    let mat = if s.kind == "lot" {
+        MAT_LOT
+    } else if s.kind == "football" {
+        MAT_FOOTBALL
+    } else if s.kind == "tennis" {
+        MAT_TENNIS
+    } else if s.kind == "basketball" {
+        MAT_BASKET
+    } else if s.kind == "grass" {
+        MAT_GRASS
+    } else if s.kind == "dirt" {
+        MAT_GROUND
+    } else if s.kind == "track" {
+        // Red running track (Elliott Track).
+        MAT_TERRACOTTA
+    } else {
+        MAT_TURF
+    }
     let start = m.vertices.len()
     let _ = emit_capped_poly(mut m, ring, 0.0, mat, 0.0)
     let ou = if s.kind == "lot" { r[4] } else { 0.0 }

@@ -108,6 +108,24 @@ Former Augustinian seminary (1962) between the West Campus apartments and Garey 
 
 **Model from:** OpenStreetMap relation/12949035; USGS 3DEP 2015 lidar; DVRPC 2025 ortho; Villanova Residence Life and University Shop photos; myDORM photo
 
+### Saint Augustine Center for the Liberal Arts (SAC)
+
+Academic building south of the rail line next to the law school. Added in fix6 from OSM relation/1474025 with both courtyards open as multi-wing boxes. Height 16 m from fourth-floor room numbers — UNVERIFIED eave. Flat stone roofs; no Street View coverage at the building (Maps UI 2026-12-30). SAC Lot garage (OSM way/23547151) sits immediately southeast.
+
+**Model from:** OpenStreetMap relation/1474025; DVRPC 2025 ortho (PASDA)
+
+### Higgins Soccer Complex / West Campus athletics
+
+Two turf pitches and a centre bleacher strip inside OSM way/22173363; eight tennis courts to the northwest; Higgins Lot and St. Clare Lot as parking surfaces. West Campus woods are instanced trees from a Google canopy mask (phone LOD thins z<-500 at 4:1). Street View dates not obtained (no API key).
+
+**Model from:** OpenStreetMap ways; DVRPC 2025 ortho; Google satellite canopy mask
+
+### Pike Field / Elliott Track
+
+Pike Field is natural grass (not striped turf) with a separate dirt softball infield, foul lines and fence arc. Elliott Track is a red terracotta band around the stadium football infield; lane paint is not modelled.
+
+**Model from:** OpenStreetMap ways/relation; DVRPC 2025 ortho (PASDA)
+
 ### Davis Center for Athletics and Fitness
 
 West campus athletics complex adjacent to Finneran/Jake Nevin. US-30 2022 context + aerial.
