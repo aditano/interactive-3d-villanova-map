@@ -17,7 +17,7 @@ ROOT = Path(__file__).resolve().parents[1]
 HERE = ROOT / "scripts" / "fix8_sites"
 sys.path.insert(0, str(ROOT / "scripts"))
 
-GROUPS = ["station", "benches", "commons", "wildcat", "areas"]
+GROUPS = ["station", "benches", "commons", "wildcat", "areas", "parking"]
 FILES = ["campus.min", "props", "sites", "crossings", "building_info", "trees.min", "areas"]
 
 
