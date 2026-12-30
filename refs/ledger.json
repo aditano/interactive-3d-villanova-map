@@ -881,7 +881,7 @@
     "local_path": "",
     "status": "used",
     "why": "Named dormitory multipolygon missing from the simple-way campus extract. Outer way/26944740 supplies the footprint; tags give height 16.83 m, 5 levels, stone walls, gabled roof.",
-    "notes": "Fetched 2026-12-30 from the OSM API. Inner courtyard ways 963910076 and 963910077 are mapped but omitted from the single-ring maquette footprint. Height is OSM-tagged and UNVERIFIED against a surveyed elevation."
+    "notes": "Fetched 2026-12-30 from the OSM API. Inner courtyard ways 963910076 and 963910077 are open in the fix5 wing model, whose per-wing lidar heights supersede the OSM height."
   },
   {
     "building": "St. Mary's Hall",
