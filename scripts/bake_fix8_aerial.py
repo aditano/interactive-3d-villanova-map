@@ -1,0 +1,626 @@
+#!/usr/bin/env python3
+"""Patch the remaining fix5 aerial findings (ranks 12+ and per-tile lists).
+
+    python3 scripts/bake_fix8_aerial.py            # apply every group
+    python3 scripts/bake_fix8_aerial.py --upto trees
+
+Groups run in order: parking, trees, paths, buildings, roofs, fields, edge.
+Inputs that came from outside the repo (OSM ways, canopy-sampled trees) live
+in data/fix8_aerial_src.json, so the patcher is self-contained.
+
+Idempotent: every run first removes what an earlier run added (`_fix` =
+"fix8") and restores what it changed or removed, then applies the groups
+again. The walk graph is never edited, so crosswalk-only routing is intact.
+"""
+from __future__ import annotations
+
+import argparse
+import copy
+import json
+import math
+import random
+import zlib
+from pathlib import Path
+
+from shapely import affinity
+from shapely.geometry import LineString, Point, Polygon, box
+from shapely.ops import nearest_points, substring, unary_union
+from shapely.prepared import prep
+from shapely.strtree import STRtree
+
+ROOT = Path(__file__).resolve().parents[1]
+DATA = ROOT / "data"
+FILES = {"C": "campus.min.json", "PR": "props.json", "T": "trees.min.json", "X": "crossings.json"}
+SRC = DATA / "fix8_aerial_src.json"
+TAG = "fix8"
+UNDO = "_fix8_orig"
+GONE = "__fix8_missing__"
+
+STALL_W, STALL_D = 2.7, 5.5
+DIRS = {"n": (0, -1), "s": (0, 1), "e": (1, 0), "w": (-1, 0),
+        "ne": (0.7, -0.7), "nw": (-0.7, -0.7), "se": (0.7, 0.7), "sw": (-0.7, 0.7)}
+
+
+# ---- geometry helpers -------------------------------------------------------
+
+def xy(fp):
+    return [(p["x"], p["z"]) for p in fp]
+
+
+def pairs(f):
+    return [(f[i], f[i + 1]) for i in range(0, len(f) - 1, 2)]
+
+
+def pts(seq, close=True):
+    out = []
+    for x, z in seq:
+        p = {"x": round(float(x), 2), "z": round(float(z), 2)}
+        if not out or out[-1] != p:
+            out.append(p)
+    if close and out[0] != out[-1]:
+        out.append(dict(out[0]))
+    return out
+
+
+def poly(seq):
+    return Polygon(seq).buffer(0)
+
+
+def parts(g):
+    if g.is_empty:
+        return []
+    if g.geom_type == "Polygon":
+        return [g]
+    return [q for s in getattr(g, "geoms", []) for q in parts(s)]
+
+
+def lines(g):
+    if g.is_empty:
+        return []
+    if g.geom_type == "LineString":
+        return [g]
+    return [q for s in getattr(g, "geoms", []) for q in lines(s)]
+
+
+def simple(g, min_area=4.0, tol=0.15):
+    """Hole-free polygons; the renderer fills holes, so split through them."""
+    out = []
+    for p in parts(g):
+        if p.area < min_area:
+            continue
+        if p.interiors:
+            h = Polygon(p.interiors[0]).representative_point()
+            x0, z0, x1, z1 = p.bounds
+            for half in (box(x0 - 1, z0 - 1, h.x, z1 + 1), box(h.x, z0 - 1, x1 + 1, z1 + 1)):
+                out += simple(p.intersection(half), min_area, tol)
+            continue
+        s = p.simplify(tol, preserve_topology=True)
+        out += [q for q in parts(s) if q.area >= min_area and not q.interiors]
+    return out
+
+
+def unit(dx, dz):
+    L = math.hypot(dx, dz) or 1.0
+    return dx / L, dz / L
+
+
+class Frame:
+    """u along (ux, uz), v along (-uz, ux): the surface frame of geom.blood."""
+
+    def __init__(self, cx, cz, ux, uz):
+        self.cx, self.cz = cx, cz
+        self.ux, self.uz = unit(ux, uz)
+
+    @classmethod
+    def along(cls, a, b):
+        return cls(a[0], a[1], b[0] - a[0], b[1] - a[1])
+
+    @classmethod
+    def deg(cls, cx, cz, d):
+        a = math.radians(d)
+        return cls(cx, cz, math.cos(a), math.sin(a))
+
+    def w(self, u, v):
+        return (self.cx + u * self.ux - v * self.uz, self.cz + u * self.uz + v * self.ux)
+
+    def l(self, x, z):
+        dx, dz = x - self.cx, z - self.cz
+        return (dx * self.ux + dz * self.uz, -dx * self.uz + dz * self.ux)
+
+    def rect(self, u0, v0, u1, v1):
+        return Polygon([self.w(u0, v0), self.w(u1, v0), self.w(u1, v1), self.w(u0, v1)])
+
+    def bounds(self, g):
+        L = [self.l(*p) for q in parts(g) for p in q.exterior.coords]
+        us, vs = [p[0] for p in L], [p[1] for p in L]
+        return min(us), min(vs), max(us), max(vs)
+
+
+def obb(P):
+    c = list(P.minimum_rotated_rectangle.exterior.coords)
+    e = [(math.dist(c[i], c[i + 1]), c[i], c[i + 1]) for i in range(2)]
+    (L, a, b), (W, _, _) = sorted(e, key=lambda t: -t[0])
+    ctr = Polygon(c).centroid
+    ux, uz = unit(b[0] - a[0], b[1] - a[1])
+    return [round(ctr.x, 3), round(ctr.y, 3), round(ux, 4), round(uz, 4), round(L / 2, 3), round(W / 2, 3)]
+
+
+def frame_of(P):
+    return Frame(*obb(P)[:4])
+
+
+def rrect(cx, cz, d, L, W):
+    return Frame.deg(cx, cz, d).rect(-L / 2, -W / 2, L / 2, W / 2)
+
+
+def strip(seq, w, cap=2):
+    return LineString(seq).buffer(w / 2, cap_style=cap, join_style=2)
+
+
+def disc(cx, cz, r, n=6):
+    return Point(cx, cz).buffer(r, quad_segs=n)
+
+
+# ---- patch bookkeeping ------------------------------------------------------
+
+def edit(item, **kw):
+    """Change fields of an existing record and remember the originals."""
+    o = item.setdefault(UNDO, {})
+    for k, v in kw.items():
+        if k not in o:
+            o[k] = copy.deepcopy(item[k]) if k in item else GONE
+        if v is None:
+            item.pop(k, None)
+        else:
+            item[k] = v
+
+
+def undo_list(seq):
+    out = []
+    for it in seq:
+        if isinstance(it, dict):
+            if it.get("_fix") == TAG:
+                continue
+            for k, v in it.pop(UNDO, {}).items():
+                if v == GONE:
+                    it.pop(k, None)
+                else:
+                    it[k] = v
+        out.append(it)
+    return out
+
+
+def undo_arr(doc, key):
+    u = doc.pop("fix8_undo", None)
+    if not u:
+        return
+    arr = doc[key]
+    n = u["added"]
+    if n:
+        # Our entries sit at the tail; fall back to a search if others appended.
+        i = len(arr) - n
+        if i < 0 or arr[i] != u["first"]:
+            i = arr.index(u["first"])
+        arr = arr[:i] + arr[i + n:]
+    for i, a in u["removed"]:
+        arr.insert(min(i, len(arr)), a)
+    doc[key] = arr
+
+
+class Ctx:
+    def __init__(self):
+        for k, f in FILES.items():
+            setattr(self, k, json.loads((DATA / f).read_text()))
+        self.src = json.loads(SRC.read_text())
+        T = json.loads((DATA / "terrain.json").read_text())
+        self._T = T
+        C, G = self.C, self.C["graph"]
+        # Building indices are stable: earlier fix8 buildings are rebuilt in place.
+        self.slots = {b["label"]: i for i, b in enumerate(C["buildings"]) if b.get("_fix") == TAG}
+        C["buildings"] = [b if b.get("_fix") == TAG else undo_list([b])[0] for b in C["buildings"]]
+        for k in ("surfaces", "paths", "roads", "plazas", "rail"):
+            C[k] = undo_list(C[k])
+        C["meta"].pop("fix8", None)
+        for k in ("parking", "pitches"):
+            self.PR[k] = undo_list(self.PR[k])
+        self.PR["sources"].pop("fix8", None)
+        self.X["crossings"] = undo_list(self.X["crossings"])
+        undo_arr(self.T, "trees")
+        undo_arr(self.PR, "cars")
+        self.base_trees = list(self.T["trees"])
+        self.base_cars = list(self.PR["cars"])
+        self.trees = list(self.base_trees)
+        self.cars = list(self.base_cars)
+        self.new_trees, self.new_cars = [], []
+        self.surf = {"under": [], "pave": [], "stall": [], "top": []}
+        self.clear = []      # areas where trees must go
+        self.nocar = []      # areas where cars must go
+        self.nocar0 = []     # areas where only pre-existing cars go
+        self.nid = 98000000
+        self.log = []
+        self.bld = unary_union([poly(xy(b["footprint"])) for b in C["buildings"] if b.get("_fix") != TAG])
+        self.lots0 = unary_union([poly(xy(s["footprint"])) for s in C["surfaces"] if s["kind"] in ("lot", "drive")])
+        self.major = unary_union([LineString(xy(r["pts"])).buffer(r["w"] / 2 + 0.3, cap_style=2)
+                                  for r in C["roads"] if r["cls"] not in ("service",)])
+        self.service = unary_union([LineString(xy(r["pts"])).buffer(r["w"] / 2, cap_style=2)
+                                    for r in C["roads"] if r["cls"] == "service"])
+        self.rail = unary_union([LineString(xy(r["pts"])).buffer(3.0) for r in C["rail"]])
+        self.xing = unary_union([LineString(pairs(x["pts"])).buffer(3.0) for x in self.X["crossings"]
+                                 if x["type"] not in ("bridge", "underpass")])
+        self.walks = unary_union([LineString(xy(p["pts"])).buffer(p["w"] / 2 + 0.2) for p in C["paths"]
+                                  if p.get("w", 0) >= 1.5])
+        self.zones = unary_union([poly(pairs(z)) for z in self.PR.get("site_zones", [])])
+        N = pairs(G["nodes"])
+        self.nodes = N
+        self.edges = [LineString([N[e["a"]], N[e["b"]]]) for e in G["edges"]]
+        self.etree = STRtree(self.edges)
+        self.used_nodes = sorted({e["a"] for e in G["edges"]} | {e["b"] for e in G["edges"]})
+
+    # -- lookups
+    def osm(self, i):
+        return [tuple(p) for p in self.src["osm"][str(i)]["pts"]]
+
+    def osmp(self, i):
+        return poly(self.osm(i))
+
+    def th(self, x, z):
+        T = self._T
+        n, H = T["cols"], T["heights"]
+        fx, fz = (x - T["minX"]) / T["step"], (z - T["minZ"]) / T["step"]
+        i, j = int(fx), int(fz)
+        a, b = fx - i, fz - j
+        k = j * n + i
+        return (H[k] * (1 - a) + H[k + 1] * a) * (1 - b) + (H[k + n] * (1 - a) + H[k + n + 1] * a) * b
+
+    def road(self, i, near=None):
+        rs = [r for r in self.C["roads"] if r["id"] == i]
+        if near is not None:
+            rs.sort(key=lambda r: LineString(xy(r["pts"])).distance(Point(near)))
+        return rs[0]
+
+    def seg(self, i, a, b, key="roads"):
+        """Piece of a road or path between the projections of a and b, from a to b."""
+        rs = [r for r in self.C[key] if r["id"] == i]
+        L = min((LineString(xy(r["pts"])) for r in rs),
+                key=lambda L: L.distance(Point(a)) + L.distance(Point(b)))
+        s0, s1 = L.project(Point(a)), L.project(Point(b))
+        return list(substring(L, s0, s1).coords)
+
+    def building(self, key):
+        for b in self.C["buildings"]:
+            if b["id"] == key or (isinstance(key, str) and key in b["name"]):
+                return b
+        raise KeyError(key)
+
+    def next_id(self):
+        self.nid += 1
+        return self.nid
+
+    # -- emitters
+    def surface(self, kind, g, name, layer="pave", rect=None, clear=True, min_area=4.0, tol=0.15):
+        for p in simple(g, min_area, tol):
+            s = {"kind": kind, "footprint": pts(p.exterior.coords), "name": name, "_fix": TAG}
+            if kind not in ("drive", "concrete", "brickpad", "water"):
+                s["rect"] = [round(v, 4) for v in rect] if rect else obb(p)
+            self.surf[layer].append(s)
+            if clear:
+                self.clear.append(p.buffer(1.5))
+        return g
+
+    def path(self, seq, name, w=2.0, cls="footway", clear=True):
+        self.C["paths"].append({"id": self.next_id(), "cls": cls, "w": w, "name": name, "_fix": TAG,
+                                "pts": pts(seq, close=False)})
+        if clear:
+            self.clear.append(LineString(seq).buffer(w / 2 + 1.0))
+
+    def add_building(self, g, label, h, family="stone", pitched=False, osm=None, note=None, **extra):
+        g = max(parts(g), key=lambda p: p.area)
+        ring = list(g.exterior.coords)
+        c = g.centroid if g.contains(g.centroid) else g.representative_point()
+        hs = [self.th(*p) for p in ring] + [self.th(c.x, c.y)]
+        lo, hi = min(hs), max(hs)
+        base = lo + (hi - lo) * 0.6
+        slot = self.slots.get(label)
+        i = self.C["buildings"][slot]["id"] if slot is not None else 98100000 + zlib.crc32(label.encode()) % 800000
+        # Unnamed on purpose: these are context structures, not routable destinations.
+        b = {"id": i, "osm": osm or f"fix8/{label}", "name": "", "category": "Other", "height": h,
+             "family": family, "cx": round(c.x, 2), "cz": round(c.y, 2), "footprint": pts(ring),
+             "ground": [round(base, 2), round(base - lo + 1.0, 2)], "_fix": TAG, "label": label}
+        if pitched:
+            b["roofs"] = obb(g)
+        if note:
+            b["note"] = note
+        b.update(extra)
+        node = min(self.used_nodes, key=lambda n: (self.nodes[n][0] - c.x) ** 2 + (self.nodes[n][1] - c.y) ** 2)
+        if slot is not None:
+            self.C["buildings"][slot] = b
+            self.C["graph"]["building_nodes"][slot] = node
+        else:
+            self.C["buildings"].append(b)
+            self.C["graph"]["building_nodes"].append(node)
+        self.clear.append(g.buffer(2.0))
+        self.nocar.append(g.buffer(1.5))
+        return b
+
+    def graph_hits(self, g):
+        return sum(self.edges[k].intersection(g).length for k in self.etree.query(g))
+
+    # -- finish
+    def finish(self, groups):
+        C = self.C
+        S = C["surfaces"]
+        k = sum(1 for s in S if s["kind"] in ("forest", "grass"))
+        first = next((i for i, s in enumerate(S) if s["kind"] not in ("forest", "grass")), k)
+        C["surfaces"] = S[:first] + self.surf["under"] + S[first:] + self.surf["pave"] + self.surf["stall"] + self.surf["top"]
+        clear = prep(unary_union(self.clear)) if self.clear else None
+        nocar = prep(unary_union(self.nocar)) if self.nocar else None
+        keep = (lambda t: not clear.contains(Point(t[0], t[1]))) if clear else (lambda t: True)
+        keepc = (lambda t: not nocar.contains(Point(t[0], t[1]))) if nocar else (lambda t: True)
+        n0 = prep(unary_union(self.nocar0))
+        keep0 = lambda t: keepc(t) and not n0.contains(Point(t[0], t[1]))
+        self._arr(self.T, "trees", self.base_trees, keep, [t for t in self.new_trees if keep(t) or len(t) > 5])
+        self._arr(self.PR, "cars", self.base_cars, keep0, [c for c in self.new_cars if keepc(c)])
+        C["meta"]["fix8"] = ",".join(groups)
+        self.PR["sources"]["fix8"] = ("scripts/bake_fix8_aerial.py: lots, stalls, courts and paving traced from "
+                                      "DVRPC 2025 / Google imagery and OSM. Parked cars are illustrative.")
+        for k, f in FILES.items():
+            (DATA / f).write_text(json.dumps(getattr(self, k), separators=(",", ":")))
+
+    @staticmethod
+    def _arr(doc, key, base, keep, added):
+        out, removed = [], []
+        for i, a in enumerate(base):
+            (out.append(a) if keep(a) else removed.append([i, a]))
+        added = [list(a[:5]) for a in added]
+        doc[key] = out + added
+        doc["fix8_undo"] = {"removed": removed, "added": len(added), "first": added[0] if added else None}
+
+
+# ---- 1. parking -------------------------------------------------------------
+
+class Lots:
+    def __init__(self, cx):
+        self.cx = cx
+        self.taken = Polygon()
+        self.block = unary_union([cx.bld.buffer(0.6), cx.major, cx.lots0, cx.rail])
+        self.car_block = prep(unary_union([cx.service.buffer(0.3), cx.xing, cx.walks]))
+        self.area = {}
+
+    def rng(self, name):
+        return random.Random(zlib.crc32(name.encode()))
+
+    def pave(self, name, g):
+        g = g.difference(self.block)
+        self.cx.surface("drive", g, name)
+        self.area[name] = self.area.get(name, 0) + g.area
+        for p in simple(g, 20, 0.3):
+            self.cx.PR["parking"].append({"name": name, "ring": [[round(x, 2), round(z, 2)] for x, z in p.exterior.coords],
+                                          "_fix": TAG})
+        return g
+
+    def row(self, name, F, u0, u1, v0, depth=STALL_D, clip=None, occ=0.5, paved=False):
+        """One row of perpendicular stalls in frame F, v0 at the aisle side."""
+        sign = 1 if depth > 0 else -1
+        d = abs(depth)
+        n = max(1, int((u1 - u0) / STALL_W + 1e-6))
+        u0 = u0 + ((u1 - u0) - n * STALL_W) / 2
+        g = F.rect(u0, v0, u0 + n * STALL_W, v0 + depth)
+        if clip is not None:
+            g = g.intersection(clip)
+        g = g.difference(self.block).difference(self.taken)
+        if g.area < 12:
+            return
+        self.taken = self.taken.union(g)
+        # Shader: stripes at uv.x = 0.65 + 2.7k and inside 0.4 <= uv.y < 11.6.
+        o = F.w(u0, v0)
+        rect = [o[0], o[1], F.ux, F.uz, 0.65, 0.6 if sign > 0 else 0.6 + d]
+        self.cx.surface("lot", g, name, "stall", rect=rect, min_area=6)
+        if not paved:
+            self.area[name] = self.area.get(name, 0) + g.area
+            for p in simple(g, 12, 0.3):
+                self.cx.PR["parking"].append({"name": name, "ring": [[round(x, 2), round(z, 2)] for x, z in p.exterior.coords],
+                                              "_fix": TAG})
+        inner = prep(g.buffer(0.35))
+        r = self.rng(f"{name}{round(o[0])}{round(o[1])}")
+        vm = v0 + sign * d / 2
+        for k in range(n):
+            u = u0 + (k + 0.5) * STALL_W
+            car = F.rect(u - 0.9, vm - 2.1, u + 0.9, vm + 2.1)
+            roll, flip, col = r.random(), r.random() < 0.3, r.randrange(8)
+            if roll > occ or not inner.contains(car) or self.car_block.intersects(car):
+                continue
+            x, z = F.w(u, vm)
+            yaw = math.atan2(-F.uz, F.ux) + (math.pi if flip else 0)
+            self.cx.new_cars.append([round(x, 1), round(z, 1), round(yaw, 3), col])
+
+    def side(self, name, seq, toward, off=3.0, depth=STALL_D, occ=0.5, chord=16.0, clip=None, paved=False, apron=True):
+        """Stalls beside a polyline, on the compass side `toward`."""
+        L = LineString(seq)
+        n = max(1, round(L.length / chord)) if len(L.simplify(0.6).coords) > 2 else 1
+        hx, hz = DIRS[toward]
+        for i in range(n):
+            a, b = L.interpolate(i / n, normalized=True), L.interpolate((i + 1) / n, normalized=True)
+            F = Frame.along((a.x, a.y), (b.x, b.y))
+            ln = a.distance(b)
+            s = 1 if (-F.uz * hx + F.ux * hz) > 0 else -1
+            if apron and off > 1.5:
+                ap = F.rect(0, 0, ln, s * (off + 0.3)).difference(self.block)
+                if clip is not None:
+                    ap = ap.intersection(clip)
+                self.cx.surface("drive", ap, name, min_area=2)
+            self.row(name, F, 0, ln, s * off, s * depth, clip=clip, occ=occ, paved=paved)
+
+
+def parking(cx):
+    P = Lots(cx)
+    R = cx.seg
+
+    # Rank 14: stalls along the drive south of the Commons.
+    n = "Commons drive stalls"
+    P.side(n, R(728351484, (-36, 193), (150, 261)), "s", off=3.2, chord=18)
+    P.side(n, R(728351484, (150, 261), (200, 296)), "s", off=3.2, chord=18)
+    P.side(n, R(728351484, (128, 249), (196, 293)), "n", off=3.4, chord=18)
+
+    # Ranks 15 + 17: one lot east of Finneran and the stadium.
+    n = "Finneran / stadium east lot"
+    g = P.pave(n, poly([(660, 211), (700, 240), (734, 274), (738, 292), (733, 304), (668, 342), (600, 282)]))
+    for rid, a, b in [(28457054, (640, 277), (695, 243)), (575589674, (654, 294), (713, 260)),
+                      (575589675, (667, 312), (728, 276))]:
+        s = R(rid, a, b)
+        P.side(n, s, "nw", off=3.6, depth=5.6, clip=g, paved=True, apron=False)
+        P.side(n, s, "se", off=3.6, depth=5.6, clip=g, paved=True, apron=False)
+    for rid, a, b in [(28457054, (627, 292), (640, 277)), (575589674, (643, 307), (654, 294))]:
+        P.side(n, R(rid, a, b), "se", off=3.6, depth=5.6, clip=g, paved=True, apron=False)
+    P.side(n, R(575589676, (722, 305), (672, 334)), "nw", off=3.6, depth=5.6, clip=g, paved=True, apron=False)
+    P.side(n, R(28457148, (650, 229), (618, 266)), "se", off=4.0, clip=g, paved=True, apron=False)
+
+    # Rank 18 and the three smaller West Campus lots (OSM outlines).
+    n = "Higgins north lot"
+    g = P.pave(n, cx.osmp(23547882))
+    F = Frame(-232.412, -739.575, 0.9483, -0.3174)
+    for v, d, u0 in [(-20.0, -5.4, -13), (-13.0, 5.6, -13), (-7.4, 5.6, -13), (-1.8, 5.4, -13), (10.8, 6.0, -74)]:
+        P.row(n, F, u0, 40, v, d, clip=g, paved=True)
+    n = "Tennis south lot"
+    g = P.pave(n, cx.osmp(23547603))
+    F = Frame(-348.237, -676.787, 0.9523, -0.3052)  # u along the aisles
+    for v, d in [(-15.4, -6.2), (-8.4, 5.6), (-2.8, 5.6), (15.6, 7.0)]:
+        P.row(n, F, -22, 22, v, d, clip=g, paved=True)
+    n = "Higgins west lot"
+    g = P.pave(n, cx.osmp(40532808))
+    F = Frame(-307.131, -632.373, 0.3113, 0.9503)
+    P.row(n, F, -37, 37, -1.0, -5.8, clip=g, paved=True)
+    n = "Dundale lot"
+    g = P.pave(n, cx.osmp(40532809))
+    F = Frame(-188.776, -849.424, -0.9999, 0.0121)
+    P.row(n, F, -28, 28, 3.2, 6.5, clip=g, paved=True, occ=0.35)
+    P.row(n, F, -28, 8, -4.0, -6.0, clip=g, paved=True, occ=0.35)
+
+    # Rank 19: Welsh / Rudolph / Moulden row.
+    n = "Welsh-Rudolph-Moulden stalls"
+    g = P.pave(n, cx.osmp(40532811))
+    P.side(n, [(4, -726), (39, -617)], "e", off=3.0, depth=6.0, clip=g, paved=True, apron=False)
+    P.side(n, [(39, -617), (93, -518)], "e", off=3.0, depth=6.0, clip=g, paved=True, apron=False)
+
+    # Rank 20: continuous yard around the Greenhouse behind Mendel.
+    n = "Mendel greenhouse yard"
+    g = P.pave(n, poly([(-8, -262), (31, -290), (62, -286), (80, -276), (86, -262), (74, -252), (68, -224),
+                        (60, -229), (0, -240), (-3, -247), (-14, -248)]))
+    P.side(n, R(575595885, (12, -270), (60, -260)), "s", off=3.0, clip=g, paved=True, apron=False)
+    P.side(n, R(575595886, (4, -250), (56, -241)), "n", off=3.0, clip=g, paved=True, apron=False)
+    P.side(n, R(575595886, (6, -250), (56, -241)), "s", off=3.0, clip=g, paved=True, apron=False)
+    # Rank 21 and the Scarpa extension along the Steam Plant drive.
+    D = 29007966
+    n = "Scarpa lot southeast extension"
+    s = R(D, (312, -176), (352, -149))
+    P.side(n, s, "sw", off=3.0)
+    P.side(n, R(D, (324, -168), (356, -147)), "ne", off=3.0)
+    n = "Steam Plant drive stalls"
+    P.side(n, R(D, (354, -148), (382, -129)), "sw", off=3.0)
+    n = "Steam Plant yard"
+    g = P.pave(n, unary_union([strip(R(D, (384, -128), (452, -82)), 18, 1), poly([(400, -128), (440, -100), (446, -84), (434, -84), (394, -114)])]))
+    P.side(n, R(D, (412, -139), (448, -112)), "ne", off=3.0, clip=g, paved=True, apron=False)
+    P.side(n, R(D, (414, -137), (440, -118)), "sw", off=3.0, clip=g, paved=True, apron=False)
+    P.side(n, R(D, (450, -100), (451, -84)), "e", off=3.0, clip=g, paved=True, apron=False)
+
+    # Rank 23: Facilities yard and Faris stalls.
+    n = "Facilities Management yard"
+    g = P.pave(n, unary_union([strip(R(D, (452, -82), (510, -65)), 18, 1), poly([(450, -86), (464, -106), (470, -100), (458, -80)])]))
+    P.side(n, R(D, (455, -79), (482, -58)), "sw", off=3.0, clip=g, paved=True, apron=False)
+    P.side(n, R(D, (460, -75), (482, -58)), "ne", off=3.0, clip=g, paved=True, apron=False)
+    n = "Faris lab stalls"
+    s = R(D, (528, -53), (568, 12))
+    P.side(n, s, "e", off=3.0, chord=14)
+    P.side(n, R(D, (544, -39), (566, 6)), "w", off=3.0, chord=14)
+
+    # Per-tile lots.
+    n = "Mendel north service lot"
+    g = P.pave(n, poly([(100, -256), (110, -256), (126, -240), (150, -231), (150, -214), (136, -213), (98, -220)]))
+    P.side(n, R(575595881, (115, -242), (112, -224)), "w", off=3.0, clip=g, paved=True, apron=False, occ=0.35)
+    P.side(n, R(575595881, (115, -240), (112, -224)), "e", off=3.0, clip=g, paved=True, apron=False, occ=0.35)
+    P.side(n, R(575595883, (133, -230), (131, -219)), "e", off=3.0, clip=g, paved=True, apron=False, occ=0.35)
+
+    n = "Garey east stalls"
+    P.side(n, R(29008097, (334, -433), (356, -394)), "e", off=2.8)
+    n = "Garey south stalls"
+    P.side(n, R(232183743, (302, -317), (342, -340)), "n", off=4.5)
+
+    n = "Kennedy Hall lot"
+    g = P.pave(n, poly([(-500, 46), (-476, 50), (-474, 62), (-484, 124), (-506, 121), (-494, 66)]))
+    s = R(578765796, (-483, 60), (-495, 118))
+    P.side(n, s, "w", off=3.2, clip=g, paved=True, apron=False)
+    P.side(n, s, "e", off=3.2, clip=g, paved=True, apron=False)
+
+    n = "Stone Hall south pad"
+    g = P.pave(n, rrect(-380, 93, 12, 20, 20))
+    s = [(-378.5, 84), (-382, 102)]
+    P.side(n, s, "w", off=3.5, clip=g, paved=True, apron=False, occ=0.3)
+    P.side(n, s, "e", off=3.5, clip=g, paved=True, apron=False, occ=0.3)
+
+    n = "Monastery north lot"
+    P.side(n, R(23557344, (6, -60), (-42, -80)), "s", off=3.0, chord=24)
+    P.side(n, R(23557344, (4, -61), (-8, -66)), "n", off=3.0)
+
+    n = "Jake Nevin stalls"
+    P.side(n, R(575589681, (428, 213), (400, 242)), "nw", off=3.0)
+    P.side(n, R(575589681, (428, 213), (404, 238)), "se", off=3.0)
+    P.side(n, R(575589680, (446, 206), (468, 225)), "ne", off=3.0)
+    P.side(n, R(575589680, (446, 206), (468, 225)), "sw", off=3.0)
+
+    n = "Sheehan loop stalls"
+    P.side(n, R(599866495, (320, 165), (334, 165)), "n", off=2.4, depth=5.0, chord=8)
+    P.side(n, R(599866495, (335, 166), (345, 181)), "e", off=2.4, depth=5.0)
+    P.side(n, R(23557440, (320, 172), (331, 188)), "w", off=2.4, depth=5.0)
+
+    n = "Connelly loop stalls"
+    P.side(n, R(40532673, (359, -14), (361, -46)), "w", off=3.0)
+
+    n = "Donahue apron"
+    P.side(n, R(23765624, (38, 566), (40, 597)), "e", off=3.5, depth=6.0, chord=11, occ=0.6)
+
+    n = "Station pull-off"
+    P.side(n, R(23547629, (28, -380), (43, -367)), "ne", off=3.6, depth=5.5, occ=0.5)
+
+    # L2 lot: real rows run north-south beside the aisles, with planted strips between them.
+    l2 = next((s for s in cx.C["surfaces"] if s["kind"] == "lot" and poly(xy(s["footprint"])).contains(Point(-232, 135))), None)
+    if l2:
+        g = poly(xy(l2["footprint"]))
+        cx.surface("drive", g, "L2 lot", clear=False)
+        cx.nocar0.append(g)
+        Q = Lots(cx)
+        Q.block = cx.bld.buffer(0.6)
+        aisles = [((-287, 143), (-277, 96)), ((-264, 148), (-254, 101)), ((-243, 148), (-240, 131)),
+                  ((-225, 152), (-221, 135)), ((-197, 158), (-193, 140)), ((-179, 162), (-176, 144)),
+                  ((-157, 165), (-149, 126)), ((-134, 169), (-127, 132))]
+        for a, b in aisles:
+            for d in "we":
+                Q.side("L2 lot", [a, b], d, off=3.4, clip=g, paved=True, apron=False, occ=0.45)
+        for (a, b), (c, d) in zip(aisles, aisles[1:]):
+            m0, m1 = ((a[0] + c[0]) / 2, (a[1] + c[1]) / 2), ((b[0] + d[0]) / 2, (b[1] + d[1]) / 2)
+            st = strip([m0, m1], 2.6).intersection(g.buffer(-1.5)).difference(cx.walks.buffer(0.5))
+            cx.surface("grass", st, "L2 planted strip", "top", clear=False)
+
+    cx.log.append("parking: %d lots, %.0f m2, %d cars" % (len(P.area), sum(P.area.values()), len(cx.new_cars)))
+    for k, v in P.area.items():
+        cx.log.append("  %-34s %6.0f m2" % (k, v))
+
+
+GROUPS = [("parking", parking)]
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    names = [g for g, _ in GROUPS]
+    ap.add_argument("--upto", choices=names, default=names[-1])
+    upto = names.index(ap.parse_args().upto)
+    cx = Ctx()
+    for _, fn in GROUPS[:upto + 1]:
+        fn(cx)
+    cx.finish(names[:upto + 1])
+    print("\n".join(cx.log))
+    print("trees %d -> %d, cars %d -> %d, buildings %d, surfaces %d" % (
+        len(cx.base_trees), len(cx.T["trees"]), len(cx.base_cars), len(cx.PR["cars"]),
+        len(cx.C["buildings"]), len(cx.C["surfaces"])))
+
+
+if __name__ == "__main__":
+    main()
