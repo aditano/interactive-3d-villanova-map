@@ -333,6 +333,81 @@ def annular_band_quads(outer_ring, inner_ring, n=72):
     return quads
 
 
+def stadium_ring(cx, cz, ux, uz, half_straight, radius, n_arc=28):
+    """IAAF-style stadium oval: two straights + semicircular caps (CCW)."""
+    L = math.hypot(ux, uz) or 1.0
+    ux, uz = ux / L, uz / L
+    vx, vz = -uz, ux
+    pts = []
+    # +u cap (−π/2 → +π/2 through +u), then −u cap (+π/2 → +3π/2 through −u).
+    # Cap centers sit at ±half_straight; the ±v endpoints form the straights.
+    for sign in (1.0, -1.0):
+        ccx = cx + sign * half_straight * ux
+        ccz = cz + sign * half_straight * uz
+        if sign > 0:
+            angles = [-math.pi / 2 + math.pi * i / n_arc for i in range(n_arc + 1)]
+        else:
+            angles = [math.pi / 2 + math.pi * i / n_arc for i in range(1, n_arc + 1)]
+        for a in angles:
+            lx, lz = math.cos(a) * radius, math.sin(a) * radius
+            pts.append((ccx + lx * ux + lz * vx, ccz + lx * uz + lz * vz))
+    if pts[0] != pts[-1]:
+        pts.append(pts[0])
+    return pts
+
+
+def field_fitted_track(campus):
+    """Fit an 8-lane stadium oval to the football field axis.
+
+    OSM outer/inner rings (ways 27925475 / 881069687) are ~8 m off the painted
+    field. DVRPC 2025 shows the track hugging the field with stands outside —
+    so center/axis come from the football OBB, and the outer radius is clamped
+    just inside the nearest bleacher footprints (full IAAF 46.26 m outer would
+    cut through both stands here).
+    """
+    fb = next(s for s in campus["surfaces"] if s.get("kind") == "football")
+    rect = fb.get("rect")
+    if rect and len(rect) >= 6:
+        cx, cz, ux, uz, hl, hw = rect[:6]
+    else:
+        P = Polygon(xy(fb["footprint"]))
+        cx, cz, ux, uz, hl, hw = obb(P)
+    L = math.hypot(ux, uz) or 1.0
+    ux, uz = ux / L, uz / L
+    vx, vz = -uz, ux
+    half_straight = 84.39 / 2.0  # IAAF straight half-length
+    lane_band = 8 * 1.22
+    # Clearance: outer edge just inside bleacher footprints flanking the field.
+    stand_d_min = 1e9
+    for b in campus["buildings"]:
+        if abs(b["cx"] - cx) > 90 or abs(b["cz"] - cz) > 90:
+            continue
+        P = Polygon(xy(b["footprint"]))
+        if P.area < 500 or P.area > 5000:
+            continue
+        for x, z in list(P.exterior.coords)[:-1]:
+            du = (x - cx) * ux + (z - cz) * uz
+            dv = (x - cx) * vx + (z - cz) * vz
+            au = abs(du) - half_straight
+            d = abs(dv) if au < 0 else math.hypot(au, dv)
+            stand_d_min = min(stand_d_min, d)
+    # Keep ~0.8 m air gap to stands; keep infield outside the football + runoff.
+    r_outer = min(36.50 + lane_band, stand_d_min - 0.8) if stand_d_min < 1e8 else 36.50 + lane_band
+    r_inner = max(hw + 3.5, r_outer - lane_band)
+    if r_inner + lane_band > r_outer:
+        r_outer = r_inner + lane_band
+    # Long axis must clear the football end zones.
+    if half_straight + r_inner < hl + 3.0:
+        half_straight = hl + 3.0 - r_inner
+    outer = stadium_ring(cx, cz, ux, uz, half_straight, r_outer, n_arc=28)
+    inner = stadium_ring(cx, cz, ux, uz, half_straight, r_inner, n_arc=28)
+    return {
+        "cx": cx, "cz": cz, "ux": ux, "uz": uz,
+        "half_straight": half_straight, "r_inner": r_inner, "r_outer": r_outer,
+        "outer": outer, "inner": inner,
+    }
+
+
 def simple_floor_rings(geom, min_area=100.0):
     """Emit simple rings for forest floor.
 
@@ -628,19 +703,27 @@ def main():
         "pts": [{"x": round(x, 2), "z": round(z, 2)} for x, z in pad],
     })
 
-    # 7. Stadium track: red band between OSM outer/inner rings + grass infield.
-    # Football pitch is kept from props (paint order draws it above the grass).
-    track_outer = O["track"]["ways"]["27925475"]["ring"]
-    track_inner = O["track"]["ways"]["881069687"]["ring"]
-    for qi, ring in enumerate(annular_band_quads(track_outer, track_inner, n=72)):
+    # 7. Stadium track: field-fitted 400 m / 8-lane oval + grass infield.
+    # OSM rings 27925475/881069687 disagree with the painted football (~8 m offset);
+    # DVRPC 2025 shows the track hugging the field with stands outside — fit to field.
+    track = field_fitted_track(C)
+    for qi, ring in enumerate(annular_band_quads(track["outer"], track["inner"], n=96)):
         kept_pitches.append({
             "name": "Elliott Track", "sport": "track", "kind": "track", "_fix": TAG,
             "ring": ring, "id": 90000040 + qi,
         })
     kept_pitches.append({
         "name": "Elliott Track infield", "sport": "grass", "kind": "grass", "_fix": TAG,
-        "ring": track_inner, "id": 90000039,
+        "ring": track["inner"], "id": 90000039,
     })
+    print(
+        "track fit: center=(%.2f,%.2f) u=(%.4f,%.4f) r_in=%.2f r_out=%.2f quads=%d"
+        % (
+            track["cx"], track["cz"], track["ux"], track["uz"],
+            track["r_inner"], track["r_outer"],
+            sum(1 for p in kept_pitches if p.get("name") == "Elliott Track"),
+        )
+    )
 
     PR["pitches"] = kept_pitches
 

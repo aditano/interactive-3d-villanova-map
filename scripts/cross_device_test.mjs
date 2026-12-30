@@ -271,11 +271,14 @@ async function uiSearchFilter(page) {
   checks.push(ok("search-no-results", none === 0, `count=${none}`));
   await page.locator("#search").fill("");
   await page.waitForTimeout(150);
-  await page.locator("#category").selectOption({ label: "Library" });
+  // Category select was removed in the PR #9 menu simplification; filter via search.
+  await page.locator("#search").fill("Library");
   await page.waitForTimeout(200);
   const lib = await page.locator(".b-item").count();
-  checks.push(ok("category-library", lib >= 1 && lib <= 8, `count=${lib}`));
-  await page.locator("#category").selectOption({ label: "All" });
+  const libNames = await page.locator(".b-item").allTextContents();
+  const allLib = libNames.every((t) => /library|falvey|maggitti/i.test(t));
+  checks.push(ok("category-library", lib >= 1 && lib <= 8 && allLib, `count=${lib} names=${libNames.join("|")}`));
+  await page.locator("#search").fill("");
   await page.waitForTimeout(100);
   return checks;
 }
@@ -318,7 +321,6 @@ async function uiRouteFlow(page) {
 async function selectBuildingByName(page, name) {
   await ensureSheetExpanded(page);
   await page.locator("#search").fill("");
-  await page.locator("#category").selectOption({ label: "All" }).catch(() => {});
   // Scroll + click in-page — Playwright scrollIntoViewIfNeeded can hang for tens of
   // seconds on nested panel scrollers above an animating WebGL canvas.
   await page.evaluate((want) => {
@@ -342,7 +344,6 @@ async function clearSelectionState(page) {
   await page.waitForTimeout(120);
   await ensureSheetExpanded(page);
   await page.locator("#search").fill("");
-  await page.locator("#category").selectOption({ label: "All" });
   const clear = page.locator("#clear-route");
   if (await clear.isVisible().catch(() => false)) {
     await clear.click({ noWaitAfter: true }).catch(() => {});
@@ -525,11 +526,12 @@ async function panelScrollCollapse(page) {
   return checks;
 }
 
-/** Assert search/category/From/To/clear are visible & sized in idle, selected, and route states. */
+/** Assert search/From/To/clear are visible & sized in idle, selected, and route states. */
 async function controlsReachableEveryState(page) {
   const checks = [];
   const probe = async (label) => page.evaluate((state) => {
-    const ids = ["search", "category", "route-from", "route-to", "clear-route"];
+    // #category was removed in the PR #9 menu simplification; search is the filter UI.
+    const ids = ["search", "route-from", "route-to", "clear-route"];
     const missing = [];
     for (const id of ids) {
       const el = document.getElementById(id);

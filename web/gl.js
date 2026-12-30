@@ -225,13 +225,17 @@ void main(){
       // Red running track (MAT_TERRACOTTA used as a ground surface).
       vec3 d = det(5.0, wuv, 4.0);
       alb = lin(vec3(0.62, 0.22, 0.14)) * (1.0 + d.z * 0.35 + (macro - 0.5) * 0.15);
-      // Eight lanes across the Elliott Track band (world-space oval).
-      // Cap aa so aerial views do not bloom the lines across the whole band.
-      vec2 tc = vP.xz - vec2(556.15, 327.18);
-      vec2 tu = vec2(0.7371, 0.6758), tv = vec2(-0.6758, 0.7371);
-      float er = length(vec2(dot(tc, tu) / 90.9, dot(tc, tv) / 39.4));
-      float band = smoothstep(0.82, 0.845, er) * (1.0 - smoothstep(0.992, 1.025, er));
-      float laneT = clamp((er - 0.84) / 0.16, 0.0, 1.0);
+      // Eight lanes on the field-fitted 400 m stadium oval (bake_fix6.py).
+      // Stadium metric: straights + semicaps about the football axis.
+      vec2 tc = vP.xz - vec2(564.05, 334.532);
+      vec2 tu = vec2(-0.7346, -0.6785), tv = vec2(0.6785, -0.7346);
+      float lu = dot(tc, tu), lv = dot(tc, tv);
+      // Radii match bake_fix6 field_fitted_track (clamped inside stands).
+      float hs = 42.195, rIn = 29.36, rOut = 39.12;
+      float au = abs(lu) - hs;
+      float d = au < 0.0 ? abs(lv) : length(vec2(au, lv));
+      float band = smoothstep(rIn - 0.25, rIn + 0.15, d) * (1.0 - smoothstep(rOut - 0.15, rOut + 0.25, d));
+      float laneT = clamp((d - rIn) / (rOut - rIn), 0.0, 1.0);
       float lane = 0.0;
       float laneAa = min(aa, 0.006);
       for (int li = 0; li <= 8; li++) {
