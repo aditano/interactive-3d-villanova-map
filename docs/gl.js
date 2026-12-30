@@ -170,7 +170,7 @@ float materialRough(int m, vec3 p) {
 }
 vec2 groundUv(vec3 p){
   // Matches bake: x -900..1100, z -1100..900 over 2000 m
-  return vec2((p.x + 900.0) / 2000.0, 1.0 - (p.z + 1100.0) / 2000.0);
+  return vec2((p.x + 900.0) / 2000.0, (p.z + 1100.0) / 2000.0);
 }
 vec3 masonry(vec2 uv, vec3 base){
   float t = relDetail(u_stone, uv / 5.0);
