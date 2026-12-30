@@ -629,6 +629,9 @@ pub fn emit_surface(mut m: Mesh, s: Surface) {
         MAT_BASKET
     } else if s.kind == "grass" {
         MAT_GRASS
+    } else if s.kind == "forest" {
+        // Darker canopy floor under West Campus woods (not dirt).
+        MAT_SEDUM
     } else if s.kind == "dirt" {
         MAT_GROUND
     } else if s.kind == "track" {

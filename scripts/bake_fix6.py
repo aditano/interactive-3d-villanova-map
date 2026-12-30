@@ -227,6 +227,8 @@ def rebuild_surfaces(C, PR):
                 kind = "dirt"
             elif s == "grass":
                 kind = "grass"
+            elif s == "forest":
+                kind = "forest"
             elif "football" in s and P.area < 8000:
                 kind = "football"
             else:
@@ -238,7 +240,8 @@ def rebuild_surfaces(C, PR):
             entry["name"] = p["name"]
         surf.append(entry)
 
-    order = ["grass", "turf", "dirt", "track", "lot", "football", "tennis", "basketball", "water", "brickring", "drive", "concrete"]
+    # Forest under trees, then lawn/turf, then dirt/track on top.
+    order = ["forest", "grass", "turf", "dirt", "track", "lot", "football", "tennis", "basketball", "water", "brickring", "drive", "concrete"]
     surf.sort(key=lambda s: order.index(s["kind"]) if s["kind"] in order else 50)
     C["surfaces"] = surf
     PR["cars"] = cars
@@ -271,12 +274,12 @@ def ring_difference(outer, inner):
     return list(Polygon(outer).exterior.coords)
 
 
-def west_canopy_trees(existing, n_max=420, pitches=None, parking=None, buildings=None):
+def west_canopy_trees(existing, n_max=1400, pitches=None, parking=None, buildings=None):
     """Instanced trees from a Google-imagery green canopy mask on West Campus."""
     gpath = Path("/tmp/cross5/g.npy")
     if not gpath.exists():
         print("WARN: no google mosaic; skipping canopy trees")
-        return existing, 0
+        return existing, 0, []
     G = np.load(gpath, mmap_mode="r")
     X0, Z0 = -740, -1210
     E = json.loads(Path("/tmp/cross5/osm_all.json").read_text())
@@ -300,8 +303,9 @@ def west_canopy_trees(existing, n_max=420, pitches=None, parking=None, buildings
     block = unary_union(block_parts)
     cand = []
     rng = random.Random(6)
-    for z in np.arange(-900, -500, 7.0):
-        for x in np.arange(-420, 380, 7.0):
+    # Dense grid so the west woods read as continuous canopy, not scattered trees.
+    for z in np.arange(-900, -500, 3.5):
+        for x in np.arange(-420, 380, 3.5):
             pt = Point(x, z)
             if not campus.contains(pt) or block.contains(pt):
                 continue
@@ -315,20 +319,36 @@ def west_canopy_trees(existing, n_max=420, pitches=None, parking=None, buildings
                 spread = abs(float(c[0]) - float(c[2]))
                 if spread < 4 and c[1] > 140:
                     continue
-                cand.append((x + rng.uniform(-2, 2), z + rng.uniform(-2, 2)))
+                cand.append((x + rng.uniform(-1.5, 1.5), z + rng.uniform(-1.5, 1.5)))
     rng.shuffle(cand)
     kept = []
     for x, z in cand:
-        if any((x - ox) ** 2 + (z - oz) ** 2 < 10 ** 2 for ox, oz, *_ in kept):
+        if any((x - ox) ** 2 + (z - oz) ** 2 < 5.0 ** 2 for ox, oz, *_ in kept):
             continue
-        r = rng.uniform(3.5, 7.0)
-        h = rng.uniform(8.0, 16.0)
+        r = rng.uniform(4.0, 8.5)
+        h = rng.uniform(9.0, 18.0)
         kept.append([round(x, 2), round(z, 2), round(r, 2), round(h, 2), round(rng.random() * math.pi, 3)])
         if len(kept) >= n_max:
             break
-    # Replace any prior west (z < -500) trees so re-bake stays idempotent.
+    # Forest-floor patches: darker ground under dense canopy clusters.
+    floor_pts = [(t[0], t[1]) for t in kept]
+    floors = []
+    if floor_pts:
+        # Cover each tree with a disk, dissolve, keep large pieces.
+        cover = unary_union([Point(x, z).buffer(11.0) for x, z in floor_pts]).buffer(0)
+        geoms = list(cover.geoms) if cover.geom_type == "MultiPolygon" else [cover]
+        for g in geoms:
+            if g.area < 200:
+                continue
+            # Oriented rect under the canopy; shrink slightly so lawn edges stay grass.
+            inner = g.buffer(-2.0)
+            if inner.is_empty or inner.area < 150:
+                continue
+            if inner.geom_type == "MultiPolygon":
+                inner = max(inner.geoms, key=lambda p: p.area)
+            floors.append(list(inner.minimum_rotated_rectangle.exterior.coords))
     old = [t for t in existing if not (isinstance(t, list) and len(t) >= 5 and t[1] < -500)]
-    return old + kept, len(kept)
+    return old + kept, len(kept), floors
 
 
 def main():
@@ -487,9 +507,40 @@ def main():
         sources=["DVRPC 2025 orthophoto", "Google satellite"],
     ))
 
-    # 8. Tennis courts NW of Higgins
-    for t in O["tennis"]:
-        kept_pitches.append({"name": "", "sport": "tennis", "kind": "tennis", "_fix": TAG, "ring": t["ring"], "id": t["id"]})
+    # 8. Tennis courts NW of Higgins — one clean oriented rectangle matching
+    # the DVRPC footprint (OSM rings triangulated into a skinny jagged strip).
+    tennis_union = unary_union([Polygon(t["ring"]).buffer(0) for t in O["tennis"]])
+    tcx, tcz, tux, tuz, thl, thw = obb(tennis_union)
+    # Slight inset so the block sits inside the fence line visible in DVRPC.
+    block = []
+    for su, sv in [(-1, -1), (1, -1), (1, 1), (-1, 1)]:
+        block.append((
+            tcx + tux * su * thl * 0.98 - tuz * sv * thw * 0.98,
+            tcz + tuz * su * thl * 0.98 + tux * sv * thw * 0.98,
+        ))
+    block.append(block[0])
+    kept_pitches.append({
+        "name": "Higgins Tennis Complex",
+        "sport": "tennis", "kind": "tennis", "_fix": TAG,
+        "ring": block, "id": 90000020,
+    })
+    # Eight court overlays as thin inset strips so white lines read as a row.
+    for i in range(8):
+        u = -thl * 0.98 + (thl * 0.98) * (2 * i + 1) / 8
+        half_u = thl * 0.98 / 8 * 0.92
+        half_v = thw * 0.98 * 0.88
+        corners = []
+        for su, sv in [(-1, -1), (1, -1), (1, 1), (-1, 1)]:
+            corners.append((
+                tcx + tux * (u + su * half_u) - tuz * sv * half_v,
+                tcz + tuz * (u + su * half_u) + tux * sv * half_v,
+            ))
+        corners.append(corners[0])
+        kept_pitches.append({
+            "name": "Higgins Tennis court %d" % (i + 1),
+            "sport": "tennis", "kind": "tennis", "_fix": TAG,
+            "ring": corners, "id": 90000021 + i,
+        })
 
     # 7. Stadium track: outer ring as track surface; infield stays the existing football pitch.
     track_outer = O["track"]["ways"]["27925475"]["ring"]
@@ -509,16 +560,24 @@ def main():
     PR["parking"].append({"name": "Higgins Lot", "ring": O["28457661"]["ring"], "_fix": TAG})
     PR["parking"].append({"name": "St. Clare Lot", "ring": O["29008258"]["ring"], "_fix": TAG})
 
-    n_surf, n_cars = rebuild_surfaces(C, PR)
-
     # 5. West Campus woods trees (block with in-memory pitches/lots/buildings)
     T = load(TREES)
-    trees, n_new = west_canopy_trees(
-        T["trees"], n_max=420,
+    trees, n_new, floors = west_canopy_trees(
+        T["trees"], n_max=1400,
         pitches=PR["pitches"], parking=PR["parking"], buildings=C["buildings"],
     )
     T["trees"] = trees
     TREES.write_text(json.dumps(T, separators=(",", ":")))
+
+    # Forest-floor surfaces under the canopy (darker grass, not dirt/orange).
+    for i, ring in enumerate(floors):
+        kept_pitches.append({
+            "name": "West Campus forest floor %d" % i,
+            "sport": "forest", "kind": "forest", "_fix": TAG,
+            "ring": ring,
+        })
+    PR["pitches"] = kept_pitches
+    n_surf, n_cars = rebuild_surfaces(C, PR)
 
     # Strip private markers before write? Keep _fix for idempotency.
     C["meta"] = dict(C.get("meta") or {}, fix6=TAG)

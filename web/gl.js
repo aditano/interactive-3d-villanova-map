@@ -194,8 +194,8 @@ void main(){
   vec3 n = normalize(vN);
   if (dot(n, V) < 0.0 && abs(n.y) < 0.5) n = -n;
   vec3 gn = n;
-  // m==6 (MAT_TERRACOTTA) is also a ground surface when used for the running track.
-  bool ground = vEx.y < 0.5 && (m == 0 || m == 6 || (m >= 7 && m <= 10) || m == 14 || (m >= 21 && m <= 29) || (m >= 44 && m <= 53) || m == 80 || m == 81);
+  // m==6 track, m==14 dirt, m==33 forest floor are ground when flat.
+  bool ground = vEx.y < 0.5 && (m == 0 || m == 6 || (m >= 7 && m <= 10) || m == 14 || (m >= 21 && m <= 29) || m == 33 || (m >= 44 && m <= 53) || m == 80 || m == 81);
   vec2 uv = vUv;
   vec2 wuv = ground ? vP.xz : uv;
   gdx = dFdx(wuv); gdy = dFdy(wuv);
@@ -217,6 +217,7 @@ void main(){
     float macro = fbm(vP.xz * 0.012);
     if (m == 14) {
       // Dirt / skinned infield (MAT_GROUND). Kept distinct from grass.
+      // Base terrain must stay on mat 0 (MAT_GRASS) — see buildTerrainMesh.
       vec3 d = det(5.0, wuv, 2.0);
       alb = lin(vec3(0.42, 0.30, 0.18)) * (1.0 + d.z * 0.55 + (macro - 0.5) * 0.25);
       bump = d.xy; bs = 0.7; rough = 0.95;
@@ -228,6 +229,11 @@ void main(){
       float lane = line(fract(abs(uv.x) / 1.22) - 0.5, 0.015, aa);
       alb = mix(alb, lin(vec3(0.72, 0.28, 0.16)), lane * 0.35);
       bump = d.xy; bs = 0.4; rough = 0.75; wetK = 0.6;
+    } else if (m == 33) {
+      // Forest floor under West Campus canopy — darker green, not dirt.
+      vec3 d = det(3.0, wuv, 4.0);
+      alb = lin(vec3(0.18, 0.26, 0.12)) * (1.0 + d.z * 0.45 + (macro - 0.5) * 0.2);
+      bump = d.xy; bs = 0.5; rough = 0.95;
     } else if (m == 0 || m == 27 || m == 45) {
       vec3 d1 = det(3.0, wuv, 5.0), d2 = det(3.0, wuv.yx, 23.0);
       vec3 g1 = lin(vec3(0.31, 0.39, 0.21)), g2 = lin(vec3(0.40, 0.43, 0.24));
@@ -565,6 +571,7 @@ void main(){
   vec3 n = normalize(vN);
   vec3 alb = vec3(0.30, 0.28, 0.25);
   if (m == 0.0 || m == 27.0 || m == 45.0) alb = vec3(0.09, 0.14, 0.04);
+  else if (m == 33.0) alb = vec3(0.06, 0.10, 0.04);
   else if (m == 14.0) alb = vec3(0.28, 0.20, 0.12);
   else if (m == 6.0) alb = vec3(0.42, 0.14, 0.08);
   else if (m == 7.0 || m == 23.0 || m == 28.0 || m == 44.0 || m == 46.0) alb = vec3(0.10);
