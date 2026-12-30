@@ -702,5 +702,60 @@
     "status": "used",
     "why": "Supplemental current aerial; proprietary reference only.",
     "notes": "Tile x=304838 y=396833 z=20"
+  },
+  {
+    "building": "Mendel Field planting beds",
+    "image": "DVRPC 2025 ortho crop (PASDA) \u2014 Mendel Field / Science Center",
+    "date_taken": "2025",
+    "date_source": "aerial_year",
+    "url": "https://www.pasda.psu.edu/uci/DataSummary.aspx?dataset=3224",
+    "local_path": "/tmp/ledger/aerial/dvrpc2025-mendel-science-center.jpg",
+    "status": "used",
+    "why": "Thin mulch strips along the brick walk edge only; lawn oval stays grass. Rejects filled-ring exterior-only bake bug.",
+    "notes": "Site mendel_field in bake_sites.py; four ~35 m\u00b2 arcs."
+  },
+  {
+    "building": "Falvey Memorial Library planting beds",
+    "image": "DVRPC 2025 ortho crop (PASDA) \u2014 Falvey terrace",
+    "date_taken": "2025",
+    "date_source": "aerial_year",
+    "url": "https://www.pasda.psu.edu/uci/DataSummary.aspx?dataset=3224",
+    "local_path": "/tmp/ledger/aerial/dvrpc2025-falvey-memorial-library-old-falvey.jpg",
+    "status": "used",
+    "why": "South foundation mulch strip from 2025 aerial; not a filled terrace slab.",
+    "notes": "Site falvey_front in bake_sites.py."
+  },
+  {
+    "building": "Connelly Center planting beds",
+    "image": "DVRPC 2025 ortho crop (PASDA) \u2014 Connelly apron",
+    "date_taken": "2025",
+    "date_source": "aerial_year",
+    "url": "https://www.pasda.psu.edu/uci/DataSummary.aspx?dataset=3224",
+    "local_path": "/tmp/ledger/aerial/dvrpc2025-connelly-center.jpg",
+    "status": "used",
+    "why": "South entrance foundation strip traced from 2025 aerial.",
+    "notes": "Site connelly_front in bake_sites.py."
+  },
+  {
+    "building": "Bartley Hall planting beds",
+    "image": "DVRPC 2025 ortho crop (PASDA) \u2014 Bartley courtyard edge",
+    "date_taken": "2025",
+    "date_source": "aerial_year",
+    "url": "https://www.pasda.psu.edu/uci/DataSummary.aspx?dataset=3224",
+    "local_path": "/tmp/ledger/aerial/dvrpc2025-bartley-hall.jpg",
+    "status": "used",
+    "why": "West foundation mulch strip from 2025 aerial.",
+    "notes": "Site bartley_court in bake_sites.py."
+  },
+  {
+    "building": "Oreo / Riley Ellipse planting beds",
+    "image": "DVRPC 2025 ortho crop (PASDA) \u2014 Oreo plaza",
+    "date_taken": "2025",
+    "date_source": "aerial_year",
+    "url": "https://www.pasda.psu.edu/uci/DataSummary.aspx?dataset=3224",
+    "local_path": "/tmp/ledger/aerial/dvrpc2025-the-oreo-awakening-sculpture.jpg",
+    "status": "used",
+    "why": "Short mulch arcs around the sculpture; not a filled disk (hole-preserving map_poly).",
+    "notes": "Site oreo_plaza in bake_sites.py."
   }
 ]

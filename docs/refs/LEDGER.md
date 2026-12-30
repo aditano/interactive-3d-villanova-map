@@ -1,6 +1,6 @@
 # Villanova campus reference ledger
 
-Generated 2026-12-30 15:15 UTC.
+Generated 2026-12-30 16:09 UTC.
 
 | building | image | date taken | date source | URL | used/rejected | why |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -68,3 +68,8 @@ Generated 2026-12-30 15:15 UTC.
 | Garey Hall | Google satellite tile z=20 (center) | unknown | aerial_year | https://www.google.com/maps | used | Supplemental current aerial; proprietary reference only. |
 | John and Joan Mullen Center for the Performing Arts | Google satellite tile z=20 (center) | unknown | aerial_year | https://www.google.com/maps | used | Supplemental current aerial; proprietary reference only. |
 | The Oreo (Awakening sculpture) | Google satellite tile z=20 (center) | unknown | aerial_year | https://www.google.com/maps | used | Supplemental current aerial; proprietary reference only. |
+| Mendel Field planting beds | DVRPC 2025 ortho crop (PASDA) — Mendel Field / Science Center | 2025 | aerial_year | https://www.pasda.psu.edu/uci/DataSummary.aspx?dataset=3224 | used | Thin mulch strips along the brick walk edge only; lawn oval stays grass. Rejects filled-ring exterior-only bake bug. |
+| Falvey Memorial Library planting beds | DVRPC 2025 ortho crop (PASDA) — Falvey terrace | 2025 | aerial_year | https://www.pasda.psu.edu/uci/DataSummary.aspx?dataset=3224 | used | South foundation mulch strip from 2025 aerial; not a filled terrace slab. |
+| Connelly Center planting beds | DVRPC 2025 ortho crop (PASDA) — Connelly apron | 2025 | aerial_year | https://www.pasda.psu.edu/uci/DataSummary.aspx?dataset=3224 | used | South entrance foundation strip traced from 2025 aerial. |
+| Bartley Hall planting beds | DVRPC 2025 ortho crop (PASDA) — Bartley courtyard edge | 2025 | aerial_year | https://www.pasda.psu.edu/uci/DataSummary.aspx?dataset=3224 | used | West foundation mulch strip from 2025 aerial. |
+| Oreo / Riley Ellipse planting beds | DVRPC 2025 ortho crop (PASDA) — Oreo plaza | 2025 | aerial_year | https://www.pasda.psu.edu/uci/DataSummary.aspx?dataset=3224 | used | Short mulch arcs around the sculpture; not a filled disk (hole-preserving map_poly). |
