@@ -102,15 +102,21 @@ vec3 sampleAlb(int m, vec2 uv, float Hh){
   vec3 stone = toLin(vec3(0.62, 0.59, 0.54));
   vec3 brick = toLin(vec3(0.58, 0.34, 0.28));
   vec3 stucco = toLin(vec3(0.86, 0.84, 0.80));
-  vec3 church = toLin(vec3(0.72, 0.70, 0.64));
-  vec3 trim = toLin(vec3(0.80, 0.78, 0.73));
-  vec3 gl = toLin(vec3(0.16, 0.19, 0.22));
+  // Church limestone: gray/beige Downingtown rubble (west-front refs).
+  vec3 church = toLin(vec3(0.68, 0.66, 0.61));
+  // Precast / ashlar trim — cream for Drosdick + church quoins.
+  vec3 trim = toLin(vec3(0.90, 0.86, 0.78));
+  vec3 gl = toLin(vec3(0.10, 0.13, 0.16));
   vec3 alb = stone;
   float glass = 0.0;
   if (m == 0) {
     alb = toLin(texture(u_grass, uv / 8.0).rgb) * vec3(0.85, 0.95, 0.75);
   } else if (m == 1) {
-    alb = masonry(uv, stone);
+    // Multi-tone fieldstone (Drosdick) — cooler blue-grays + tan flecks.
+    vec3 field = toLin(vec3(0.52, 0.51, 0.48));
+    alb = masonry(uv, field);
+    alb = mix(alb, toLin(vec3(0.40, 0.43, 0.46)), 0.22 * hash21(floor(uv * 1.7)));
+    alb = mix(alb, toLin(vec3(0.58, 0.52, 0.44)), 0.14 * hash21(floor(uv * 0.9 + 3.1)));
   } else if (m == 2) {
     alb = brick * (1.0 + 0.4 * relDetail(u_brick, uv / 3.0) + 0.15 * (vnoise(uv * 0.3) - 0.5));
   } else if (m == 3) {
@@ -118,7 +124,8 @@ vec3 sampleAlb(int m, vec2 uv, float Hh){
   } else if (m == 4) {
     alb = toLin(texture(u_concrete, uv / 10.0).rgb) * 0.95;
   } else if (m == 5) {
-    alb = toLin(mix(vec3(0.36, 0.37, 0.39), vec3(0.44, 0.44, 0.45), hash21(floor(uv))))
+    // Darker blue-gray slate for church spires / roofs
+    alb = toLin(mix(vec3(0.28, 0.30, 0.34), vec3(0.38, 0.39, 0.42), hash21(floor(uv))))
         * (1.0 + 0.45 * relDetail(u_slate, uv / 4.0));
   } else if (m == 6) {
     alb = toLin(vec3(0.56, 0.38, 0.30)) * (1.0 + 0.4 * relDetail(u_slate, uv / 4.0));
@@ -136,6 +143,7 @@ vec3 sampleAlb(int m, vec2 uv, float Hh){
     alb = toLin(vec3(0.30, 0.42, 0.48));
   } else if (m == 11) {
     alb = masonry(uv, church);
+    alb = mix(alb, toLin(vec3(0.58, 0.56, 0.52)), 0.2 * hash21(floor(uv * 1.3)));
   } else if (m == 12) {
     alb = gl; glass = 1.0;
   } else if (m == 13) {

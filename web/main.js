@@ -347,10 +347,24 @@ async function main() {
   /** Test/debug: focus a building by name substring without DOM clicks. */
   window.__vuSelectByName = (name) => {
     const n = String(name || "").toLowerCase();
+    if (!n || n === "__none__" || n === "___none___") {
+      // Clear selection (hero screenshots need materials without amber wash).
+      if (typeof exp.vm_select === "function") exp.vm_select(handle, -1);
+      selected = -1;
+      renderList();
+      syncPanelOrder();
+      return true;
+    }
     const b = buildings.find((x) => String(x.name || "").toLowerCase().includes(n));
     if (!b) return false;
     selectBuilding(b.i);
     return true;
+  };
+
+  /** Test/debug: set orbit camera pose (target xz, yaw, pitch, distance). */
+  window.__vuCameraPose = (tx, tz, yaw, pitch, distance) => {
+    if (typeof exp.vm_camera_pose !== "function") return false;
+    return !!exp.vm_camera_pose(handle, tx, tz, yaw, pitch, distance);
   };
 
   function syncPanelOrder() {

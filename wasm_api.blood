@@ -144,6 +144,20 @@ pub fn vm_camera_eye(handle: u64, mut out: [f32]) -> bool {
     true
 }
 
+/// Debug / screenshot helper: set orbit camera pose (target xz, yaw, pitch, distance).
+@export("vm_camera_pose")
+pub fn vm_camera_pose(handle: u64, tx: f32, tz: f32, yaw: f32, pitch: f32, distance: f32) -> bool {
+    let .Some(a) = std.hot.try_box_take<App>(handle) else { return false }
+    defer { std.hot.box_put<App>(handle, move a) }
+    a.camera.target_x = tx
+    a.camera.target_y = 0.0
+    a.camera.target_z = tz
+    a.camera.yaw = yaw
+    a.camera.pitch = std.num.clamp(pitch, a.camera.min_pitch, a.camera.max_pitch)
+    a.camera.distance = std.num.clamp(distance, a.camera.min_distance, a.camera.max_distance)
+    true
+}
+
 @export("vm_mesh_vertex_count")
 pub fn vm_mesh_vertex_count(handle: u64) -> u32 {
     let .Some(a) = std.hot.try_box_take<App>(handle) else { return 0 }

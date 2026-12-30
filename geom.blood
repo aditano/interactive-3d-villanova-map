@@ -178,6 +178,7 @@ priv fn wants_flat_roof(name: str) -> bool {
     name_contains_ci(name, "Falvey")
         || name_contains_ci(name, "Mendel Hall")
         || name_contains_ci(name, "Center for Engineering")
+        || name_contains_ci(name, "Drosdick")
         || name_contains_ci(name, "Connelly")
         || name_contains_ci(name, "John Barry")
         || name_contains_ci(name, "White Hall")
@@ -412,27 +413,298 @@ priv fn approx_span(ring: [Pt2]) -> Pt2 {
     }
 }
 
-/// Twin-spire church massing — limestone nave + tall pointed twin towers + slate roof.
+/// Twin-spire St. Thomas of Villanova Church — west front (−Z) matches Gothic Revival refs:
+/// square towers, octagonal slate spires with lucarnes, central gable + portal + lancet window.
 pub fn emit_church_spires(mut m: Mesh, cx: f32, cz: f32, h: f32, pick: f32) {
     let wall = MAT_CHURCH
     let roof = MAT_SLATE
-    let nave_h = std.num.clamp(h * 0.42, 14.0, 20.0)
-    let spire_shaft = std.num.clamp(h * 1.05, 38.0, 56.0)
-    let spire_cap = std.num.clamp(h * 0.55, 18.0, 28.0)
-    // Cruciform nave (longer N-S) — walls only, pitched roof (avoid flat+gable z-fight)
-    emit_box_walls(mut m, cx, 0.0, cz, 26.0, nave_h, 58.0, wall, pick)
-    emit_gable_on_box(mut m, cx, nave_h, cz, 26.0, 58.0, 7.5, roof, pick)
+    let trim = MAT_TRIM
+    let glass = MAT_GLASS
+    let nave_h = 11.5
+    let tower_h = 21.5
+    let spire_h = 19.5
+    // Cruciform nave (longer N–S). Walls only + pitched roof (no flat+gable z-fight).
+    emit_box_walls(mut m, cx, 0.0, cz, 18.2, nave_h, 35.0, wall, pick)
+    emit_gable_on_box(mut m, cx, nave_h, cz - 3.0, 18.2, 35.0, 8.0, roof, pick)
     // Transept
-    emit_box_walls(mut m, cx, 0.0, cz + 4.0, 42.0, nave_h * 0.92, 18.0, wall, pick)
-    emit_gable_on_box(mut m, cx, nave_h * 0.92, cz + 4.0, 42.0, 18.0, 5.0, roof, pick)
-    // Twin west-facing spires (toward -Z)
-    let sy = cz - 20.0
-    emit_box(mut m, cx - 9.0, 0.0, sy, 6.5, spire_shaft, 6.5, wall, wall, pick)
-    emit_box(mut m, cx + 9.0, 0.0, sy, 6.5, spire_shaft, 6.5, wall, wall, pick)
-    emit_pyramid(mut m, cx - 9.0, spire_shaft, sy, 4.2, spire_cap, roof, pick)
-    emit_pyramid(mut m, cx + 9.0, spire_shaft, sy, 4.2, spire_cap, roof, pick)
-    // Front portal mass between towers
-    emit_box(mut m, cx, 0.0, sy - 1.5, 10.0, nave_h + 2.0, 4.0, wall, roof, pick)
+    emit_box_walls(mut m, cx, 0.0, cz + 8.4, 29.2, nave_h - 0.4, 10.4, wall, pick)
+    emit_gable_on_box(mut m, cx, nave_h - 0.4, cz + 8.4, 29.2, 10.4, 5.6, roof, pick)
+    // Side buttresses along nave
+    loop (i: u64 = 0) {
+        if i >= 5 {
+            break
+        }
+        let vz = cz - 13.5 + i.to_f32() * 4.0
+        emit_box(mut m, cx - 9.5, 0.0, vz, 1.4, nave_h - 1.5, 1.1, wall, wall, pick)
+        emit_box(mut m, cx + 9.5, 0.0, vz, 1.4, nave_h - 1.5, 1.1, wall, wall, pick)
+        continue(i + 1)
+    }
+    // Twin west towers (front faces −Z / Lancaster Ave)
+    emit_church_tower(mut m, cx - 9.5, cz - 17.9, tower_h, spire_h, wall, roof, trim, glass, pick)
+    emit_church_tower(mut m, cx + 6.3, cz - 17.9, tower_h, spire_h, wall, roof, trim, glass, pick)
+    // Central west facade between towers: portal mass + gable + large lancet + bell-cote
+    let fx = cx - 1.6
+    let fz = cz - 20.6
+    emit_box(mut m, fx, 0.0, fz + 0.6, 9.0, nave_h, 2.4, wall, wall, pick)
+    // Gable peak over central bay
+    emit_front_gable(mut m, fx, nave_h, fz, 9.0, 8.2, wall, trim, pick)
+    // Recessed portal (pointed arch approximated with stepped trim + door recess)
+    emit_box(mut m, fx, 0.35, fz - 0.55, 3.4, 5.2, 1.1, trim, trim, pick)
+    emit_box(mut m, fx, 0.55, fz - 0.85, 2.6, 4.4, 0.7, glass, glass, pick)
+    emit_box(mut m, fx, 0.7, fz - 1.05, 2.0, 3.6, 0.35, MAT_METAL, MAT_METAL, pick)
+    // Large pointed tracery window above portal
+    emit_lancet_panel(mut m, fx, fz - 0.35, 0.0, -1.0, 8.0, 3.2, 7.0, glass, trim, pick)
+    // Small flanking trefoil-ish openings
+    emit_lancet_panel(mut m, fx - 2.6, fz - 0.25, 0.0, -1.0, 7.2, 0.9, 1.4, glass, trim, pick)
+    emit_lancet_panel(mut m, fx + 2.6, fz - 0.25, 0.0, -1.0, 7.2, 0.9, 1.4, glass, trim, pick)
+    // Bell-cote + cross at gable peak
+    emit_box(mut m, fx, nave_h + 7.2, fz + 0.2, 1.4, 2.6, 1.0, wall, wall, pick)
+    emit_box(mut m, fx, nave_h + 8.4, fz + 0.2, 0.9, 1.1, 0.7, glass, glass, pick)
+    emit_cross(mut m, fx, nave_h + 10.2, fz + 0.2, 0.9, pick)
+    // Front steps
+    emit_box(mut m, fx, 0.0, fz - 2.4, 8.0, 0.35, 3.2, MAT_CONCRETE, MAT_CONCRETE, pick)
+    emit_box(mut m, fx, 0.0, fz - 3.6, 6.5, 0.18, 1.6, MAT_CONCRETE, MAT_CONCRETE, pick)
+}
+
+priv fn emit_church_tower(
+    mut m: Mesh,
+    tx: f32,
+    tz: f32,
+    shaft_h: f32,
+    spire_h: f32,
+    wall: f32,
+    roof: f32,
+    trim: f32,
+    glass: f32,
+    pick: f32,
+) {
+    let tw = 6.8
+    emit_box(mut m, tx, 0.0, tz, tw, shaft_h, tw, wall, wall, pick)
+    // Corner piers / quoins
+    let q = tw * 0.5
+    emit_box(mut m, tx - q, 0.0, tz - q, 1.1, shaft_h, 1.1, wall, wall, pick)
+    emit_box(mut m, tx + q, 0.0, tz - q, 1.1, shaft_h, 1.1, wall, wall, pick)
+    emit_box(mut m, tx - q, 0.0, tz + q, 1.1, shaft_h, 1.1, wall, wall, pick)
+    emit_box(mut m, tx + q, 0.0, tz + q, 1.1, shaft_h, 1.1, wall, wall, pick)
+    // Belt courses
+    emit_box(mut m, tx, 7.5, tz, tw + 0.5, 0.55, tw + 0.5, trim, trim, pick)
+    emit_box(mut m, tx, 14.0, tz, tw + 0.5, 0.55, tw + 0.5, trim, trim, pick)
+    emit_box(mut m, tx, shaft_h - 0.55, tz, tw + 0.55, 0.55, tw + 0.55, trim, trim, pick)
+    // Belfry lancets (3 per face, upper) + mid lancet
+    emit_tower_face_openings(mut m, tx, tz, tw, glass, trim, pick)
+    // Octagonal transition + tall slate spire (slightly oversized for phone readability)
+    emit_oct_prism(mut m, tx, shaft_h, tz, 3.6, 3.2, 2.8, roof, pick)
+    emit_oct_taper(mut m, tx, shaft_h + 2.8, tz, 3.2, 0.22, spire_h, roof, pick)
+    // Also a crisp pyramid silhouette under the octagon so spires read at distance
+    emit_pyramid(mut m, tx, shaft_h + 2.6, tz, 3.0, spire_h + 0.8, roof, pick)
+    // Lucarnes (small gabled dormers) on cardinal faces of spire base
+    emit_box(mut m, tx, shaft_h + 1.2, tz - 2.8, 1.6, 3.4, 1.3, roof, roof, pick)
+    emit_box(mut m, tx, shaft_h + 1.2, tz + 2.8, 1.6, 3.4, 1.3, roof, roof, pick)
+    emit_box(mut m, tx - 2.8, shaft_h + 1.2, tz, 1.3, 3.4, 1.6, roof, roof, pick)
+    emit_box(mut m, tx + 2.8, shaft_h + 1.2, tz, 1.3, 3.4, 1.6, roof, roof, pick)
+    // Gold cross finial
+    emit_cross(mut m, tx, shaft_h + 2.8 + spire_h + 0.6, tz, 1.35, pick)
+}
+
+priv fn emit_tower_face_openings(mut m: Mesh, tx: f32, tz: f32, tw: f32, glass: f32, trim: f32, pick: f32) {
+    let face = tw * 0.5 + 0.08
+    // West (−Z) — primary front face
+    emit_lancet_panel(mut m, tx, tz - face, 0.0, -1.0, 0.3, 2.2, 4.4, glass, trim, pick)
+    emit_lancet_panel(mut m, tx - 1.15, tz - face, 0.0, -1.0, 15.6, 1.05, 4.2, glass, trim, pick)
+    emit_lancet_panel(mut m, tx, tz - face, 0.0, -1.0, 15.6, 1.05, 4.2, glass, trim, pick)
+    emit_lancet_panel(mut m, tx + 1.15, tz - face, 0.0, -1.0, 15.6, 1.05, 4.2, glass, trim, pick)
+    emit_lancet_panel(mut m, tx, tz - face, 0.0, -1.0, 9.0, 1.5, 3.8, glass, trim, pick)
+    // East (+Z)
+    emit_lancet_panel(mut m, tx, tz + face, 0.0, 1.0, 15.6, 1.05, 4.2, glass, trim, pick)
+    emit_lancet_panel(mut m, tx - 1.15, tz + face, 0.0, 1.0, 15.6, 1.05, 4.2, glass, trim, pick)
+    emit_lancet_panel(mut m, tx + 1.15, tz + face, 0.0, 1.0, 15.6, 1.05, 4.2, glass, trim, pick)
+    // North / South
+    emit_lancet_panel(mut m, tx - face, tz, -1.0, 0.0, 15.6, 1.05, 4.2, glass, trim, pick)
+    emit_lancet_panel(mut m, tx + face, tz, 1.0, 0.0, 15.6, 1.05, 4.2, glass, trim, pick)
+    emit_lancet_panel(mut m, tx - face, tz, -1.0, 0.0, 9.0, 1.5, 3.8, glass, trim, pick)
+    emit_lancet_panel(mut m, tx + face, tz, 1.0, 0.0, 9.0, 1.5, 3.8, glass, trim, pick)
+}
+
+/// Thin glass panel with trim frame on a vertical face (nx,nz outward normal).
+priv fn emit_lancet_panel(
+    mut m: Mesh,
+    px: f32,
+    pz: f32,
+    nx: f32,
+    nz: f32,
+    y0: f32,
+    w: f32,
+    h: f32,
+    glass: f32,
+    trim: f32,
+    pick: f32,
+) {
+    let tx = -nz
+    let tz = nx
+    let depth = 0.22
+    let ox = px + nx * depth
+    let oz = pz + nz * depth
+    // Trim frame slightly larger
+    emit_oriented_panel(mut m, ox + nx * 0.02, y0 - 0.15, oz + nz * 0.02, tx, tz, w + 0.55, h + 0.55, 0.12, trim, pick)
+    // Glass
+    emit_oriented_panel(mut m, ox + nx * 0.12, y0, oz + nz * 0.12, tx, tz, w, h, 0.08, glass, pick)
+    // Pointed tip (small triangular roof of trim over the glass)
+    let tip_y = y0 + h + 0.15
+    let hx = tx * (w * 0.5)
+    let hz = tz * (w * 0.5)
+    let gx = ox + nx * 0.14
+    let gz = oz + nz * 0.14
+    let a = push_v(mut m, vtx(gx - hx, y0 + h * 0.72, gz - hz, nx, 0.2, nz, 0.0, 0.0, trim, pick))
+    let b = push_v(mut m, vtx(gx + hx, y0 + h * 0.72, gz + hz, nx, 0.2, nz, w, 0.0, trim, pick))
+    let c = push_v(mut m, vtx(gx, tip_y, gz, nx, 0.5, nz, w * 0.5, h, trim, pick))
+    tri(mut m, a, b, c)
+}
+
+priv fn emit_oriented_panel(
+    mut m: Mesh,
+    cx: f32,
+    y0: f32,
+    cz: f32,
+    tx: f32,
+    tz: f32,
+    w: f32,
+    h: f32,
+    thick: f32,
+    mat: f32,
+    pick: f32,
+) {
+    let hw = w * 0.5
+    let nx = -tz
+    let nz = tx
+    // Normalize tangent roughly (tx,tz already unit-ish from callers)
+    let tlen = std.f32.sqrt(tx * tx + tz * tz)
+    let ttx = if tlen > 1.0e-5 { tx / tlen } else { 1.0 }
+    let ttz = if tlen > 1.0e-5 { tz / tlen } else { 0.0 }
+    let nnx = -ttz
+    let nnz = ttx
+    let y1 = y0 + h
+    let ax = cx - ttx * hw
+    let az = cz - ttz * hw
+    let bx = cx + ttx * hw
+    let bz = cz + ttz * hw
+    let i0 = push_v(mut m, vtx(ax, y0, az, nnx, 0.0, nnz, 0.0, y0, mat, pick))
+    let i1 = push_v(mut m, vtx(bx, y0, bz, nnx, 0.0, nnz, w, y0, mat, pick))
+    let i2 = push_v(mut m, vtx(bx, y1, bz, nnx, 0.0, nnz, w, y1, mat, pick))
+    let i3 = push_v(mut m, vtx(ax, y1, az, nnx, 0.0, nnz, 0.0, y1, mat, pick))
+    quad(mut m, i0, i1, i2, i3)
+    // Back face for thickness silhouette
+    let ax2 = ax - nnx * thick
+    let az2 = az - nnz * thick
+    let bx2 = bx - nnx * thick
+    let bz2 = bz - nnz * thick
+    let j0 = push_v(mut m, vtx(bx2, y0, bz2, -nnx, 0.0, -nnz, 0.0, y0, mat, pick))
+    let j1 = push_v(mut m, vtx(ax2, y0, az2, -nnx, 0.0, -nnz, w, y0, mat, pick))
+    let j2 = push_v(mut m, vtx(ax2, y1, az2, -nnx, 0.0, -nnz, w, y1, mat, pick))
+    let j3 = push_v(mut m, vtx(bx2, y1, bz2, -nnx, 0.0, -nnz, 0.0, y1, mat, pick))
+    quad(mut m, j0, j1, j2, j3)
+}
+
+priv fn emit_front_gable(mut m: Mesh, cx: f32, y: f32, cz: f32, sx: f32, rise: f32, wall: f32, trim: f32, pick: f32) {
+    let hx = sx * 0.5
+    let z0 = cz - 0.2
+    let z1 = cz + 1.2
+    let a0 = push_v(mut m, vtx(cx - hx, y, z0, 0.0, 0.4, -0.9, 0.0, 0.0, wall, pick))
+    let a1 = push_v(mut m, vtx(cx + hx, y, z0, 0.0, 0.4, -0.9, sx, 0.0, wall, pick))
+    let tip = push_v(mut m, vtx(cx, y + rise, z0, 0.0, 0.6, -0.8, sx * 0.5, rise, wall, pick))
+    tri(mut m, a0, a1, tip)
+    let b0 = push_v(mut m, vtx(cx + hx, y, z1, 0.0, 0.4, 0.9, 0.0, 0.0, wall, pick))
+    let b1 = push_v(mut m, vtx(cx - hx, y, z1, 0.0, 0.4, 0.9, sx, 0.0, wall, pick))
+    let tip2 = push_v(mut m, vtx(cx, y + rise, z1, 0.0, 0.6, 0.8, sx * 0.5, rise, wall, pick))
+    tri(mut m, b0, b1, tip2)
+    // Slate-ish roof faces on gable
+    quad(mut m, a0, tip, tip2, b1)
+    quad(mut m, a1, b0, tip2, tip)
+    // Coping trim along rake
+    emit_box(mut m, cx, y + rise - 0.35, (z0 + z1) * 0.5, 0.55, 0.55, 1.6, trim, trim, pick)
+}
+
+priv fn emit_cross(mut m: Mesh, cx: f32, y: f32, cz: f32, scale: f32, pick: f32) {
+    // Solid warm gilt (r,g in UV channels; mat = -(1+b)) so crosses read at map distance.
+    let gold = -(1.0 + 0.22)
+    let r = 0.92
+    let g = 0.74
+    // Vertical bar
+    let hx = 0.14 * scale
+    let hz = 0.14 * scale
+    let h = 2.1 * scale
+    let y1 = y + h
+    let i0 = push_v(mut m, vtx(cx - hx, y, cz - hz, 0.0, 0.0, -1.0, r, g, gold, pick))
+    let i1 = push_v(mut m, vtx(cx + hx, y, cz - hz, 0.0, 0.0, -1.0, r, g, gold, pick))
+    let i2 = push_v(mut m, vtx(cx + hx, y1, cz - hz, 0.0, 0.0, -1.0, r, g, gold, pick))
+    let i3 = push_v(mut m, vtx(cx - hx, y1, cz - hz, 0.0, 0.0, -1.0, r, g, gold, pick))
+    quad(mut m, i0, i1, i2, i3)
+    let j0 = push_v(mut m, vtx(cx - hx, y, cz + hz, 0.0, 0.0, 1.0, r, g, gold, pick))
+    let j1 = push_v(mut m, vtx(cx + hx, y, cz + hz, 0.0, 0.0, 1.0, r, g, gold, pick))
+    let j2 = push_v(mut m, vtx(cx + hx, y1, cz + hz, 0.0, 0.0, 1.0, r, g, gold, pick))
+    let j3 = push_v(mut m, vtx(cx - hx, y1, cz + hz, 0.0, 0.0, 1.0, r, g, gold, pick))
+    quad(mut m, j0, j3, j2, j1)
+    // Horizontal bar
+    let arm = 1.15 * scale
+    let ay = y + 1.3 * scale
+    let ah = 0.2 * scale
+    let k0 = push_v(mut m, vtx(cx - arm, ay, cz - hz, 0.0, 0.0, -1.0, r, g, gold, pick))
+    let k1 = push_v(mut m, vtx(cx + arm, ay, cz - hz, 0.0, 0.0, -1.0, r, g, gold, pick))
+    let k2 = push_v(mut m, vtx(cx + arm, ay + ah, cz - hz, 0.0, 0.0, -1.0, r, g, gold, pick))
+    let k3 = push_v(mut m, vtx(cx - arm, ay + ah, cz - hz, 0.0, 0.0, -1.0, r, g, gold, pick))
+    quad(mut m, k0, k1, k2, k3)
+    let m0 = push_v(mut m, vtx(cx - arm, ay, cz + hz, 0.0, 0.0, 1.0, r, g, gold, pick))
+    let m1 = push_v(mut m, vtx(cx + arm, ay, cz + hz, 0.0, 0.0, 1.0, r, g, gold, pick))
+    let m2 = push_v(mut m, vtx(cx + arm, ay + ah, cz + hz, 0.0, 0.0, 1.0, r, g, gold, pick))
+    let m3 = push_v(mut m, vtx(cx - arm, ay + ah, cz + hz, 0.0, 0.0, 1.0, r, g, gold, pick))
+    quad(mut m, m0, m3, m2, m1)
+}
+
+priv fn emit_oct_prism(mut m: Mesh, cx: f32, y0: f32, cz: f32, r0: f32, r1: f32, h: f32, mat: f32, pick: f32) {
+    let y1 = y0 + h
+    loop (i: u64 = 0) {
+        if i >= 8 {
+            break
+        }
+        let a0 = -3.14159265 * 0.125 + i.to_f32() * (3.14159265 * 0.25)
+        let a1 = a0 + 3.14159265 * 0.25
+        let x0 = cx + std.f32.cos(a0) * r0
+        let z0 = cz + std.f32.sin(a0) * r0
+        let x1 = cx + std.f32.cos(a1) * r0
+        let z1 = cz + std.f32.sin(a1) * r0
+        let x2 = cx + std.f32.cos(a1) * r1
+        let z2 = cz + std.f32.sin(a1) * r1
+        let x3 = cx + std.f32.cos(a0) * r1
+        let z3 = cz + std.f32.sin(a0) * r1
+        let nx = std.f32.cos(a0 + 0.125 * 3.14159265)
+        let nz = std.f32.sin(a0 + 0.125 * 3.14159265)
+        let i0 = push_v(mut m, vtx(x0, y0, z0, nx, 0.0, nz, 0.0, 0.0, mat, pick))
+        let i1 = push_v(mut m, vtx(x1, y0, z1, nx, 0.0, nz, r0, 0.0, mat, pick))
+        let i2 = push_v(mut m, vtx(x2, y1, z2, nx, 0.0, nz, r0, h, mat, pick))
+        let i3 = push_v(mut m, vtx(x3, y1, z3, nx, 0.0, nz, 0.0, h, mat, pick))
+        quad(mut m, i0, i1, i2, i3)
+        continue(i + 1)
+    }
+}
+
+priv fn emit_oct_taper(mut m: Mesh, cx: f32, y0: f32, cz: f32, r0: f32, r1: f32, h: f32, mat: f32, pick: f32) {
+    emit_oct_prism(mut m, cx, y0, cz, r0, r1, h, mat, pick)
+    // Cap tip
+    let tip = push_v(mut m, vtx(cx, y0 + h + 0.4, cz, 0.0, 1.0, 0.0, 0.0, h, mat, pick))
+    loop (i: u64 = 0) {
+        if i >= 8 {
+            break
+        }
+        let a0 = -3.14159265 * 0.125 + i.to_f32() * (3.14159265 * 0.25)
+        let a1 = a0 + 3.14159265 * 0.25
+        let x0 = cx + std.f32.cos(a0) * r1
+        let z0 = cz + std.f32.sin(a0) * r1
+        let x1 = cx + std.f32.cos(a1) * r1
+        let z1 = cz + std.f32.sin(a1) * r1
+        let c0 = push_v(mut m, vtx(x0, y0 + h, z0, 0.0, 0.6, 0.0, 0.0, 0.0, mat, pick))
+        let c1 = push_v(mut m, vtx(x1, y0 + h, z1, 0.0, 0.6, 0.0, 1.0, 0.0, mat, pick))
+        tri(mut m, tip, c0, c1)
+        continue(i + 1)
+    }
 }
 
 priv fn emit_gable_on_box(mut m: Mesh, cx: f32, y: f32, cz: f32, sx: f32, sz: f32, rise: f32, mat: f32, pick: f32) {
@@ -485,6 +757,206 @@ pub fn emit_pyramid(mut m: Mesh, cx: f32, y0: f32, cz: f32, half: f32, h: f32, m
     tri(mut m, tip, c1, c2)
     tri(mut m, tip, c2, c3)
     tri(mut m, tip, c3, c0)
+}
+
+/// Drosdick Hall (College of Engineering) — Collegiate Gothic hero massing over OSM footprint.
+/// Local frame aligned to the long SE gallery facade (~58°): gabled entry, triple pointed-arch
+/// glass gallery, corner tower + penthouse, chimneys, precast trim, glass/masonry mix.
+pub fn emit_drosdick_hall(mut m: Mesh, b: Building, building_index: u64) {
+    extrude_building(mut m, b, building_index)
+    let pick = (building_index + 1).to_f32()
+    let wall = MAT_STONE
+    let trim = MAT_TRIM
+    let glass = MAT_GLASS
+    let roof = MAT_SLATE
+    // Longest facade runs ~58.34°; +V = SE outward (campus / plaza facing).
+    let ang = 0.01745329252 * 58.34
+    let cu = std.f32.cos(ang)
+    let su = std.f32.sin(ang)
+    // Local +V = rotate u by −90° → (su, −cu) ≈ SE campus-facing normal.
+    let cv = su
+    let sv = -cu
+    let ox = b.cx
+    let oz = b.cz
+    // Gallery along SE long edge (local v≈+18..22)
+    let gallery_v = 19.0
+    // Triple tall pointed-arch glass bays (central recessed gallery).
+    // Panel tangent is −U so face normals point +V (SE campus-facing).
+    loop (i: u64 = 0) {
+        if i >= 3 {
+            break
+        }
+        let u = -7.0 + i.to_f32() * 7.0
+        let p = drosdick_world(ox, oz, u, gallery_v, cu, su, cv, sv)
+        emit_drosdick_arch_bay(mut m, p.x, p.z, -cu, -su, cv, sv, glass, trim, pick)
+        continue(i + 1)
+    }
+    // Left gabled entrance wing (local −u, from SE view = left)
+    let gable = drosdick_world(ox, oz, -17.5, gallery_v + 2.2, cu, su, cv, sv)
+    emit_drosdick_gable_wing(mut m, gable.x, gable.z, cu, su, cv, sv, wall, trim, glass, roof, pick)
+    // Right tower / penthouse wing (local +u)
+    let tower = drosdick_world(ox, oz, 17.5, gallery_v + 1.8, cu, su, cv, sv)
+    emit_drosdick_tower_wing(mut m, tower.x, tower.z, cu, su, cv, sv, wall, trim, glass, pick)
+    // Faceted bay (octagonal corner feel) near entrance
+    let facet = drosdick_world(ox, oz, -10.5, gallery_v + 3.8, cu, su, cv, sv)
+    emit_box(mut m, facet.x, 0.0, facet.z, 5.5, 12.5, 5.5, wall, roof, pick)
+    emit_box(mut m, facet.x, 2.2, facet.z, 4.2, 8.5, 4.2, glass, glass, pick)
+    emit_box(mut m, facet.x, 1.6, facet.z, 5.7, 0.45, 5.7, trim, trim, pick)
+    // Chimneys (joint-free stone stacks) on roof — distinctive from High Concrete refs
+    let ch0 = drosdick_world(ox, oz, -8.0, 4.0, cu, su, cv, sv)
+    let ch1 = drosdick_world(ox, oz, 6.0, -2.0, cu, su, cv, sv)
+    let ch2 = drosdick_world(ox, oz, 14.0, 8.0, cu, su, cv, sv)
+    emit_drosdick_chimney(mut m, ch0.x, ch0.z, pick)
+    emit_drosdick_chimney(mut m, ch1.x, ch1.z, pick)
+    emit_drosdick_chimney(mut m, ch2.x, ch2.z, pick)
+    // Rear / NW glass curtain strip (opposite facade)
+    loop (i: u64 = 0) {
+        if i >= 5 {
+            break
+        }
+        let u = -12.0 + i.to_f32() * 6.0
+        let p = drosdick_world(ox, oz, u, -16.5, cu, su, cv, sv)
+        emit_oriented_panel(mut m, p.x, 2.5, p.z, cu, su, 4.2, 9.5, 0.35, glass, pick)
+        emit_oriented_panel(mut m, p.x, 2.2, p.z, cu, su, 4.6, 10.1, 0.18, trim, pick)
+        continue(i + 1)
+    }
+    // End-wall vertical window piers (NE short face)
+    loop (i: u64 = 0) {
+        if i >= 4 {
+            break
+        }
+        let v = -8.0 + i.to_f32() * 5.5
+        let p = drosdick_world(ox, oz, 28.0, v, cu, su, cv, sv)
+        emit_oriented_panel(mut m, p.x, 1.8, p.z, cv, sv, 2.4, 10.0, 0.3, glass, pick)
+        emit_oriented_panel(mut m, p.x, 1.5, p.z, cv, sv, 2.9, 10.6, 0.15, trim, pick)
+        continue(i + 1)
+    }
+}
+
+priv fn drosdick_world(
+    ox: f32,
+    oz: f32,
+    u: f32,
+    v: f32,
+    cu: f32,
+    su: f32,
+    cv: f32,
+    sv: f32,
+) -> Pt2 {
+    Pt2 {
+        x: ox + cu * u + cv * v,
+        z: oz + su * u + sv * v,
+    }
+}
+
+priv fn emit_drosdick_arch_bay(
+    mut m: Mesh,
+    cx: f32,
+    cz: f32,
+    cu: f32,
+    su: f32,
+    cv: f32,
+    sv: f32,
+    glass: f32,
+    trim: f32,
+    pick: f32,
+) {
+    // Tall double-height pointed-arch glass bay facing +V
+    emit_oriented_panel(mut m, cx, 3.2, cz, cu, su, 4.6, 9.5, 0.4, glass, pick)
+    emit_oriented_panel(mut m, cx, 2.9, cz, cu, su, 5.2, 10.3, 0.2, trim, pick)
+    // Arch tip
+    let tip_y = 13.2
+    let hx = cu * 2.5
+    let hz = su * 2.5
+    let ox = cx + cv * 0.35
+    let oz = cz + sv * 0.35
+    let a = push_v(mut m, vtx(ox - hx, 11.5, oz - hz, cv, 0.2, sv, 0.0, 0.0, trim, pick))
+    let b = push_v(mut m, vtx(ox + hx, 11.5, oz + hz, cv, 0.2, sv, 5.0, 0.0, trim, pick))
+    let c = push_v(mut m, vtx(ox, tip_y, oz, cv, 0.5, sv, 2.5, 2.0, trim, pick))
+    tri(mut m, a, b, c)
+    let ag = push_v(mut m, vtx(ox - hx * 0.85, 11.6, oz - hz * 0.85, cv, 0.2, sv, 0.0, 0.0, glass, pick))
+    let bg = push_v(mut m, vtx(ox + hx * 0.85, 11.6, oz + hz * 0.85, cv, 0.2, sv, 4.0, 0.0, glass, pick))
+    let cg = push_v(mut m, vtx(ox, tip_y - 0.25, oz, cv, 0.5, sv, 2.0, 1.8, glass, pick))
+    tri(mut m, ag, bg, cg)
+    // Ground-level glass doors under gallery
+    emit_oriented_panel(mut m, cx, 0.4, cz, cu, su, 3.8, 2.6, 0.25, glass, pick)
+}
+
+priv fn emit_drosdick_gable_wing(
+    mut m: Mesh,
+    cx: f32,
+    cz: f32,
+    cu: f32,
+    su: f32,
+    cv: f32,
+    sv: f32,
+    wall: f32,
+    trim: f32,
+    glass: f32,
+    roof: f32,
+    pick: f32,
+) {
+    // Projecting gabled entrance block
+    emit_box(mut m, cx, 0.0, cz, 9.5, 13.5, 7.5, wall, roof, pick)
+    // Gable face toward +V
+    let face = cx + cv * 3.9
+    let facez = cz + sv * 3.9
+    let hx = cu * 4.6
+    let hz = su * 4.6
+    let y = 13.5
+    let a0 = push_v(mut m, vtx(face - hx, y, facez - hz, cv, 0.3, sv, 0.0, 0.0, wall, pick))
+    let a1 = push_v(mut m, vtx(face + hx, y, facez + hz, cv, 0.3, sv, 9.0, 0.0, wall, pick))
+    let tip = push_v(mut m, vtx(face, y + 5.2, facez, cv, 0.6, sv, 4.5, 5.0, wall, pick))
+    tri(mut m, a0, a1, tip)
+    // Pointed arch window in gable (tangent −U → normals face +V)
+    emit_oriented_panel(mut m, face, 9.5, facez, -cu, -su, 2.8, 3.6, 0.25, glass, pick)
+    emit_oriented_panel(mut m, face, 9.2, facez, -cu, -su, 3.3, 4.2, 0.12, trim, pick)
+    // Triple rectangular windows mid level
+    emit_oriented_panel(mut m, face, 5.2, facez, -cu, -su, 5.0, 2.8, 0.2, glass, pick)
+    emit_oriented_panel(mut m, face, 4.9, facez, -cu, -su, 5.6, 3.3, 0.12, trim, pick)
+    // Recessed pointed portal
+    emit_oriented_panel(mut m, face, 0.5, facez, -cu, -su, 3.2, 4.0, 0.35, trim, pick)
+    emit_oriented_panel(mut m, face + cv * 0.25, 0.7, facez + sv * 0.25, -cu, -su, 2.4, 3.4, 0.2, MAT_METAL, pick)
+    // Small cross at gable peak (oversized slightly for phone readability)
+    emit_cross(mut m, face, y + 5.6, facez, 0.85, pick)
+    // Entrance stair
+    let step = cx + cv * 6.2
+    let stepz = cz + sv * 6.2
+    emit_box(mut m, step, 0.0, stepz, 7.0, 0.45, 3.5, MAT_CONCRETE, MAT_CONCRETE, pick)
+    emit_box(mut m, step + cv * 1.5, 0.0, stepz + sv * 1.5, 5.5, 0.22, 2.2, MAT_CONCRETE, MAT_CONCRETE, pick)
+}
+
+priv fn emit_drosdick_tower_wing(
+    mut m: Mesh,
+    cx: f32,
+    cz: f32,
+    cu: f32,
+    su: f32,
+    cv: f32,
+    sv: f32,
+    wall: f32,
+    trim: f32,
+    glass: f32,
+    pick: f32,
+) {
+    emit_box(mut m, cx, 0.0, cz, 10.0, 15.0, 8.0, wall, wall, pick)
+    // Light tan ribbed mechanical penthouse
+    emit_box(mut m, cx, 15.0, cz, 8.2, 3.8, 6.5, MAT_STUCCO, MAT_STUCCO, pick)
+    emit_box(mut m, cx, 18.5, cz, 8.6, 0.4, 6.9, trim, trim, pick)
+    // Upper pointed window + mid triple (tangent −U → normals face +V)
+    let face = cx + cv * 4.1
+    let facez = cz + sv * 4.1
+    emit_oriented_panel(mut m, face, 10.0, facez, -cu, -su, 2.6, 3.4, 0.22, glass, pick)
+    emit_oriented_panel(mut m, face, 9.7, facez, -cu, -su, 3.1, 4.0, 0.12, trim, pick)
+    emit_oriented_panel(mut m, face, 5.0, facez, -cu, -su, 4.8, 2.6, 0.2, glass, pick)
+    emit_oriented_panel(mut m, face, 4.7, facez, -cu, -su, 5.4, 3.2, 0.12, trim, pick)
+    // Ground windows
+    emit_oriented_panel(mut m, face, 1.0, facez, -cu, -su, 5.0, 2.2, 0.18, glass, pick)
+}
+
+priv fn emit_drosdick_chimney(mut m: Mesh, cx: f32, cz: f32, pick: f32) {
+    emit_box(mut m, cx, 14.5, cz, 2.4, 5.5, 2.4, MAT_STONE, MAT_STONE, pick)
+    emit_box(mut m, cx, 19.7, cz, 2.8, 0.45, 2.8, MAT_TRIM, MAT_TRIM, pick)
 }
 
 /// Finneran Pavilion: arena mass with raised roof volume.
@@ -729,6 +1201,8 @@ pub fn build_campus_mesh(c: Campus) -> Mesh {
         let lname = b.name
         if name_contains_ci(lname, "St. Thomas of Villanova Church") {
             emit_church_spires(mut m, b.cx, b.cz, if b.height > 20.0 { b.height } else { 36.0 }, (i + 1).to_f32())
+        } else if name_contains_ci(lname, "Drosdick") {
+            emit_drosdick_hall(mut m, b, i)
         } else if name_contains_ci(lname, "Finneran") {
             emit_pavilion(mut m, b, i)
         } else {

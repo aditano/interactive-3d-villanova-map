@@ -23,3 +23,14 @@ Wall, roof, ground, and path textures are CC0 assets from [Poly Haven](https://p
 Procedural ground composite and tree placements are derived from OpenStreetMap
 footprints/paths (ODbL) plus the CC0 grass detail texture. No paid imagery APIs
 are used in the shipped site.
+
+## Hero building references (not shipped)
+
+Geometry for **Drosdick Hall** (College of Engineering; OSM `way/26314841`) and the
+west front of **St. Thomas of Villanova Church** was matched against public photos.
+Reference images are used for modeling only and are **not** committed as textures.
+
+- Church west front: Wikimedia Commons photos of St. Thomas of Villanova Church
+- Drosdick Hall: High Concrete Group project gallery; The Lighting Practice project photos
+- Identity check: Villanova College of Engineering occupies Drosdick Hall (not CEER /
+  the John and Joan Mullen Center for the Performing Arts)
