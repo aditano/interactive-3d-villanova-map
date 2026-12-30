@@ -406,7 +406,8 @@ export function createRenderer(canvas) {
       sunDir = d;
       lighting = lightingFromElevation(elev);
       lightVp = lightViewProj(d);
-      const key = `${d[0].toFixed(3)}|${d[1].toFixed(3)}|${d[2].toFixed(3)}|${shadowSize}|${lighting.shadowStrength.toFixed(2)}`;
+      // Coarse key so live clock ticks do not rebuild the shadow map every second.
+      const key = `${d[0].toFixed(2)}|${d[1].toFixed(2)}|${d[2].toFixed(2)}|${shadowSize}|${lighting.shadowStrength > 0.05 ? 1 : 0}`;
       if (key !== lastShadowKey) {
         if (lighting.shadowStrength >= 0.02) renderShadow();
         lastShadowKey = key;

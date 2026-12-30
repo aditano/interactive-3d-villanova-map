@@ -5,7 +5,7 @@
   --lawn: #6a8f5a;
   --stone: #d6cfc0;
   --ink: #152033;
-  --panel: rgba(248, 246, 241, 0.94);
+  --panel: #f7f5f0;
   --line: rgba(0, 32, 91, 0.14);
   --accent: #c4a35a;
   --muted: #5c6678;
@@ -195,9 +195,8 @@ body[data-tod="golden"] .map-label {
   width: min(13.5rem, calc(100% - 1.5rem));
   padding: 0.4rem 0.55rem 0.45rem;
   border-radius: 10px;
-  background: rgba(248, 246, 241, 0.9);
+  background: #f7f5f0;
   border: 1px solid rgba(0, 32, 91, 0.14);
-  backdrop-filter: blur(8px);
   display: grid;
   gap: 0.28rem;
   pointer-events: auto;

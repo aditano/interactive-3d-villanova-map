@@ -663,6 +663,7 @@ async function main() {
     scrubMinutes = urlTime;
   }
   if (todScrub) todScrub.value = String(scrubMinutes);
+  let lastScrubSynced = scrubMinutes;
 
   function setLive(on) {
     liveTime = !!on;
@@ -682,6 +683,7 @@ async function main() {
     liveTime = false;
     todLiveBtn?.classList.remove("is-live");
     scrubMinutes = Number(todScrub.value) | 0;
+    lastScrubSynced = -1; // force lighting refresh on next frame
     const url = new URL(location.href);
     url.searchParams.set("time", formatHm(scrubMinutes));
     history.replaceState(null, "", url.pathname + url.search + url.hash);
@@ -756,12 +758,14 @@ async function main() {
   let lastSunSync = 0;
   function frame(now) {
     syncViewport();
-    // Live clock: refresh sun about once per second; scrub updates immediately via input.
+    // Live clock: refresh sun/clock about once a second.
+    // Scrub: only when the slider value changes (avoid per-frame WASM/DOM work).
     if (liveTime && now - lastSunSync > 1000) {
       syncSunLighting();
       lastSunSync = now;
-    } else if (!liveTime && now - lastSunSync > 50) {
+    } else if (!liveTime && scrubMinutes !== lastScrubSynced) {
       syncSunLighting();
+      lastScrubSynced = scrubMinutes;
       lastSunSync = now;
     }
     const vp = readViewProj(exp, handle);

@@ -202,8 +202,7 @@ async function dragDoesNotSelect(page) {
 
 async function clickBuildingInScene(page) {
   // Focus church via list so it is centered, deselect, then click canvas center.
-  const church = page.locator(".b-item", { hasText: "St. Thomas of Villanova Church" }).first();
-  await church.click({ timeout: 8000, noWaitAfter: true });
+  await selectBuildingByName(page, "St. Thomas of Villanova Church");
   await page.waitForTimeout(500);
   const named = await page.locator("#details h2").textContent();
   if (!/Villanova Church/i.test(named || "")) return { pass: false, detail: `list select failed: ${named}` };
@@ -290,15 +289,20 @@ async function selectBuildingByName(page, name) {
   await ensureSheetExpanded(page);
   await page.locator("#search").fill("");
   await page.locator("#category").selectOption({ label: "All" }).catch(() => {});
-  const item = page.locator(".b-item", { hasText: name }).first();
-  await item.scrollIntoViewIfNeeded();
-  try {
-    await item.tap({ timeout: 8000, noWaitAfter: true });
-  } catch {
-    await item.click({ timeout: 8000, noWaitAfter: true });
-  }
+  // Scroll + click in-page — Playwright scrollIntoViewIfNeeded can hang for tens of
+  // seconds on nested panel scrollers above an animating WebGL canvas.
+  await page.evaluate((want) => {
+    const scroll = document.querySelector(".panel-scroll");
+    const btn = [...document.querySelectorAll(".b-item")].find((b) =>
+      (b.textContent || "").includes(want),
+    );
+    if (btn) {
+      btn.scrollIntoView({ block: "nearest", inline: "nearest" });
+      btn.click();
+    }
+    if (scroll) scroll.scrollTop = 0;
+  }, name);
   await page.waitForTimeout(350);
-  await page.locator(".panel-scroll").evaluate((el) => { el.scrollTop = 0; }).catch(() => {});
   return true;
 }
 
@@ -324,14 +328,11 @@ async function clearSelectionState(page) {
 
 async function clickDetailAction(page, id) {
   await ensureSheetExpanded(page);
-  await page.locator(".panel-scroll").evaluate((el) => { el.scrollTop = 0; }).catch(() => {});
-  const btn = page.locator(`#${id}`);
-  await btn.scrollIntoViewIfNeeded();
-  try {
-    await btn.tap({ timeout: 8000, noWaitAfter: true });
-  } catch {
-    await btn.click({ timeout: 8000, noWaitAfter: true });
-  }
+  await page.evaluate((buttonId) => {
+    const scroll = document.querySelector(".panel-scroll");
+    if (scroll) scroll.scrollTop = 0;
+    document.getElementById(buttonId)?.click();
+  }, id);
   return true;
 }
 
