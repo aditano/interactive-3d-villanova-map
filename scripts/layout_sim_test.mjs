@@ -20,6 +20,55 @@ async function open(page) {
   await page.waitForTimeout(500);
 }
 
+function hittable(page, id) {
+  return page.evaluate((elId) => {
+    const el = document.getElementById(elId);
+    if (!el) return false;
+    const r = el.getBoundingClientRect();
+    if (r.width < 2 || r.height < 2) return false;
+    const top = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+    return top === el || el.contains(top);
+  }, id);
+}
+
+async function phoneMapCoverage(page) {
+  return page.evaluate(() => {
+    const vw = window.innerWidth;
+    const vh = window.innerHeight;
+    const rects = [];
+    const add = (el) => {
+      if (!el) return;
+      const s = getComputedStyle(el);
+      if (s.display === "none" || s.visibility === "hidden" || Number(s.opacity) === 0) return;
+      const r = el.getBoundingClientRect();
+      if (r.width < 1 || r.height < 1) return;
+      rects.push({
+        left: Math.max(0, r.left),
+        top: Math.max(0, r.top),
+        right: Math.min(vw, r.right),
+        bottom: Math.min(vh, r.bottom),
+      });
+    };
+    add(document.getElementById("panel"));
+    add(document.querySelector(".brand"));
+    add(document.getElementById("settings-toggle"));
+    add(document.getElementById("tod-control"));
+    const menu = document.getElementById("settings-menu");
+    if (menu && !menu.hidden) add(document.getElementById("sim-control"));
+    add(document.querySelector(".foot"));
+    const step = 2;
+    let covered = 0;
+    let total = 0;
+    for (let y = 0; y < vh; y += step) {
+      for (let x = 0; x < vw; x += step) {
+        total++;
+        if (rects.some((r) => x >= r.left && x < r.right && y >= r.top && y < r.bottom)) covered++;
+      }
+    }
+    return { uncovered: 1 - covered / Math.max(1, total), vw, vh };
+  });
+}
+
 async function layout(page, label) {
   const info = await page.evaluate(() => {
     const canvas = document.getElementById("view");
@@ -44,13 +93,18 @@ async function layout(page, label) {
   assert(Math.abs(info.height - info.vh) <= 2, `${label} canvas height ${info.height} vs ${info.vh}`);
   assert(info.border === "0px", `${label} stage border ${info.border}`);
   assert(info.radius === "0px", `${label} stage radius ${info.radius}`);
-  const hit = await page.evaluate(() => {
-    const el = document.getElementById("sim-toggle");
-    const r = el.getBoundingClientRect();
-    const top = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
-    return top === el || el.contains(top);
-  });
-  assert(hit, `${label} simulation toggle is covered`);
+  if (label === "phone") {
+    const menuClosed = await page.evaluate(() => document.getElementById("settings-menu")?.hidden === true);
+    assert(menuClosed, "phone settings menu starts closed");
+    assert(await hittable(page, "settings-toggle"), `${label} settings toggle is covered`);
+    await page.locator("#settings-toggle").click();
+    await page.waitForTimeout(150);
+    assert(await hittable(page, "sim-toggle"), `${label} simulation toggle is covered`);
+    await page.locator("#settings-toggle").click();
+    await page.waitForTimeout(150);
+  } else {
+    assert(await hittable(page, "sim-toggle"), `${label} simulation toggle is covered`);
+  }
   console.log("layout ok", label, info);
 }
 
@@ -129,6 +183,9 @@ try {
   const phone = await browser.newPage({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
   phone.setDefaultTimeout(90000);
   await open(phone);
+  const coverage = await phoneMapCoverage(phone);
+  assert(coverage.uncovered >= 0.70, `phone map coverage ${coverage.uncovered.toFixed(3)} < 0.70`);
+  console.log("phone map coverage", coverage);
   await layout(phone, "phone");
   const overlap = await phone.evaluate(() => {
     const r = ["tod-control", "sim-control", "panel"].map((id) => document.getElementById(id).getBoundingClientRect());
