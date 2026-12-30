@@ -19,6 +19,7 @@ import { addSites, createSiteLevels, gradeSites, siteTrees, stationDeckAt } from
 import { addCrossings, signalPlan } from "./crossings.js";
 import { createTapTracker, formatRoute, geoToWorld, groundHit, isOnCampus, routeRibbon } from "./nav.js";
 import { kindFromParam, startWeather, weatherIcon } from "./weather.js";
+import { areaLens, initAreas } from "./areas.js";
 
 const NY_TZ = "America/New_York";
 
@@ -1215,7 +1216,7 @@ async function main() {
   }
 
   function handleTap(p) {
-    const hit = asI32(exp.vm_pick(handle, p.x, p.y));
+    const q = areaLens.pick(p, cssSize()), hit = asI32(exp.vm_pick(handle, q.x, q.y));
     if (go?.step === "pick") {
       if (hit >= 0) { goFromBuilding(hit); return; }
       const { w, h } = cssSize();
@@ -1506,7 +1507,7 @@ async function main() {
     const lift = heightAt(target[0], target[2]);
     exp.vm_set_camera_lift(handle, lift);
     const { w, h } = cssSize();
-    return renderer.camera([eye[0], eye[1] + lift, eye[2]], [target[0], target[1] + lift, target[2]], window.__vuFov || 0.78, w / Math.max(1, h));
+    return renderer.camera([eye[0], eye[1] + lift, eye[2]], [target[0], target[1] + lift, target[2]], window.__vuFov || areaLens.fov(dist), w / Math.max(1, h));
   }
 
   /** Publish camera state immediately so it never lags a slow frame. */
@@ -1597,6 +1598,7 @@ async function main() {
     renderFrame(cam, Math.min(0.1, dt));
   }
   requestAnimationFrame(frame);
+  initAreas({ buildings: footprints, select: selectBuilding, deselect, open: openSheet, close: closeDrawer, fly: (to) => startCamAnim(getOrbitPose(), to, 900) });
 }
 
 function escapeHtml(s) {
