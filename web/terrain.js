@@ -8,161 +8,204 @@ export function sampleTerrain(grid, x, z) {
   const r0 = Math.max(0, Math.min(grid.rows - 2, Math.floor(fz)));
   const tx = Math.max(0, Math.min(1, fx - c0));
   const tz = Math.max(0, Math.min(1, fz - r0));
-  const at = (c, r) => grid.heights[r * grid.cols + c] || 0;
-  const a = at(c0, r0) * (1 - tx) + at(c0 + 1, r0) * tx;
-  const b = at(c0, r0 + 1) * (1 - tx) + at(c0 + 1, r0 + 1) * tx;
+  const H = grid.heights;
+  const i = r0 * grid.cols + c0;
+  const a = H[i] * (1 - tx) + H[i + 1] * tx;
+  const b = H[i + grid.cols] * (1 - tx) + H[i + grid.cols + 1] * tx;
   return a * (1 - tz) + b * tz;
 }
 
+function hash(x, z) {
+  const s = Math.sin(x * 127.1 + z * 311.7) * 43758.5453;
+  return s - Math.floor(s);
+}
+
+function vnoise(x, z) {
+  const ix = Math.floor(x), iz = Math.floor(z);
+  let fx = x - ix, fz = z - iz;
+  fx = fx * fx * (3 - 2 * fx);
+  fz = fz * fz * (3 - 2 * fz);
+  const a = hash(ix, iz), b = hash(ix + 1, iz), c = hash(ix, iz + 1), d = hash(ix + 1, iz + 1);
+  return (a + (b - a) * fx) * (1 - fz) + (c + (d - c) * fx) * fz - 0.5;
+}
+
+/** Multi-octave relief added on top of the surveyed slope. */
 function fbm(x, z) {
-  let amp = 0.55;
-  let freq = 0.035;
-  let sum = 0;
-  let norm = 0;
-  for (let o = 0; o < 4; o++) {
-    const n = Math.sin(x * freq * 1.7 + z * freq * 0.9) * Math.cos(z * freq * 1.3 - x * freq * 0.4);
-    sum += n * amp;
-    norm += amp;
-    amp *= 0.5;
-    freq *= 2.05;
+  return vnoise(x / 90, z / 90) * 1.0 + vnoise(x / 41, z / 41) * 0.5 + vnoise(x / 19, z / 19) * 0.25;
+}
+
+function distToRing(x, z, ring) {
+  let inside = false;
+  let best = Infinity;
+  for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+    const a = ring[j], b = ring[i];
+    if (a.z > z !== b.z > z && x < ((b.x - a.x) * (z - a.z)) / (b.z - a.z) + a.x) inside = !inside;
+    const dx = b.x - a.x, dz = b.z - a.z;
+    const t = Math.max(0, Math.min(1, ((x - a.x) * dx + (z - a.z) * dz) / (dx * dx + dz * dz || 1)));
+    best = Math.min(best, Math.hypot(x - a.x - dx * t, z - a.z - dz * t));
   }
-  return sum / Math.max(norm, 1e-4);
+  return inside ? 0 : best;
 }
 
-/** Lift every mesh vertex by the local ground height so buildings follow the slope. */
-export function liftMeshToTerrain(vertices, grid) {
-  if (!grid) return vertices;
-  for (let i = 0; i < vertices.length; i += 10) {
-    const x = vertices[i];
-    const z = vertices[i + 2];
-    let h = sampleTerrain(grid, x, z);
-    // Ground and lawns get a little extra multi-octave relief on top of the surveyed slope.
-    const mat = vertices[i + 8];
-    const grassy = Math.abs(mat - 14) < 0.2 || Math.abs(mat) < 0.2;
-    if (grassy && vertices[i + 4] > 0.65) {
-      h += fbm(x, z) * 0.22;
-    }
-    vertices[i + 1] += h;
-  }
-  // Re-light the ground from the local slope so the relief reads.
-  for (let i = 0; i < vertices.length; i += 10) {
-    const mat = vertices[i + 8];
-    const grassy = Math.abs(mat - 14) < 0.2 || Math.abs(mat) < 0.2;
-    if (!grassy || vertices[i + 4] < 0.65) continue;
-    const x = vertices[i];
-    const z = vertices[i + 2];
-    const e = 2.5;
-    const hx = sampleTerrain(grid, x + e, z) - sampleTerrain(grid, x - e, z) + (fbm(x + e, z) - fbm(x - e, z)) * 0.22;
-    const hz = sampleTerrain(grid, x, z + e) - sampleTerrain(grid, x, z - e) + (fbm(x, z + e) - fbm(x, z - e)) * 0.22;
-    let nx = -hx;
-    let ny = e * 2;
-    let nz = -hz;
-    const len = Math.hypot(nx, ny, nz) || 1;
-    vertices[i + 3] = nx / len;
-    vertices[i + 4] = ny / len;
-    vertices[i + 5] = nz / len;
-  }
-  return vertices;
-}
-
-function edgeKey(a, b) {
-  return a < b ? `${a}:${b}` : `${b}:${a}`;
-}
-
-function groundMaterial(mat) {
-  return (
-    Math.abs(mat) < 0.2 ||
-    Math.abs(mat - 7) < 0.2 ||
-    Math.abs(mat - 8) < 0.2 ||
-    Math.abs(mat - 9) < 0.2 ||
-    Math.abs(mat - 14) < 0.2
-  );
-}
-
-/** Split long ground triangles so lawns and roads follow the surveyed slope. */
-export function subdivideGroundMesh(vertices, indices, maxEdge = 12) {
-  let verts = Array.from(vertices);
-  let tris = Array.from(indices);
-  const stride = 10;
-  const midpoint = (a, b, cache) => {
-    const key = edgeKey(a, b);
-    if (cache.has(key)) return cache.get(key);
-    const ia = a * stride;
-    const ib = b * stride;
-    const idx = verts.length / stride;
-    for (let k = 0; k < stride; k++) verts.push((verts[ia + k] + verts[ib + k]) * 0.5);
-    const n = idx * stride;
-    const len = Math.hypot(verts[n + 3], verts[n + 4], verts[n + 5]) || 1;
-    verts[n + 3] /= len;
-    verts[n + 4] /= len;
-    verts[n + 5] /= len;
-    cache.set(key, idx);
-    return idx;
-  };
-  const span = (a, b) => {
-    const ia = a * stride;
-    const ib = b * stride;
-    return Math.hypot(verts[ia] - verts[ib], verts[ia + 2] - verts[ib + 2]);
-  };
-  for (let pass = 0; pass < 6; pass++) {
-    const long = new Set();
-    for (let t = 0; t + 2 < tris.length; t += 3) {
-      const a = tris[t];
-      const b = tris[t + 1];
-      const c = tris[t + 2];
-      if (!groundMaterial(verts[a * stride + 8])) continue;
-      if (span(a, b) > maxEdge) long.add(edgeKey(a, b));
-      if (span(b, c) > maxEdge) long.add(edgeKey(b, c));
-      if (span(c, a) > maxEdge) long.add(edgeKey(c, a));
-    }
-    if (!long.size) break;
-    const cache = new Map();
-    const next = [];
-    for (let t = 0; t + 2 < tris.length; t += 3) {
-      const a = tris[t];
-      const b = tris[t + 1];
-      const c = tris[t + 2];
-      if (!groundMaterial(verts[a * stride + 8])) {
-        next.push(a, b, c);
-        continue;
+/**
+ * Add subtle procedural relief and grade level pads under the landmark
+ * buildings so their entrances meet the ground.
+ */
+export function prepareTerrain(grid, buildings = []) {
+  if (!grid?.heights) return grid;
+  const out = { ...grid, heights: Float32Array.from(grid.heights) };
+  const pads = buildings.filter((b) => b.ground && /Villanova Church|Drosdick|Maggitti|Villanova Stadium/.test(b.name));
+  for (let r = 0; r < grid.rows; r++) {
+    for (let c = 0; c < grid.cols; c++) {
+      const x = grid.minX + c * grid.step, z = grid.minZ + r * grid.step;
+      const i = r * grid.cols + c;
+      let h = out.heights[i] + fbm(x, z) * 0.6;
+      for (const b of pads) {
+        if (Math.abs(x - b.cx) > 180 || Math.abs(z - b.cz) > 180) continue;
+        const d = distToRing(x, z, b.footprint);
+        const t = Math.max(0, Math.min(1, (d - 14) / 30));
+        h = b.ground[0] + (h - b.ground[0]) * t * t * (3 - 2 * t);
       }
-      const ab = long.has(edgeKey(a, b));
-      const bc = long.has(edgeKey(b, c));
-      const ca = long.has(edgeKey(c, a));
-      const n = (ab ? 1 : 0) + (bc ? 1 : 0) + (ca ? 1 : 0);
-      if (n === 0) {
-        next.push(a, b, c);
-      } else if (n === 3) {
-        const mab = midpoint(a, b, cache);
-        const mbc = midpoint(b, c, cache);
-        const mca = midpoint(c, a, cache);
-        next.push(a, mab, mca, mab, b, mbc, mca, mbc, c, mab, mbc, mca);
-      } else if (n === 1) {
-        if (ab) {
-          const m = midpoint(a, b, cache);
-          next.push(a, m, c, m, b, c);
-        } else if (bc) {
-          const m = midpoint(b, c, cache);
-          next.push(b, m, a, m, c, a);
-        } else {
-          const m = midpoint(c, a, cache);
-          next.push(c, m, b, m, a, b);
-        }
-      } else if (!ab) {
-        const mbc = midpoint(b, c, cache);
-        const mca = midpoint(c, a, cache);
-        next.push(c, mca, mbc, mca, a, b, mca, b, mbc);
-      } else if (!bc) {
-        const mab = midpoint(a, b, cache);
-        const mca = midpoint(c, a, cache);
-        next.push(a, mab, mca, mab, b, c, mab, c, mca);
-      } else {
-        const mab = midpoint(a, b, cache);
-        const mbc = midpoint(b, c, cache);
-        next.push(b, mbc, mab, mbc, c, a, mbc, a, mab);
-      }
+      out.heights[i] = h;
     }
-    tris = next;
   }
-  return { vertices: new Float32Array(verts), indices: new Uint32Array(tris) };
+  return out;
+}
+
+const GROUND = new Set([0, 7, 8, 9, 10, 14, 21, 22, 23, 24, 25, 26, 27, 28, 29]);
+export const MESH_STRIDE = 12;
+
+function normalAt(grid, x, z) {
+  const e = 8;
+  const nx = sampleTerrain(grid, x - e, z) - sampleTerrain(grid, x + e, z);
+  const nz = sampleTerrain(grid, x, z - e) - sampleTerrain(grid, x, z + e);
+  const l = Math.hypot(nx, 2 * e, nz);
+  return [nx / l, (2 * e) / l, nz / l];
+}
+
+class Grow {
+  constructor(n) { this.a = new Float32Array(n); this.n = 0; }
+  need(k) {
+    if (this.n + k > this.a.length) {
+      const b = new Float32Array(this.a.length * 2);
+      b.set(this.a);
+      this.a = b;
+    }
+  }
+  done() { return this.a.slice(0, this.n); }
+}
+
+/** Terrain grid mesh with a wide skirt so the horizon stays closed. */
+export function buildTerrainMesh(grid) {
+  const g = grid || { minX: -900, minZ: -1100, step: 100, cols: 21, rows: 21, heights: new Float32Array(441) };
+  const cols = g.cols + 2, rows = g.rows + 2;
+  const v = new Float32Array(cols * rows * MESH_STRIDE);
+  const coord = (i, n, min) => (i === 0 ? min - 5000 : i === n - 1 ? min + (n - 3) * g.step + 5000 : min + (i - 1) * g.step);
+  for (let r = 0; r < rows; r++) {
+    for (let c = 0; c < cols; c++) {
+      const x = coord(c, cols, g.minX), z = coord(r, rows, g.minZ);
+      const n = normalAt(g, x, z);
+      v.set([x, sampleTerrain(g, x, z), z, n[0], n[1], n[2], x, z, 14, 0, 0, 0], (r * cols + c) * MESH_STRIDE);
+    }
+  }
+  const idx = new Uint32Array((cols - 1) * (rows - 1) * 6);
+  let k = 0;
+  for (let r = 0; r < rows - 1; r++) {
+    for (let c = 0; c < cols - 1; c++) {
+      const a = r * cols + c, b = a + 1, d = a + cols, e = d + 1;
+      idx.set([a, d, b, b, d, e], k);
+      k += 6;
+    }
+  }
+  return { vertices: v, indices: idx };
+}
+
+function splitTri(src, a, b, c, maxEdge, emit, depth = 0) {
+  const d = (i, j) => Math.hypot(src[i] - src[j], src[i + 2] - src[j + 2]);
+  const get = (i) => (typeof i === "number" ? Array.from(src.subarray(i * 10, i * 10 + 10)) : i);
+  const A = get(a), B = get(b), C = get(c);
+  const rec = (A, B, C, depth) => {
+    const ab = d(A, B), bc = d(B, C), ca = d(C, A);
+    const m = Math.max(ab, bc, ca);
+    if (m <= maxEdge || depth > 14) return emit(A, B, C);
+    const mid = (P, Q) => P.map((v, k) => (v + Q[k]) * 0.5);
+    if (m === ab) { const M = mid(A, B); rec(A, M, C, depth + 1); rec(M, B, C, depth + 1); }
+    else if (m === bc) { const M = mid(B, C); rec(A, B, M, depth + 1); rec(A, M, C, depth + 1); }
+    else { const M = mid(C, A); rec(A, B, M, depth + 1); rec(M, B, C, depth + 1); }
+  };
+  rec(A, B, C, depth);
+}
+
+/**
+ * Split the Blood mesh into draped ground layers and solid geometry.
+ * Output stride 12: pos, normal, uv, material, pick, wall length, wall height.
+ */
+export function prepareMesh(vertices, indices, grid, buildings = [], maxEdge = 14) {
+  const src = vertices instanceof Float32Array ? vertices : Float32Array.from(vertices);
+  const ground = new Grow(1 << 20);
+  const solid = new Grow(1 << 20);
+  const solidIdx = [];
+  const count = src.length / 10;
+  const remap = new Int32Array(count).fill(-1);
+  const dims = new Float32Array(count * 2);
+  for (let i = 0; i + 3 < count; i++) {
+    if (src[i * 10 + 8] >= 100) {
+      for (let k = 0; k < 4; k++) {
+        dims[(i + k) * 2] = src[(i + 2) * 10 + 6];
+        dims[(i + k) * 2 + 1] = src[(i + 2) * 10 + 7];
+      }
+      i += 3;
+    }
+  }
+  const emit = (A, B, C) => {
+    ground.need(36);
+    for (const P of [A, B, C]) {
+      const n = normalAt(grid, P[0], P[2]);
+      const o = ground.n;
+      const g = ground.a;
+      g[o] = P[0]; g[o + 1] = sampleTerrain(grid, P[0], P[2]); g[o + 2] = P[2];
+      g[o + 3] = n[0]; g[o + 4] = n[1]; g[o + 5] = n[2];
+      g[o + 6] = P[6]; g[o + 7] = P[7]; g[o + 8] = P[8]; g[o + 9] = 0; g[o + 10] = 0; g[o + 11] = 0;
+      ground.n += 12;
+    }
+  };
+  let inGround = true;
+  for (let t = 0; t + 2 < indices.length; t += 3) {
+    const o = indices[t] * 10;
+    if (inGround && src[o + 9] === 0 && src[o + 1] === 0 && GROUND.has(Math.round(src[o + 8]))) {
+      splitTri(src, indices[t], indices[t + 1], indices[t + 2], maxEdge, emit);
+      continue;
+    }
+    inGround = false;
+    for (let k = 0; k < 3; k++) {
+      const i = indices[t + k];
+      if (remap[i] < 0) {
+        const s = i * 10;
+        const pick = Math.round(src[s + 9]);
+        const b = pick > 0 ? buildings[pick - 1] : null;
+        const base = b?.ground ? b.ground[0] : sampleTerrain(grid, src[s], src[s + 2]);
+        solid.need(12);
+        solid.a.set(src.subarray(s, s + 10), solid.n);
+        solid.a[solid.n + 1] += base;
+        solid.a[solid.n + 10] = dims[i * 2];
+        solid.a[solid.n + 11] = dims[i * 2 + 1];
+        remap[i] = solid.n / 12;
+        solid.n += 12;
+      }
+      solidIdx.push(remap[i]);
+    }
+  }
+  return { ground: ground.done(), vertices: solid.done(), indices: Uint32Array.from(solidIdx) };
+}
+
+/** Drape the route ribbon over the terrain. */
+export function drapeRoute(vertices, indices, grid) {
+  const src = vertices instanceof Float32Array ? vertices : Float32Array.from(vertices);
+  const out = [];
+  for (let t = 0; t + 2 < indices.length; t += 3) {
+    splitTri(src, indices[t], indices[t + 1], indices[t + 2], 16, (A, B, C) => {
+      for (const P of [A, B, C]) out.push(P[0], P[1] + sampleTerrain(grid, P[0], P[2]), P[2], P[6], P[7], -P[8] - 1);
+    });
+  }
+  return new Float32Array(out);
 }

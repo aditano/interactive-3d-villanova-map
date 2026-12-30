@@ -1,0 +1,555 @@
+/// Hand-modelled landmarks. Frames follow the OSM footprints; see
+/// data/ATTRIBUTION.md for the reference sources.
+namespace villanova_map
+
+priv fn cross(mut m: Mesh, f: Fr, u: f32, v: f32, y: f32, k: f32) {
+    fblk(mut m, f, u - 0.13 * k, v - 0.13 * k, u + 0.13 * k, v + 0.13 * k, y - 0.6, y + 3.0 * k, MAT_GOLD)
+    fblk(mut m, f, u - 0.95 * k, v - 0.12 * k, u + 0.95 * k, v + 0.12 * k, y + 1.8 * k, y + 2.06 * k, MAT_GOLD)
+}
+
+priv fn church_tower(mut m: Mesh, f: Fr, tc: f32) {
+    let hw = 3.4
+    let u0 = tc - hw
+    let u1 = tc + hw
+    let v0 = -21.3
+    let v1 = v0 + 6.8
+    let vc = v0 + hw
+    let th = 20.5
+    fbox(mut m, f, u0, v0, u1, v1, -3.0, th, MAT_CHURCH, MAT_SPIRE)
+    fband(mut m, f, u0, v0, u1, v1, 7.4, 7.8, 0.18, MAT_LIME)
+    fband(mut m, f, u0, v0, u1, v1, 12.6, 13.0, 0.18, MAT_LIME)
+    fband(mut m, f, u0, v0, u1, v1, th - 0.5, th + 0.1, 0.3, MAT_LIME)
+    for i in 0..4 {
+        let cu = if i % 2 == 0 { u0 } else { u1 }
+        let cv = if i < 2 { v0 } else { v1 }
+        fblk(mut m, f, cu - 0.5, cv - 0.5, cu + 0.5, cv + 0.5, -3.0, 12.8, MAT_CHURCH)
+        fblk(mut m, f, cu - 0.38, cv - 0.38, cu + 0.38, cv + 0.38, 12.8, th + 0.8, MAT_CHURCH)
+        fcone(mut m, f, cu, cv, 0.6, 0.0, th + 0.8, th + 4.2, 4, MAT_SPIRE)
+    }
+    for side in 0..4 {
+        let w = if side == 0 { face(tc, v0, 0) } else if side == 1 { face(tc, v1, 1) } else if side == 2 { face(u0, vc, 2) } else { face(u1, vc, 3) }
+        for k in 0..2 {
+            let s = if k == 0 { -1.05 } else { 1.05 }
+            lancet(mut m, f, w, s, 13.8, 1.05, 5.6, MAT_LOUVER, MAT_LIME)
+        }
+        lancet(mut m, f, w, 0.0, 8.7, 1.3, 3.2, MAT_STAINED, MAT_LIME)
+    }
+    let front = face(tc, v0, 0)
+    lancet(mut m, f, front, 0.0, 0.6, 1.9, 4.2, MAT_WOOD, MAT_LIME)
+    // Octagonal spire with gabled lucarnes.
+    fcone(mut m, f, tc, vc, 3.5, 3.0, th, th + 2.5, 8, MAT_SPIRE)
+    fcone(mut m, f, tc, vc, 3.0, 0.12, th + 2.5, 41.5, 8, MAT_SPIRE)
+    for k in 0..8 {
+        let a = k.to_f32() * 0.7853982
+        let ca = std.f32.cos(a)
+        let sa = std.f32.sin(a)
+        let tall = k % 2 == 0
+        let r = 2.75
+        let hw2 = if tall { 0.75 } else { 0.55 }
+        let top = if tall { th + 8.5 } else { th + 6.5 }
+        let lu = tc + ca * r
+        let lv = vc + sa * r
+        let w = Face { u: lu, v: lv, du: -sa, dv: ca, nu: ca, nv: sa }
+        let inside = p3(tc, vc, th + 2.0)
+        fquad(mut m, f, fp(w, -hw2, th + 0.5, 0.0), fp(w, hw2, th + 0.5, 0.0), fp(w, hw2, th + 3.6, 0.0), fp(w, -hw2, th + 3.6, 0.0), inside, MAT_SPIRE)
+        ftri(mut m, f, fp(w, -hw2, th + 3.6, 0.0), fp(w, hw2, th + 3.6, 0.0), fp(w, 0.0, top, 0.0), inside, MAT_SPIRE)
+        fquad(mut m, f, fp(w, -hw2, th + 3.6, 0.0), fp(w, 0.0, top, 0.0), fp(w, 0.0, top, -2.2), fp(w, -hw2, th + 3.6, -2.2), inside, MAT_SPIRE)
+        fquad(mut m, f, fp(w, hw2, th + 3.6, 0.0), fp(w, 0.0, top, 0.0), fp(w, 0.0, top, -2.2), fp(w, hw2, th + 3.6, -2.2), inside, MAT_SPIRE)
+        fquad(mut m, f, fp(w, -hw2, th + 0.5, 0.0), fp(w, -hw2, th + 3.6, 0.0), fp(w, -hw2, th + 3.6, -2.2), fp(w, -hw2, th + 0.5, -2.2), fp(w, 0.0, th + 2.0, -1.0), MAT_SPIRE)
+        fquad(mut m, f, fp(w, hw2, th + 0.5, 0.0), fp(w, hw2, th + 3.6, 0.0), fp(w, hw2, th + 3.6, -2.2), fp(w, hw2, th + 0.5, -2.2), fp(w, 0.0, th + 2.0, -1.0), MAT_SPIRE)
+        farch(mut m, f, w, 0.0, th + 1.4, hw2 * 0.9, 3.0, 1.0, true, 0.06, MAT_LOUVER)
+    }
+    cross(mut m, f, tc, vc, 41.5, 1.2)
+}
+
+/// St. Thomas of Villanova Church. The twin-tower front faces -v, toward
+/// Lancaster Avenue (OSM way/837494917).
+pub fn emit_church(mut m: Mesh, pick: f32) {
+    let f = frame(0.0, 0.0, 13.56, pick)
+    let uc = -1.6
+    let hw = 9.0
+    let e = 11.5
+    let vf = -20.4
+    let vb = 14.5
+    fbox(mut m, f, uc - hw, vf, uc + hw, vb, -3.0, e, MAT_CHURCH, MAT_SLATE)
+    froof(mut m, f, uc - hw - 0.3, vf, uc + hw + 0.3, vb, e, 8.5, false, 0.0, MAT_SLATE, MAT_CHURCH)
+    // Transepts.
+    fbox(mut m, f, -14.6, 3.2, 14.6, 8.0, -3.0, e - 0.5, MAT_CHURCH, MAT_SLATE)
+    fbox(mut m, f, -10.3, 8.0, 14.6, 13.6, -3.0, e - 0.5, MAT_CHURCH, MAT_SLATE)
+    froof(mut m, f, -10.3, 3.0, 14.8, 13.8, e - 0.5, 5.8, true, 0.0, MAT_SLATE, MAT_CHURCH)
+    froof(mut m, f, -14.8, 3.0, -10.0, 8.2, e - 0.5, 3.0, true, 0.0, MAT_SLATE, MAT_CHURCH)
+    let east = face(14.6, 8.4, 3)
+    lancet(mut m, f, east, 0.0, 3.0, 3.6, 8.5, MAT_STAINED, MAT_LIME)
+    // Apse.
+    let n: u64 = 6
+    let mid = p3(uc, vb, 4.0)
+    for i in 0..n {
+        let a0 = 3.14159265 * i.to_f32() / n.to_f32()
+        let a1 = 3.14159265 * (i + 1).to_f32() / n.to_f32()
+        let au = uc + 8.4 * std.f32.cos(a0)
+        let av0 = vb + 8.0 * std.f32.sin(a0)
+        let bu = uc + 8.4 * std.f32.cos(a1)
+        let bv0 = vb + 8.0 * std.f32.sin(a1)
+        fwall(mut m, f, au, av0, bu, bv0, -3.0, e - 0.6, mid, MAT_CHURCH)
+        ftri(mut m, f, p3(au, av0, e - 0.6), p3(bu, bv0, e - 0.6), p3(uc, vb, e + 7.5), mid, MAT_SLATE)
+        let am = (a0 + a1) * 0.5
+        let w = Face { u: (au + bu) * 0.5, v: (av0 + bv0) * 0.5, du: -std.f32.sin(am), dv: std.f32.cos(am), nu: std.f32.cos(am), nv: std.f32.sin(am) }
+        lancet(mut m, f, w, 0.0, 3.5, 1.5, 5.5, MAT_STAINED, MAT_LIME)
+    }
+    // Nave bays and buttresses.
+    for i in 0..5 {
+        let v = -13.8 + i.to_f32() * 4.1
+        fblk(mut m, f, uc - hw - 1.0, v - 0.45, uc - hw, v + 0.45, -3.0, e - 1.5, MAT_CHURCH)
+        fblk(mut m, f, uc + hw, v - 0.45, uc + hw + 1.0, v + 0.45, -3.0, e - 1.5, MAT_CHURCH)
+        if i < 4 {
+            lancet(mut m, f, face(uc - hw, v + 2.05, 2), 0.0, 3.2, 1.8, 6.2, MAT_STAINED, MAT_LIME)
+            lancet(mut m, f, face(uc + hw, v + 2.05, 3), 0.0, 3.2, 1.8, 6.2, MAT_STAINED, MAT_LIME)
+        }
+    }
+    church_tower(mut m, f, uc - 7.9)
+    church_tower(mut m, f, uc + 7.9)
+
+    // Central bay and gable.
+    let g0 = uc - 4.6
+    let g1 = uc + 4.6
+    let gv0 = -21.0
+    let ge = 16.0
+    fbox(mut m, f, g0, gv0, g1, -16.0, -3.0, ge, MAT_CHURCH, MAT_SLATE)
+    froof(mut m, f, g0, gv0, g1, -10.0, ge, 8.0, false, 0.0, MAT_SLATE, MAT_CHURCH)
+    let w = face(uc, gv0, 0)
+    fgable(mut m, f, w, 0.0, ge, 9.2, 8.0, MAT_CHURCH, MAT_LIME)
+    fproj(mut m, f, w, -4.5, 4.5, 8.2, 8.7, 0.0, 0.25, MAT_LIME)
+    // Great tracery window.
+    farch(mut m, f, w, 0.0, 9.3, 4.9, 10.6, 4.2, true, 0.06, MAT_LIME)
+    farch(mut m, f, w, 0.0, 9.7, 4.0, 9.6, 3.6, true, 0.12, MAT_STAINED)
+    for i in 0..3 {
+        let s = -1.0 + i.to_f32()
+        frect(mut m, f, w, s - 0.09, s + 0.09, 9.7, 16.2, 0.18, MAT_LIME)
+    }
+    for i in 0..4 {
+        let s = -1.5 + i.to_f32()
+        fstrip(mut m, f, w, s - 0.5, 15.6, s, 16.5, 0.14, 0.18, MAT_LIME)
+        fstrip(mut m, f, w, s + 0.5, 15.6, s, 16.5, 0.14, 0.18, MAT_LIME)
+    }
+    frect(mut m, f, w, -2.0, 2.0, 12.8, 12.98, 0.18, MAT_LIME)
+    fdisk(mut m, f, w, 0.0, 17.3, 0.95, 0.18, MAT_LIME)
+    fdisk(mut m, f, w, 0.0, 17.3, 0.72, 0.24, MAT_STAINED)
+    // Trefoils flanking the window and in the gable.
+    for i in 0..2 {
+        let s = if i == 0 { -3.4 } else { 3.4 }
+        fdisk(mut m, f, w, s, 12.6, 0.75, 0.06, MAT_LIME)
+        for k in 0..3 {
+            let a = 1.5708 + k.to_f32() * 2.0944
+            fdisk(mut m, f, w, s + 0.27 * std.f32.cos(a), 12.6 + 0.27 * std.f32.sin(a), 0.27, 0.12, MAT_LOUVER)
+        }
+    }
+    fdisk(mut m, f, w, 0.0, 21.2, 0.7, 0.08, MAT_LIME)
+    fdisk(mut m, f, w, 0.0, 21.2, 0.48, 0.14, MAT_LOUVER)
+    // Bell-cote on the gable apex.
+    fblk(mut m, f, uc - 0.8, gv0 - 0.1, uc - 0.45, gv0 + 0.8, 23.0, 26.0, MAT_CHURCH)
+    fblk(mut m, f, uc + 0.45, gv0 - 0.1, uc + 0.8, gv0 + 0.8, 23.0, 26.0, MAT_CHURCH)
+    fcone(mut m, f, uc, gv0 + 0.35, 1.2, 0.0, 26.0, 28.6, 4, MAT_LIME)
+    cross(mut m, f, uc, gv0 + 0.35, 28.6, 0.6)
+    // Projecting gothic portal.
+    fproj(mut m, f, w, -2.9, 2.9, -3.0, 6.6, 0.0, 1.2, MAT_CHURCH)
+    let pw = face(uc, gv0 - 1.2, 0)
+    froof(mut m, f, uc - 2.9, gv0 - 1.2, uc + 2.9, gv0, 6.6, 3.0, false, 0.0, MAT_LIME, MAT_CHURCH)
+    fgable(mut m, f, pw, 0.0, 6.6, 5.8, 3.0, MAT_CHURCH, MAT_LIME)
+    farch(mut m, f, pw, 0.0, 0.6, 4.4, 7.0, 3.4, true, 0.06, MAT_LIME)
+    farch(mut m, f, pw, 0.0, 0.6, 3.6, 6.4, 3.0, true, 0.12, MAT_CHURCH)
+    farch(mut m, f, pw, 0.0, 0.6, 2.9, 5.8, 2.6, true, 0.18, MAT_WOOD)
+    frect(mut m, f, pw, -1.45, 1.45, 3.9, 4.1, 0.24, MAT_LIME)
+    frect(mut m, f, pw, -0.06, 0.06, 0.6, 3.9, 0.24, MAT_LOUVER)
+    // Entrance steps.
+    for i in 0..4 {
+        let k = i.to_f32()
+        fblk(mut m, f, uc - 4.5, gv0 - 1.6 - k * 0.45, uc + 4.5, gv0, -3.0, 0.6 - k * 0.16, MAT_LIME)
+    }
+    for i in 0..2 {
+        let tc = if i == 0 { uc - 7.9 } else { uc + 7.9 }
+        fblk(mut m, f, tc - 1.6, -22.8, tc + 1.6, -21.3, -3.0, 0.5, MAT_LIME)
+    }
+}
+
+// ---- Drosdick Hall -------------------------------------------------------
+
+/// Tall gothic bay with spandrel, as on the Drosdick gallery and side wing.
+priv fn dros_bay(mut m: Mesh, f: Fr, w: Face, s: f32, y: f32, wid: f32, h: f32) {
+    let head = wid * 0.55
+    farch(mut m, f, w, s, y - 0.35, wid + 0.8, h + 0.8, head + 0.4, true, 0.06, MAT_LIME)
+    farch(mut m, f, w, s, y, wid, h, head, true, 0.12, MAT_GLASS)
+    let k = wid * 0.5
+    frect(mut m, f, w, s - k, s + k, y + h * 0.36, y + h * 0.5, 0.18, MAT_PANEL)
+    frect(mut m, f, w, s - 0.05, s + 0.05, y, y + h - 0.2, 0.2, MAT_PANEL)
+    frect(mut m, f, w, s - k, s + k, y + h - head, y + h - head + 0.1, 0.2, MAT_PANEL)
+}
+
+priv fn dros_door(mut m: Mesh, f: Fr, w: Face, s: f32, y: f32, wid: f32) {
+    farch(mut m, f, w, s, y, wid + 1.2, 5.6, 1.6, true, 0.06, MAT_LIME)
+    farch(mut m, f, w, s, y, wid, 5.0, 1.2, true, 0.12, MAT_GLASS)
+    frect(mut m, f, w, s - wid * 0.5, s + wid * 0.5, y, y + 2.8, 0.18, MAT_WOOD)
+}
+
+/// Stacked windows separated by pale limestone panels.
+priv fn dros_stack(mut m: Mesh, f: Fr, w: Face, s: f32, y: f32, wid: f32) {
+    let k = wid * 0.5
+    frect(mut m, f, w, s - k - 0.25, s + k + 0.25, y - 0.25, y + 8.6, 0.06, MAT_LIME)
+    frect(mut m, f, w, s - k, s + k, y, y + 3.4, 0.12, MAT_GLASS)
+    frect(mut m, f, w, s - k, s + k, y + 5.0, y + 8.3, 0.12, MAT_GLASS)
+}
+
+priv fn dros_block(mut m: Mesh, f: Fr, u0: f32, v0: f32, u1: f32, v1: f32, h: f32, wall: f32, roof: f32) {
+    fbox(mut m, f, u0, v0, u1, v1, -5.0, h, wall, roof)
+    fband(mut m, f, u0, v0, u1, v1, h - 0.45, h + 0.05, 0.15, MAT_LIME)
+}
+
+/// Drosdick Hall (opened 2022 as CEER). +v is the northeast entrance front.
+pub fn emit_drosdick(mut m: Mesh, pick: f32) {
+    let f = frame(-204.56, -75.29, 58.34, pick)
+    let st = MAT_DARK
+    // Retained pale wing of the old building.
+    fbox(mut m, f, -50.0, -17.0, 4.0, 6.0, -5.0, 0.0, MAT_PALE, MAT_FLAT)
+    fbox(mut m, f, -50.0, -17.0, 4.0, 6.0, 0.0, 13.0, MAT_PALE + WIN, MAT_FLAT)
+    fband(mut m, f, -50.0, -17.0, 4.0, 6.0, 12.8, 13.6, 0.1, MAT_PALE)
+    fblk(mut m, f, -22.0, -8.0, -12.0, -2.0, 13.6, 16.0, MAT_HVAC)
+    // Core.
+    dros_block(mut m, f, -2.0, -28.0, 38.0, 4.0, 13.5, st, MAT_FLAT)
+    fblk(mut m, f, 20.0, -26.0, 36.0, -10.0, 13.5, 15.5, MAT_PALE)
+    fblk(mut m, f, 2.0, -27.0, 16.0, -16.0, 13.5, 17.0, MAT_HVAC)
+
+    // Tower with ribbed penthouse.
+    dros_block(mut m, f, 4.0, -8.0, 18.0, 10.0, 17.5, st, MAT_FLAT)
+    fblk(mut m, f, 5.0, -7.0, 17.0, 6.0, 17.5, 23.5, MAT_PALE)
+    for i in 0..7 {
+        let u = 5.0 + i.to_f32() * 2.0
+        fblk(mut m, f, u - 0.2, 5.9, u + 0.2, 6.25, 17.5, 23.5, MAT_LIME)
+        fblk(mut m, f, u - 0.2, -7.25, u + 0.2, -6.9, 17.5, 23.5, MAT_LIME)
+        let v = -7.0 + i.to_f32() * 2.166
+        fblk(mut m, f, 16.9, v - 0.2, 17.25, v + 0.2, 17.5, 23.5, MAT_LIME)
+        fblk(mut m, f, 4.75, v - 0.2, 5.1, v + 0.2, 17.5, 23.5, MAT_LIME)
+    }
+    fband(mut m, f, 5.0, -7.0, 17.0, 6.0, 23.3, 23.8, 0.35, MAT_LIME)
+    let tw = face(11.0, 10.0, 1)
+    farch(mut m, f, tw, 0.0, 12.8, 4.6, 4.0, 2.2, true, 0.06, MAT_LIME)
+    farch(mut m, f, tw, 0.0, 13.1, 3.8, 3.3, 1.9, true, 0.12, MAT_GLASS)
+    frect(mut m, f, tw, -0.08, 0.08, 13.1, 16.3, 0.18, MAT_PANEL)
+    fwin(mut m, f, tw, -4.8, 13.4, 1.1, 2.4, MAT_GLASS, MAT_LIME)
+    fwin(mut m, f, tw, 4.8, 13.4, 1.1, 2.4, MAT_GLASS, MAT_LIME)
+    fwin(mut m, f, face(18.0, 1.0, 3), 0.0, 14.4, 1.2, 2.2, MAT_GLASS, MAT_LIME)
+    dros_oriel(mut m, f, tw)
+
+    // Gallery of three arched bays, green roof above.
+    dros_block(mut m, f, 18.0, -6.0, 37.0, 8.0, 12.0, st, MAT_SEDUM)
+    fbox(mut m, f, 19.0, -8.0, 37.0, 2.5, 12.0, 15.0, MAT_PANEL, MAT_SLATE)
+    froof(mut m, f, 18.8, -8.3, 37.2, 2.8, 15.0, 3.6, true, 0.0, MAT_SLATE, st)
+    let cl = face(27.5, 2.5, 1)
+    for i in 0..6 {
+        frect(mut m, f, cl, -7.5 + i.to_f32() * 2.8, -5.9 + i.to_f32() * 2.8, 12.6, 14.5, 0.06, MAT_GLASS)
+    }
+    let gw = face(27.5, 8.0, 1)
+    for i in 0..3 {
+        dros_bay(mut m, f, gw, -5.4 + i.to_f32() * 5.4, 0.8, 3.6, 9.6)
+    }
+    for i in 0..4 {
+        let s = -8.1 + i.to_f32() * 5.4
+        fproj(mut m, f, gw, s - 0.45, s + 0.45, -5.0, 10.5, 0.0, 0.7, st)
+        fproj(mut m, f, gw, s - 0.5, s + 0.5, 10.5, 10.9, 0.0, 0.75, MAT_LIME)
+    }
+
+    // Long gabled wing.
+    dros_block(mut m, f, 37.0, -43.0, 52.0, 8.5, 15.5, st, MAT_SLATE)
+    froof(mut m, f, 36.8, -43.0, 52.2, 8.5, 15.5, 5.5, false, 0.0, MAT_SLATE, st)
+    let fw = face(44.5, 8.5, 1)
+    fgable(mut m, f, fw, 0.0, 15.5, 15.0, 5.5, st, MAT_LIME)
+    farch(mut m, f, fw, 0.0, 13.0, 5.0, 4.6, 2.6, true, 0.06, MAT_LIME)
+    farch(mut m, f, fw, 0.0, 13.3, 4.2, 3.9, 2.3, true, 0.12, MAT_GLASS)
+    frect(mut m, f, fw, -0.08, 0.08, 13.3, 17.0, 0.18, MAT_PANEL)
+    fwin(mut m, f, fw, -5.2, 13.4, 1.2, 2.4, MAT_GLASS, MAT_LIME)
+    fwin(mut m, f, fw, 5.2, 13.4, 1.2, 2.4, MAT_GLASS, MAT_LIME)
+    dros_oriel(mut m, f, fw)
+    fblk(mut m, f, 37.0, 8.0, 38.2, 9.2, -5.0, 16.5, st)
+    fblk(mut m, f, 50.8, 8.0, 52.0, 9.2, -5.0, 16.5, st)
+
+    // Side wing with buttressed bays.
+    dros_block(mut m, f, 51.5, -36.0, 54.0, 2.0, 13.0, st, MAT_FLAT)
+    let sw = face(54.0, -17.0, 3)
+    for i in 0..7 {
+        dros_bay(mut m, f, sw, -15.6 + i.to_f32() * 5.2, 3.4, 2.8, 8.0)
+        fwin(mut m, f, sw, -15.6 + i.to_f32() * 5.2 - 0.7, 0.5, 0.9, 1.6, MAT_GLASS, MAT_LIME)
+        fwin(mut m, f, sw, -15.6 + i.to_f32() * 5.2 + 0.7, 0.5, 0.9, 1.6, MAT_GLASS, MAT_LIME)
+    }
+    for i in 0..8 {
+        let s = -18.2 + i.to_f32() * 5.2
+        fproj(mut m, f, sw, s - 0.5, s + 0.5, -5.0, 12.0, 0.0, 0.9, st)
+        fproj(mut m, f, sw, s - 0.55, s + 0.55, 12.0, 12.4, 0.0, 0.95, MAT_LIME)
+    }
+    let cw = face(52.0, -17.0, 3)
+    for i in 0..7 {
+        let s = -15.6 + i.to_f32() * 5.2
+        frect(mut m, f, cw, s - 1.0, s + 1.0, 13.5, 15.0, 0.06, MAT_GLASS)
+    }
+
+    // Rear wing.
+    dros_block(mut m, f, -33.0, -43.0, 37.0, -27.0, 12.5, st, MAT_SLATE)
+    froof(mut m, f, -33.2, -43.2, 40.0, -26.8, 12.5, 5.0, true, 0.0, MAT_SLATE, st)
+    let rw = face(2.0, -43.0, 0)
+    for i in 0..11 {
+        let s = -30.0 + i.to_f32() * 6.0
+        if i == 5 {
+            dros_door(mut m, f, rw, s, 0.3, 2.6)
+            fwin(mut m, f, rw, s, 7.5, 2.0, 3.0, MAT_GLASS, MAT_LIME)
+        } else if i % 3 == 1 {
+            dros_stack(mut m, f, rw, s, 1.5, 1.8)
+        } else {
+            dros_bay(mut m, f, rw, s, 1.2, 3.4, 9.4)
+        }
+    }
+    // Rear end pavilion with copper roof and crenellated corner.
+    dros_block(mut m, f, -34.0, -44.5, -22.0, -26.0, 15.5, st, MAT_FLAT)
+    froof(mut m, f, -33.5, -44.0, -22.5, -26.5, 15.5, 3.0, false, 4.0, MAT_COPPER, st)
+    let pw = face(-28.0, -44.5, 0)
+    dros_door(mut m, f, pw, 0.0, 0.3, 3.0)
+    for i in 0..2 {
+        let s = if i == 0 { -1.6 } else { 1.6 }
+        fwin(mut m, f, pw, s, 7.2, 1.8, 3.0, MAT_GLASS, MAT_LIME)
+        fwin(mut m, f, pw, s, 11.6, 1.8, 2.4, MAT_GLASS, MAT_LIME)
+    }
+    dros_block(mut m, f, 42.0, -45.0, 53.0, -35.0, 18.5, st, MAT_FLAT)
+    for i in 0..5 {
+        let u = 42.0 + i.to_f32() * 2.45
+        fblk(mut m, f, u, -45.1, u + 1.2, -44.3, 18.5, 19.6, st)
+        let v = -45.0 + i.to_f32() * 2.2
+        fblk(mut m, f, 52.3, v, 53.1, v + 1.2, 18.5, 19.6, st)
+    }
+    let ew = face(47.5, -45.0, 0)
+    dros_bay(mut m, f, ew, -2.2, 8.0, 2.6, 7.5)
+    dros_bay(mut m, f, ew, 2.2, 8.0, 2.6, 7.5)
+    dros_door(mut m, f, ew, 0.0, 0.3, 2.8)
+    let sw2 = face(53.0, -40.0, 3)
+    dros_bay(mut m, f, sw2, 0.0, 4.0, 3.2, 10.0)
+    // Chimneys.
+    fblk(mut m, f, 43.5, -20.0, 45.5, -18.0, 18.0, 24.0, st)
+    fband(mut m, f, 43.5, -20.0, 45.5, -18.0, 23.6, 24.2, 0.2, MAT_LIME)
+    fblk(mut m, f, 10.0, -36.0, 12.0, -34.0, 15.0, 20.5, st)
+    fband(mut m, f, 10.0, -36.0, 12.0, -34.0, 20.1, 20.7, 0.2, MAT_LIME)
+    // Connector to the retained wing.
+    fbox(mut m, f, -33.0, -27.0, -2.0, -17.0, -5.0, 0.0, st, MAT_FLAT)
+    fbox(mut m, f, -33.0, -27.0, -2.0, -17.0, 0.0, 11.0, st + WIN, MAT_FLAT)
+}
+
+priv fn dros_oriel(mut m: Mesh, f: Fr, w: Face) {
+    fproj(mut m, f, w, -3.6, 3.6, -5.0, 11.8, 0.0, 1.6, MAT_DARK)
+    fproj(mut m, f, w, -3.75, 3.75, 11.5, 12.1, 0.0, 1.75, MAT_LIME)
+    let o = fp(w, 0.0, 0.0, 1.6)
+    let ow = Face { u: o.u, v: o.v, ..w }
+    dros_door(mut m, f, ow, 0.0, 0.4, 2.6)
+    for i in 0..3 {
+        fwin(mut m, f, ow, -2.1 + i.to_f32() * 2.1, 7.0, 1.5, 3.6, MAT_GLASS, MAT_LIME)
+    }
+    dros_stack(mut m, f, w, -5.3, 1.6, 1.3)
+    dros_stack(mut m, f, w, 5.3, 1.6, 1.3)
+}
+
+// ---- Vic Maggitti Hall ---------------------------------------------------
+
+priv fn mag_block(mut m: Mesh, f: Fr, u0: f32, v0: f32, u1: f32, v1: f32, h: f32) {
+    fbox(mut m, f, u0, v0, u1, v1, -6.0, 0.0, MAT_DARK, MAT_FLAT)
+    fbox(mut m, f, u0, v0, u1, v1, 0.0, h, MAT_DARK + WIN, MAT_FLAT)
+    fband(mut m, f, u0, v0, u1, v1, h - 0.5, h + 0.6, 0.15, MAT_DARK)
+    fband(mut m, f, u0, v0, u1, v1, h + 0.5, h + 0.8, 0.25, MAT_LIME)
+}
+
+/// Vic Maggitti Hall (OSM way/1573493170). Front at v = 0 faces the Riley Ellipse.
+pub fn emit_maggitti(mut m: Mesh, pick: f32) {
+    let f = frame(215.9, -57.6, 35.5, pick)
+    let st = MAT_DARK
+    mag_block(mut m, f, -16.5, 20.9, 75.5, 42.4, 17.0)
+    mag_block(mut m, f, 0.0, 0.0, 55.3, 21.5, 18.0)
+    // Ribbed penthouse.
+    fblk(mut m, f, 16.0, 10.0, 44.0, 30.0, 18.0, 23.5, MAT_PALE)
+    for i in 0..15 {
+        let u = 16.0 + i.to_f32() * 2.0
+        fblk(mut m, f, u - 0.25, 9.7, u + 0.25, 30.3, 18.0, 23.6, MAT_LIME)
+    }
+    fband(mut m, f, 16.0, 10.0, 44.0, 30.0, 23.4, 24.0, 0.4, MAT_LIME)
+    // Pinnacled tower at the left of the front.
+    let t0 = 2.0
+    let t1 = 14.0
+    let tv0 = -3.0
+    let tv1 = 9.0
+    let th = 28.0
+    fbox(mut m, f, t0, tv0, t1, tv1, -6.0, th, st, MAT_FLAT)
+    fband(mut m, f, t0, tv0, t1, tv1, th - 0.6, th + 0.4, 0.3, MAT_LIME)
+    fband(mut m, f, t0, tv0, t1, tv1, 12.0, 12.5, 0.2, MAT_LIME)
+    for i in 0..4 {
+        let cu = if i % 2 == 0 { t0 } else { t1 }
+        let cv = if i < 2 { tv0 } else { tv1 }
+        fblk(mut m, f, cu - 0.9, cv - 0.9, cu + 0.9, cv + 0.9, -6.0, th + 2.0, st)
+        fband(mut m, f, cu - 0.9, cv - 0.9, cu + 0.9, cv + 0.9, th + 1.8, th + 2.3, 0.15, MAT_LIME)
+        fcone(mut m, f, cu, cv, 1.2, 0.0, th + 2.3, th + 7.5, 8, MAT_LIME)
+    }
+    for i in 1..6 {
+        let u = t0 + i.to_f32() * 2.0
+        fblk(mut m, f, u - 0.4, tv0 - 0.1, u + 0.4, tv0 + 0.5, th, th + 1.6, MAT_LIME)
+        let v = tv0 + i.to_f32() * 2.0
+        fblk(mut m, f, t0 - 0.1, v - 0.4, t0 + 0.5, v + 0.4, th, th + 1.6, MAT_LIME)
+    }
+    for side in 0..4 {
+        let w = if side == 0 { face(8.0, tv0, 0) } else if side == 1 { face(8.0, tv1, 1) } else if side == 2 { face(t0, 3.0, 2) } else { face(t1, 3.0, 3) }
+        for k in 0..2 {
+            let s = if k == 0 { -2.2 } else { 2.2 }
+            lancet(mut m, f, w, s, 14.0, 2.4, 11.5, MAT_GLASS, MAT_LIME)
+            frect(mut m, f, w, s - 0.08, s + 0.08, 14.0, 25.0, 0.18, MAT_LIME)
+            frect(mut m, f, w, s - 1.2, s + 1.2, 19.0, 19.2, 0.18, MAT_LIME)
+        }
+        fstrip(mut m, f, w, -5.2, 23.5, -4.4, 25.5, 0.35, 0.1, MAT_LIME)
+        fstrip(mut m, f, w, -4.4, 25.5, -3.8, 23.5, 0.35, 0.1, MAT_LIME)
+        fstrip(mut m, f, w, 5.2, 23.5, 4.4, 25.5, 0.35, 0.1, MAT_LIME)
+        fstrip(mut m, f, w, 4.4, 25.5, 3.8, 23.5, 0.35, 0.1, MAT_LIME)
+    }
+    dros_door(mut m, f, face(8.0, tv0, 0), 0.0, 0.3, 3.2)
+    // Entrance hall with the wide pointed window.
+    fbox(mut m, f, 20.0, -2.0, 40.0, 10.0, -6.0, 17.0, st, MAT_SLATE)
+    froof(mut m, f, 20.0, -2.0, 40.0, 10.0, 17.0, 5.0, false, 0.0, MAT_SLATE, st)
+    let w = face(30.0, -2.0, 0)
+    fgable(mut m, f, w, 0.0, 17.0, 20.0, 5.0, st, MAT_LIME)
+    farch(mut m, f, w, 0.0, 0.0, 13.6, 16.6, 6.0, true, 0.06, MAT_LIME)
+    farch(mut m, f, w, 0.0, 0.3, 12.0, 15.4, 5.4, true, 0.12, MAT_GLASS)
+    for i in 1..8 {
+        let s = -6.0 + i.to_f32() * 1.5
+        let t = 1.0 - std.f32.abs(s) / 6.0
+        frect(mut m, f, w, s - 0.07, s + 0.07, 0.3, 10.3 + 5.0 * std.f32.sqrt(t), 0.18, MAT_PANEL)
+    }
+    for i in 1..5 {
+        let y = i.to_f32() * 2.6
+        frect(mut m, f, w, -6.0, 6.0, y, y + 0.14, 0.18, MAT_PANEL)
+    }
+    for i in 0..2 {
+        let u = if i == 0 { 20.0 } else { 40.0 }
+        fblk(mut m, f, u - 1.0, -3.0, u + 1.0, -1.0, -6.0, 19.0, st)
+        fcone(mut m, f, u, -2.0, 1.3, 0.0, 19.0, 23.0, 4, MAT_LIME)
+    }
+    // Dormers on the right wing.
+    for i in 0..3 {
+        let u = 43.0 + i.to_f32() * 4.5
+        fblk(mut m, f, u - 1.3, 0.5, u + 1.3, 4.0, 18.5, 20.5, st)
+        froof(mut m, f, u - 1.4, 0.4, u + 1.4, 4.0, 20.5, 1.4, false, 0.0, MAT_SLATE, st)
+        frect(mut m, f, face(u, 0.5, 0), -0.7, 0.7, 19.0, 20.3, 0.06, MAT_GLASS)
+    }
+}
+
+// ---- Stadium, Oreo and small landmarks -----------------------------------
+
+priv fn stand(mut m: Mesh, f: Fr, u0: f32, u1: f32, v0: f32, dir: f32, rows: u64) {
+    for i in 0..rows {
+        let a = v0 + dir * i.to_f32() * 1.6
+        let b = a + dir * 1.6
+        fbox(mut m, f, u0, std.num.min(a, b), u1, std.num.max(a, b), -4.0, 1.2 + i.to_f32() * 0.85, MAT_CONCRETE, MAT_SEATS)
+    }
+}
+
+/// Villanova Stadium: stands along both sidelines of the mapped field.
+pub fn emit_stadium(mut m: Mesh, pick: f32) {
+    let f = frame(564.05, 334.53, 42.73, pick)
+    stand(mut m, f, -62.0, 62.0, 40.0, 1.0, 12)
+    stand(mut m, f, -62.0, 40.0, -40.0, -1.0, 10)
+    fbox(mut m, f, -22.0, -60.0, 6.0, -54.0, -4.0, 9.5, MAT_CONCRETE, MAT_FLAT)
+    fbox(mut m, f, -22.0, -60.0, 6.0, -54.0, 9.5, 13.5, MAT_GLASS, MAT_FLAT)
+    fband(mut m, f, -22.0, -60.0, 6.0, -54.0, 13.5, 14.3, 0.5, MAT_SEATS)
+    // Goal posts.
+    for i in 0..2 {
+        let u = if i == 0 { -55.5 } else { 55.5 }
+        fblk(mut m, f, u - 0.12, -0.12, u + 0.12, 0.12, -2.0, 3.0, MAT_GOLD)
+        fblk(mut m, f, u - 0.1, -2.8, u + 0.1, 2.8, 3.0, 3.2, MAT_GOLD)
+        fblk(mut m, f, u - 0.08, -2.9, u + 0.08, -2.74, 3.0, 9.0, MAT_GOLD)
+        fblk(mut m, f, u - 0.08, 2.74, u + 0.08, 2.9, 3.0, 9.0, MAT_GOLD)
+    }
+}
+
+/// Distance from (hs, hy) along (ds, dy) to the outline of a disk centred at
+/// (cs, cy) with radius r, clipped to s >= left and y >= bottom.
+priv fn oreo_reach(hs: f32, hy: f32, ds: f32, dy: f32, cs: f32, cy: f32, r: f32, left: f32, bottom: f32) -> f32 {
+    let ox = hs - cs
+    let oy = hy - cy
+    let b = ox * ds + oy * dy
+    let t = -b + std.f32.sqrt(std.num.max(b * b - (ox * ox + oy * oy - r * r), 0.0))
+    if ds < -1.0e-5 {
+        t = std.num.min(t, (left - hs) / ds)
+    }
+    if dy < -1.0e-5 {
+        t = std.num.min(t, (bottom - hy) / dy)
+    }
+    t
+}
+
+/// Extruded slab in a facade plane, optionally pierced by a round hole.
+priv fn oreo_slab(mut m: Mesh, f: Fr, w: Face, cs: f32, cy: f32, r: f32, left: f32, bottom: f32, hs: f32, hy: f32, hr: f32, thick: f32, mat: f32) {
+    let n: u64 = 56
+    let o = thick * 0.5
+    for i in 0..n {
+        let a0 = i.to_f32() / n.to_f32() * 6.2831853
+        let a1 = a0 + 6.2831853 / n.to_f32()
+        let c0 = std.f32.cos(a0)
+        let s0 = std.f32.sin(a0)
+        let c1 = std.f32.cos(a1)
+        let s1 = std.f32.sin(a1)
+        let t0 = oreo_reach(hs, hy, c0, s0, cs, cy, r, left, bottom)
+        let t1 = oreo_reach(hs, hy, c1, s1, cs, cy, r, left, bottom)
+        let e0s = hs + c0 * t0
+        let e0y = hy + s0 * t0
+        let e1s = hs + c1 * t1
+        let e1y = hy + s1 * t1
+        let i0s = hs + c0 * hr
+        let i0y = hy + s0 * hr
+        let i1s = hs + c1 * hr
+        let i1y = hy + s1 * hr
+        for k in 0..2 {
+            let z = if k == 0 { o } else { -o }
+            let inside = fp(w, hs, hy, 0.0)
+            if hr > 0.0 {
+                fquad(mut m, f, fp(w, i0s, i0y, z), fp(w, e0s, e0y, z), fp(w, e1s, e1y, z), fp(w, i1s, i1y, z), inside, mat)
+            } else {
+                ftri(mut m, f, fp(w, hs, hy, z), fp(w, e0s, e0y, z), fp(w, e1s, e1y, z), inside, mat)
+            }
+        }
+        fquad(mut m, f, fp(w, e0s, e0y, o), fp(w, e1s, e1y, o), fp(w, e1s, e1y, -o), fp(w, e0s, e0y, -o), fp(w, hs, hy, 0.0), mat)
+        if hr > 0.0 {
+            fquad(mut m, f, fp(w, i0s, i0y, o), fp(w, i1s, i1y, o), fp(w, i1s, i1y, -o), fp(w, i0s, i0y, -o), fp(w, e0s, e0y, 0.0), mat)
+        }
+    }
+}
+
+/// Awakening ("the Oreo"), OSM node/4270283746: a 12 ft black marble disk
+/// with two openings and three white travertine pylons on a dark plinth.
+pub fn emit_oreo(mut m: Mesh, cx: f32, cz: f32) {
+    let f = frame(cx, cz, 0.0, 0.0)
+    fblk(mut m, f, -2.8, -1.8, 2.8, 1.6, -2.0, 0.45, MAT_GRANITE)
+    let disk = face(0.2, 0.5, 0)
+    oreo_slab(mut m, f, disk, 0.0, 2.2, 1.85, -9.0, 0.45, 0.75, 2.75, 0.36, 0.4, MAT_MARBLE)
+    // Second opening, on the side hidden behind the front pylons.
+    fdisk(mut m, f, disk, -0.8, 2.6, 0.34, -0.22, MAT_LOUVER)
+    let mid = face(-0.55, -0.25, 0)
+    oreo_slab(mut m, f, mid, 0.0, 1.95, 1.5, 0.0, 0.45, 0.4, 1.9, 0.0, 0.36, MAT_TRAVERTINE)
+    let front = face(-1.75, -0.95, 0)
+    oreo_slab(mut m, f, front, 0.0, 1.85, 1.45, 0.0, 0.45, 0.55, 2.35, 0.3, 0.36, MAT_TRAVERTINE)
+    let back = Face { u: -0.6, v: 1.15, du: -1.0, dv: 0.0, nu: 0.0, nv: 1.0 }
+    oreo_slab(mut m, f, back, 0.0, 1.9, 1.45, 0.0, 0.45, 0.4, 1.9, 0.0, 0.36, MAT_TRAVERTINE)
+}
+
+/// Flagpole in front of John Barry Hall.
+pub fn emit_flagpole(mut m: Mesh, x: f32, z: f32) {
+    let f = frame(x, z, 0.0, 0.0)
+    fcone(mut m, f, 0.0, 0.0, 0.12, 0.07, -2.0, 14.0, 6, MAT_METAL)
+    fcone(mut m, f, 0.0, 0.0, 0.6, 0.5, -2.0, 0.5, 8, MAT_LIME)
+    let w = face(0.1, 0.0, 0)
+    frect(mut m, f, w, 0.0, 3.0, 11.9, 13.8, 0.0, MAT_FLAG)
+}
+
+/// Fountain mapped as OSM way/443469131.
+pub fn emit_fountain(mut m: Mesh, x: f32, z: f32) {
+    let f = frame(x, z, 0.0, 0.0)
+    fcone(mut m, f, 0.0, 0.0, 2.9, 2.9, -2.0, 0.6, 16, MAT_LIME)
+    fcone(mut m, f, 0.0, 0.0, 2.55, 2.55, 0.6, 0.63, 16, MAT_WATER)
+    fcone(mut m, f, 0.0, 0.0, 0.4, 0.3, 0.6, 1.6, 8, MAT_LIME)
+    fcone(mut m, f, 0.0, 0.0, 0.4, 1.1, 1.5, 1.9, 12, MAT_LIME)
+}

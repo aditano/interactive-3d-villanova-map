@@ -35,6 +35,23 @@ pub struct Building {
     pub inside: str = ""
     @std.Json(omit_empty)
     pub sources: Vec<str> = []
+    /// `[terrain height the building stands on, skirt depth below it]`.
+    @std.Json(omit_empty)
+    pub ground: Vec<f32> = []
+    /// Oriented rectangles `[cx, cz, ux, uz, half_len, half_wid, ...]`.
+    @std.Json(omit_empty)
+    pub roofs: Vec<f32> = []
+    @std.Json(omit_empty)
+    pub units: Vec<f32> = []
+}
+
+/// Ground surface baked by scripts/bake_geometry.py.
+@derive(std.Json, Eq, Show)
+pub struct Surface {
+    pub kind: str
+    pub footprint: Vec<Pt2>
+    @std.Json(omit_empty)
+    pub rect: Vec<f32> = []
 }
 
 @derive(std.Json, Eq, Show)
@@ -133,6 +150,11 @@ pub struct Campus {
     pub stadium: Stadium
     pub landmarks: Vec<Landmark>
     pub graph: GraphData
+    @std.Json(omit_empty)
+    pub surfaces: Vec<Surface> = []
+    /// OSM ids of brick-paved paths.
+    @std.Json(omit_empty)
+    pub brick_paths: Vec<u32> = []
 }
 
 pub fn load_campus_text(text: str) -> Campus fails { std.json.Bad } {
