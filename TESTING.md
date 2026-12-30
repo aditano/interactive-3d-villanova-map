@@ -1,13 +1,13 @@
 # Villanova map — cross-device testing
 
-- **Commit tested:** `02e28716ff899fe2f7fb26364673dd2d742b71ef` (`02e2871`)
+- **Commit tested:** `87685b3008dec769013099c4ebe097fe1462c56e` (`87685b3`)
 - **Base URL:** `http://127.0.0.1:8790/interactive-3d-villanova-map/`
-- **Date:** 2026-12-30T01:42:11.199Z
+- **Date:** 2026-12-30T02:55:13.994Z
 - **Harness:** `scripts/cross_device_test.mjs` (Playwright Chromium / Firefox / WebKit)
 
 ## Summary
 
-Checks: **301 passed**, **22 failed** across 11 device/engine configurations.
+Checks: **303 passed**, **20 failed** across 11 device/engine configurations.
 
 Headless software rendering FPS/load times are **not representative** of real GPU devices.
 
@@ -17,7 +17,7 @@ Headless software rendering FPS/load times are **not representative** of real GP
 | --- | --- | --- | --- | --- | --- |
 | desktop-1440x900 | chromium | 1440x900 | load-no-console-errors | PASS |  |
 | desktop-1440x900 | chromium | 1440x900 | load-no-failed-requests | PASS |  |
-| desktop-1440x900 | chromium | 1440x900 | webgl-nonblank | PASS | {"ok":true,"via":"readPixels","nonzero":4096,"avg":51.36669921875,"w":64,"h":64} |
+| desktop-1440x900 | chromium | 1440x900 | webgl-nonblank | PASS | {"ok":true,"via":"readPixels","nonzero":4096,"avg":87.20320638020833,"w":64,"h":64} |
 | desktop-1440x900 | chromium | 1440x900 | orbit-mouse-drag | PASS | viewProj changed |
 | desktop-1440x900 | chromium | 1440x900 | pan-shift-drag | PASS | viewProj changed |
 | desktop-1440x900 | chromium | 1440x900 | zoom-wheel | PASS | viewProj changed |
@@ -46,7 +46,7 @@ Headless software rendering FPS/load times are **not representative** of real GP
 | desktop-1440x900 | chromium | 1440x900 | random-routes | PASS | ok=3 fail=0 |
 | desktop-1440x900 | webkit | 1440x900 | load-no-console-errors | PASS |  |
 | desktop-1440x900 | webkit | 1440x900 | load-no-failed-requests | PASS |  |
-| desktop-1440x900 | webkit | 1440x900 | webgl-nonblank | PASS | {"ok":true,"via":"readPixels","nonzero":4096,"avg":48.363525390625,"w":64,"h":64} |
+| desktop-1440x900 | webkit | 1440x900 | webgl-nonblank | PASS | {"ok":true,"via":"readPixels","nonzero":4096,"avg":97.84920247395833,"w":64,"h":64} |
 | desktop-1440x900 | webkit | 1440x900 | orbit-mouse-drag | PASS | viewProj changed |
 | desktop-1440x900 | webkit | 1440x900 | pan-shift-drag | PASS | viewProj changed |
 | desktop-1440x900 | webkit | 1440x900 | zoom-wheel | FAIL | viewProj unchanged |
@@ -75,7 +75,7 @@ Headless software rendering FPS/load times are **not representative** of real GP
 | desktop-1440x900 | webkit | 1440x900 | random-routes | PASS | ok=3 fail=0 |
 | desktop-1440x900 | firefox | 1440x900 | load-no-console-errors | PASS |  |
 | desktop-1440x900 | firefox | 1440x900 | load-no-failed-requests | PASS |  |
-| desktop-1440x900 | firefox | 1440x900 | webgl-nonblank | PASS | {"ok":true,"via":"readPixels","nonzero":4096,"avg":51.94189453125,"w":64,"h":64} |
+| desktop-1440x900 | firefox | 1440x900 | webgl-nonblank | PASS | {"ok":true,"via":"readPixels","nonzero":4096,"avg":87.17146809895833,"w":64,"h":64} |
 | desktop-1440x900 | firefox | 1440x900 | orbit-mouse-drag | PASS | viewProj changed |
 | desktop-1440x900 | firefox | 1440x900 | pan-shift-drag | PASS | viewProj changed |
 | desktop-1440x900 | firefox | 1440x900 | zoom-wheel | FAIL | viewProj unchanged |
@@ -104,9 +104,9 @@ Headless software rendering FPS/load times are **not representative** of real GP
 | desktop-1440x900 | firefox | 1440x900 | random-routes | PASS | ok=3 fail=0 |
 | iPhone SE | webkit | 320x568 (portrait) | load-no-console-errors | PASS |  |
 | iPhone SE | webkit | 320x568 (portrait) | load-no-failed-requests | PASS |  |
-| iPhone SE | webkit | 320x568 (portrait) | webgl-nonblank | PASS | {"ok":true,"via":"readPixels","nonzero":4096,"avg":48.190348307291664,"w":64,"h":64} |
+| iPhone SE | webkit | 320x568 (portrait) | webgl-nonblank | PASS | {"ok":true,"via":"readPixels","nonzero":4096,"avg":97.93408203125,"w":64,"h":64} |
 | iPhone SE | webkit | 320x568 (portrait) | panel-sections-no-overlap | PASS | sections=3 |
-| iPhone SE | webkit | 320x568 (portrait) | selected-in-clear-map | PASS | xy=(159,150) clearBottom=296 phone=true |
+| iPhone SE | webkit | 320x568 (portrait) | selected-in-clear-map | PASS | xy=(159,148) clearBottom=291 phone=true |
 | iPhone SE | webkit | 320x568 (portrait) | touch-one-finger-drag | PASS | viewProj changed |
 | iPhone SE | webkit | 320x568 (portrait) | touch-pinch-zoom | PASS | viewProj changed |
 | iPhone SE | webkit | 320x568 (portrait) | touch-two-finger-pan | PASS | viewProj changed |
@@ -130,10 +130,10 @@ Headless software rendering FPS/load times are **not representative** of real GP
 | iPhone SE | webkit | 320x568 (portrait) | details-first-after-select | PASS | first=details |
 | iPhone SE | webkit | 320x568 (portrait) | controls-reachable-route | PASS | route |
 | iPhone SE | webkit | 320x568 (portrait) | random-routes | PASS | ok=5 fail=0 |
-| iPhone SE | webkit | 320x568 (portrait) | orientation-rotate-still-renders | PASS | {"ok":true,"via":"readPixels","nonzero":4096,"avg":48.503336588541664,"w":64,"h":64} |
+| iPhone SE | webkit | 320x568 (portrait) | orientation-rotate-still-renders | PASS | {"ok":true,"via":"readPixels","nonzero":4096,"avg":97.71915690104167,"w":64,"h":64} |
 | iPhone SE | webkit | 568x320 (landscape) | load-no-console-errors | PASS |  |
 | iPhone SE | webkit | 568x320 (landscape) | load-no-failed-requests | PASS |  |
-| iPhone SE | webkit | 568x320 (landscape) | webgl-nonblank | PASS | {"ok":true,"via":"readPixels","nonzero":4096,"avg":48.699137369791664,"w":64,"h":64} |
+| iPhone SE | webkit | 568x320 (landscape) | webgl-nonblank | PASS | {"ok":true,"via":"readPixels","nonzero":4096,"avg":97.94905598958333,"w":64,"h":64} |
 | iPhone SE | webkit | 568x320 (landscape) | panel-sections-no-overlap | PASS | sections=3 |
 | iPhone SE | webkit | 568x320 (landscape) | selected-in-clear-map | PASS | xy=(283,62) clearBottom=140 phone=true |
 | iPhone SE | webkit | 568x320 (landscape) | touch-one-finger-drag | PASS | viewProj changed |
@@ -160,13 +160,13 @@ Headless software rendering FPS/load times are **not representative** of real GP
 | iPhone SE | webkit | 568x320 (landscape) | controls-reachable-selected | PASS | selected |
 | iPhone SE | webkit | 568x320 (landscape) | details-first-after-select | PASS | first=details |
 | iPhone SE | webkit | 568x320 (landscape) | controls-reachable-route | PASS | route |
-| iPhone SE | webkit | 568x320 (landscape) | orientation-rotate-still-renders | PASS | {"ok":true,"via":"readPixels","nonzero":4096,"avg":51.697998046875,"w":64,"h":64} |
+| iPhone SE | webkit | 568x320 (landscape) | orientation-rotate-still-renders | PASS | {"ok":true,"via":"readPixels","nonzero":4096,"avg":97.94791666666667,"w":64,"h":64} |
 | iPhone 15 | webkit | 393x659 (portrait) | load-no-console-errors | PASS |  |
 | iPhone 15 | webkit | 393x659 (portrait) | load-no-failed-requests | PASS |  |
-| iPhone 15 | webkit | 393x659 (portrait) | webgl-nonblank | PASS | {"ok":true,"via":"readPixels","nonzero":4096,"avg":48.118815104166664,"w":64,"h":64} |
+| iPhone 15 | webkit | 393x659 (portrait) | webgl-nonblank | PASS | {"ok":true,"via":"readPixels","nonzero":4096,"avg":97.75276692708333,"w":64,"h":64} |
 | iPhone 15 | webkit | 393x659 (portrait) | panel-sections-no-overlap | PASS | sections=3 |
 | iPhone 15 | webkit | 393x659 (portrait) | selected-in-clear-map | PASS | xy=(195,168) clearBottom=344 phone=true |
-| iPhone 15 | webkit | 393x659 (portrait) | touch-one-finger-drag | FAIL | viewProj unchanged |
+| iPhone 15 | webkit | 393x659 (portrait) | touch-one-finger-drag | PASS | viewProj changed |
 | iPhone 15 | webkit | 393x659 (portrait) | touch-pinch-zoom | FAIL | viewProj unchanged |
 | iPhone 15 | webkit | 393x659 (portrait) | touch-two-finger-pan | PASS | viewProj changed |
 | iPhone 15 | webkit | 393x659 (portrait) | touch-tap-selects-building | PASS | after-scene="St. Thomas of Villanova Church" list="St. Thomas of Villanova Church" |
@@ -189,10 +189,10 @@ Headless software rendering FPS/load times are **not representative** of real GP
 | iPhone 15 | webkit | 393x659 (portrait) | details-first-after-select | PASS | first=details |
 | iPhone 15 | webkit | 393x659 (portrait) | controls-reachable-route | PASS | route |
 | iPhone 15 | webkit | 393x659 (portrait) | random-routes | PASS | ok=5 fail=0 |
-| iPhone 15 | webkit | 393x659 (portrait) | orientation-rotate-still-renders | PASS | {"ok":true,"via":"readPixels","nonzero":4096,"avg":48.389973958333336,"w":64,"h":64} |
+| iPhone 15 | webkit | 393x659 (portrait) | orientation-rotate-still-renders | PASS | {"ok":true,"via":"readPixels","nonzero":4096,"avg":98.19783528645833,"w":64,"h":64} |
 | iPhone 15 | webkit | 659x393 (landscape) | load-no-console-errors | PASS |  |
 | iPhone 15 | webkit | 659x393 (landscape) | load-no-failed-requests | PASS |  |
-| iPhone 15 | webkit | 659x393 (landscape) | webgl-nonblank | PASS | {"ok":true,"via":"readPixels","nonzero":4096,"avg":48.319986979166664,"w":64,"h":64} |
+| iPhone 15 | webkit | 659x393 (landscape) | webgl-nonblank | PASS | {"ok":true,"via":"readPixels","nonzero":4096,"avg":97.97900390625,"w":64,"h":64} |
 | iPhone 15 | webkit | 659x393 (landscape) | panel-sections-no-overlap | PASS | sections=3 |
 | iPhone 15 | webkit | 659x393 (landscape) | selected-in-clear-map | PASS | xy=(328,72) clearBottom=164 phone=true |
 | iPhone 15 | webkit | 659x393 (landscape) | touch-one-finger-drag | PASS | viewProj changed |
@@ -219,13 +219,13 @@ Headless software rendering FPS/load times are **not representative** of real GP
 | iPhone 15 | webkit | 659x393 (landscape) | controls-reachable-selected | PASS | selected |
 | iPhone 15 | webkit | 659x393 (landscape) | details-first-after-select | PASS | first=details |
 | iPhone 15 | webkit | 659x393 (landscape) | controls-reachable-route | PASS | route |
-| iPhone 15 | webkit | 659x393 (landscape) | orientation-rotate-still-renders | PASS | {"ok":true,"via":"readPixels","nonzero":4096,"avg":50.907470703125,"w":64,"h":64} |
+| iPhone 15 | webkit | 659x393 (landscape) | orientation-rotate-still-renders | PASS | {"ok":true,"via":"readPixels","nonzero":4096,"avg":98.04752604166667,"w":64,"h":64} |
 | iPad (gen 7) | webkit | 810x1080 (portrait) | load-no-console-errors | PASS |  |
 | iPad (gen 7) | webkit | 810x1080 (portrait) | load-no-failed-requests | PASS |  |
-| iPad (gen 7) | webkit | 810x1080 (portrait) | webgl-nonblank | PASS | {"ok":true,"via":"readPixels","nonzero":4096,"avg":47.859537760416664,"w":64,"h":64} |
+| iPad (gen 7) | webkit | 810x1080 (portrait) | webgl-nonblank | PASS | {"ok":true,"via":"readPixels","nonzero":4096,"avg":97.32731119791667,"w":64,"h":64} |
 | iPad (gen 7) | webkit | 810x1080 (portrait) | panel-sections-no-overlap | PASS | sections=3 |
 | iPad (gen 7) | webkit | 810x1080 (portrait) | selected-in-clear-map | PASS | xy=(404,253) clearBottom=563 phone=true |
-| iPad (gen 7) | webkit | 810x1080 (portrait) | touch-one-finger-drag | FAIL | viewProj unchanged |
+| iPad (gen 7) | webkit | 810x1080 (portrait) | touch-one-finger-drag | PASS | viewProj changed |
 | iPad (gen 7) | webkit | 810x1080 (portrait) | touch-pinch-zoom | FAIL | viewProj unchanged |
 | iPad (gen 7) | webkit | 810x1080 (portrait) | touch-two-finger-pan | PASS | viewProj changed |
 | iPad (gen 7) | webkit | 810x1080 (portrait) | touch-tap-selects-building | PASS | after-scene="St. Thomas of Villanova Church" list="St. Thomas of Villanova Church" |
@@ -248,15 +248,15 @@ Headless software rendering FPS/load times are **not representative** of real GP
 | iPad (gen 7) | webkit | 810x1080 (portrait) | details-first-after-select | PASS | first=details |
 | iPad (gen 7) | webkit | 810x1080 (portrait) | controls-reachable-route | PASS | route |
 | iPad (gen 7) | webkit | 810x1080 (portrait) | random-routes | PASS | ok=5 fail=0 |
-| iPad (gen 7) | webkit | 810x1080 (portrait) | orientation-rotate-still-renders | PASS | {"ok":true,"via":"readPixels","nonzero":4096,"avg":50.655517578125,"w":64,"h":64} |
+| iPad (gen 7) | webkit | 810x1080 (portrait) | orientation-rotate-still-renders | PASS | {"ok":true,"via":"readPixels","nonzero":4096,"avg":97.20735677083333,"w":64,"h":64} |
 | iPad (gen 7) | webkit | 1080x810 (landscape) | load-no-console-errors | PASS |  |
 | iPad (gen 7) | webkit | 1080x810 (landscape) | load-no-failed-requests | PASS |  |
-| iPad (gen 7) | webkit | 1080x810 (landscape) | webgl-nonblank | PASS | {"ok":true,"via":"readPixels","nonzero":4096,"avg":48.001302083333336,"w":64,"h":64} |
+| iPad (gen 7) | webkit | 1080x810 (landscape) | webgl-nonblank | PASS | {"ok":true,"via":"readPixels","nonzero":4096,"avg":97.55794270833333,"w":64,"h":64} |
 | iPad (gen 7) | webkit | 1080x810 (landscape) | panel-sections-no-overlap | PASS | sections=3 |
 | iPad (gen 7) | webkit | 1080x810 (landscape) | selected-in-clear-map | PASS | xy=(400,387) clearBottom=760 phone=false |
 | iPad (gen 7) | webkit | 1080x810 (landscape) | touch-one-finger-drag | FAIL | viewProj unchanged |
-| iPad (gen 7) | webkit | 1080x810 (landscape) | touch-pinch-zoom | FAIL | viewProj unchanged |
-| iPad (gen 7) | webkit | 1080x810 (landscape) | touch-two-finger-pan | PASS | viewProj changed |
+| iPad (gen 7) | webkit | 1080x810 (landscape) | touch-pinch-zoom | PASS | viewProj changed |
+| iPad (gen 7) | webkit | 1080x810 (landscape) | touch-two-finger-pan | FAIL | viewProj unchanged |
 | iPad (gen 7) | webkit | 1080x810 (landscape) | touch-tap-selects-building | PASS | after-scene="St. Thomas of Villanova Church" list="St. Thomas of Villanova Church" |
 | iPad (gen 7) | webkit | 1080x810 (landscape) | touch-drag-does-not-select | PASS | before=86 after=86 |
 | iPad (gen 7) | webkit | 1080x810 (landscape) | search-falvey | PASS | count=2 |
@@ -276,10 +276,10 @@ Headless software rendering FPS/load times are **not representative** of real GP
 | iPad (gen 7) | webkit | 1080x810 (landscape) | controls-reachable-selected | PASS | selected |
 | iPad (gen 7) | webkit | 1080x810 (landscape) | details-first-after-select | PASS | first=details |
 | iPad (gen 7) | webkit | 1080x810 (landscape) | controls-reachable-route | PASS | route |
-| iPad (gen 7) | webkit | 1080x810 (landscape) | orientation-rotate-still-renders | PASS | {"ok":true,"via":"readPixels","nonzero":4096,"avg":50.79541015625,"w":64,"h":64} |
+| iPad (gen 7) | webkit | 1080x810 (landscape) | orientation-rotate-still-renders | PASS | {"ok":true,"via":"readPixels","nonzero":4096,"avg":97.06982421875,"w":64,"h":64} |
 | Pixel 7 | chromium | 412x839 (portrait) | load-no-console-errors | PASS |  |
 | Pixel 7 | chromium | 412x839 (portrait) | load-no-failed-requests | PASS |  |
-| Pixel 7 | chromium | 412x839 (portrait) | webgl-nonblank | PASS | {"ok":true,"via":"readPixels","nonzero":4096,"avg":50.053955078125,"w":64,"h":64} |
+| Pixel 7 | chromium | 412x839 (portrait) | webgl-nonblank | PASS | {"ok":true,"via":"readPixels","nonzero":4096,"avg":85.44807942708333,"w":64,"h":64} |
 | Pixel 7 | chromium | 412x839 (portrait) | panel-sections-no-overlap | PASS | sections=3 |
 | Pixel 7 | chromium | 412x839 (portrait) | selected-in-clear-map | PASS | xy=(205,204) clearBottom=437 phone=true |
 | Pixel 7 | chromium | 412x839 (portrait) | touch-one-finger-drag | PASS | viewProj changed |
@@ -307,10 +307,10 @@ Headless software rendering FPS/load times are **not representative** of real GP
 | Pixel 7 | chromium | 412x839 (portrait) | details-first-after-select | PASS | first=details |
 | Pixel 7 | chromium | 412x839 (portrait) | controls-reachable-route | PASS | route |
 | Pixel 7 | chromium | 412x839 (portrait) | random-routes | PASS | ok=5 fail=0 |
-| Pixel 7 | chromium | 412x839 (portrait) | orientation-rotate-still-renders | PASS | {"ok":true,"via":"readPixels","nonzero":4096,"avg":49.021402994791664,"w":64,"h":64} |
+| Pixel 7 | chromium | 412x839 (portrait) | orientation-rotate-still-renders | PASS | {"ok":true,"via":"readPixels","nonzero":4096,"avg":85.49251302083333,"w":64,"h":64} |
 | Pixel 7 | chromium | 839x412 (landscape) | load-no-console-errors | PASS |  |
 | Pixel 7 | chromium | 839x412 (landscape) | load-no-failed-requests | PASS |  |
-| Pixel 7 | chromium | 839x412 (landscape) | webgl-nonblank | PASS | {"ok":true,"via":"readPixels","nonzero":4096,"avg":51.450602213541664,"w":64,"h":64} |
+| Pixel 7 | chromium | 839x412 (landscape) | webgl-nonblank | PASS | {"ok":true,"via":"readPixels","nonzero":4096,"avg":87.15283203125,"w":64,"h":64} |
 | Pixel 7 | chromium | 839x412 (landscape) | panel-sections-no-overlap | PASS | sections=3 |
 | Pixel 7 | chromium | 839x412 (landscape) | selected-in-clear-map | PASS | xy=(418,84) clearBottom=196 phone=true |
 | Pixel 7 | chromium | 839x412 (landscape) | touch-one-finger-drag | PASS | viewProj changed |
@@ -337,23 +337,23 @@ Headless software rendering FPS/load times are **not representative** of real GP
 | Pixel 7 | chromium | 839x412 (landscape) | controls-reachable-selected | PASS | selected |
 | Pixel 7 | chromium | 839x412 (landscape) | details-first-after-select | PASS | first=details |
 | Pixel 7 | chromium | 839x412 (landscape) | controls-reachable-route | PASS | route |
-| Pixel 7 | chromium | 839x412 (landscape) | orientation-rotate-still-renders | PASS | {"ok":true,"via":"readPixels","nonzero":4096,"avg":50.329915364583336,"w":64,"h":64} |
+| Pixel 7 | chromium | 839x412 (landscape) | orientation-rotate-still-renders | PASS | {"ok":true,"via":"readPixels","nonzero":4096,"avg":85.12906901041667,"w":64,"h":64} |
 
 ## Load time & FPS (headless caveat)
 
 | Config | Load ms | FPS est (1s rAF) |
 | --- | ---: | ---: |
-| chromium desktop-1440x900 1440x900 | 7292 | 2 |
-| webkit desktop-1440x900 1440x900 | 3428 | 3 |
-| firefox desktop-1440x900 1440x900 | 4347 | 6 |
-| webkit iPhone SE 320x568 | 2711 | — |
-| webkit iPhone SE 568x320 | 3052 | — |
-| webkit iPhone 15 393x659 | 4274 | — |
-| webkit iPhone 15 659x393 | 2159 | — |
-| webkit iPad (gen 7) 810x1080 | 5707 | — |
-| webkit iPad (gen 7) 1080x810 | 3306 | — |
-| chromium Pixel 7 412x839 | 6982 | — |
-| chromium Pixel 7 839x412 | 5053 | — |
+| chromium desktop-1440x900 1440x900 | 18903 | 1 |
+| webkit desktop-1440x900 1440x900 | 6562 | 3 |
+| firefox desktop-1440x900 1440x900 | 4878 | 3 |
+| webkit iPhone SE 320x568 | 3239 | — |
+| webkit iPhone SE 568x320 | 2924 | — |
+| webkit iPhone 15 393x659 | 3992 | — |
+| webkit iPhone 15 659x393 | 2882 | — |
+| webkit iPad (gen 7) 810x1080 | 3728 | — |
+| webkit iPad (gen 7) 1080x810 | 3829 | — |
+| chromium Pixel 7 412x839 | 6677 | — |
+| chromium Pixel 7 839x412 | 9199 | — |
 
 ## Touch input method
 
