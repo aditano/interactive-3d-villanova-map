@@ -118,6 +118,96 @@ def flat(coords):
     return [round(float(t), 2) for p in coords for t in p[:2]]
 
 
+# Mulch beds must stay small strips (see scripts/test_planting_beds.py).
+MAX_BED_M2 = 150.0
+
+
+def map_poly(g, fn):
+    """Map (x, z) -> (u, v) on a polygon, keeping holes."""
+    shell = [fn(x, z) for x, z in g.exterior.coords]
+    holes = [[fn(x, z) for x, z in h.coords] for h in g.interiors]
+    return Polygon(shell, holes)
+
+
+def bed_strip(line, a0, a1, half_w=1.1):
+    """Thin mulch strip along a fraction of a path (cap flat so ends stay short)."""
+    L = line.length
+    seg = substring(line, max(0.0, a0) * L, min(1.0, a1) * L)
+    if seg.is_empty or seg.length < 1.0:
+        return Polygon()
+    return seg.buffer(half_w, cap_style=2, join_style=2, quad_segs=4)
+
+
+def foundation_strip(building, side="s", inset=0.2, out=1.35, max_len=55.0):
+    """Mulch strip along one side of a building footprint (N/E/S/W in world xz).
+
+    Takes the outer buffer ring on that side and keeps the longest contiguous
+    piece under MAX_BED_M2 (and roughly max_len metres along the facade).
+    Depth is ~1.1 m so beds read as foundation strips, not plaza slabs.
+    """
+    P = Polygon(xy(building["footprint"])).buffer(0)
+    if P.is_empty:
+        return Polygon()
+    minx, minz, maxx, maxz = P.bounds
+    ring = P.buffer(out).difference(P.buffer(inset))
+    if side == "s":
+        clip = box(minx - 4, maxz - 1.2, maxx + 4, maxz + out + 2)
+    elif side == "n":
+        clip = box(minx - 4, minz - out - 2, maxx + 4, minz + 1.2)
+    elif side == "e":
+        clip = box(maxx - 1.2, minz - 4, maxx + out + 2, maxz + 4)
+    else:
+        clip = box(minx - out - 2, minz - 4, minx + 1.2, maxz + 4)
+    g = ring.intersection(clip)
+    parts = sorted((p for p in polys(g) if p.area > 2.0), key=lambda p: -p.area)
+    if not parts:
+        return Polygon()
+    # Prefer one facade-length strip; trim if somehow still huge.
+    best = parts[0]
+    if best.area > MAX_BED_M2:
+        best = chop_bed(best)[0]
+    # Optional length trim along the long axis of the strip.
+    minx, minz, maxx, maxz = best.bounds
+    if side in ("s", "n") and maxx - minx > max_len:
+        mid = (minx + maxx) / 2
+        best = best.intersection(box(mid - max_len / 2, minz - 1, mid + max_len / 2, maxz + 1))
+    elif side in ("e", "w") and maxz - minz > max_len:
+        mid = (minz + maxz) / 2
+        best = best.intersection(box(minx - 1, mid - max_len / 2, maxx + 1, mid + max_len / 2))
+    return best if not best.is_empty else Polygon()
+
+
+def site_ring_for(g, pad=12.0):
+    """Axis-aligned zone that fully contains geometry g (plus pad)."""
+    if g is None or g.is_empty:
+        return [(-10, -10), (10, -10), (10, 10), (-10, 10)]
+    minx, minz, maxx, maxz = g.bounds
+    return [(minx - pad, minz - pad), (maxx + pad, minz - pad),
+            (maxx + pad, maxz + pad), (minx - pad, maxz + pad)]
+
+
+def chop_bed(g, max_area=MAX_BED_M2):
+    """Split an oversized bed polygon so each piece stays under max_area."""
+    out, stack = [], list(polys(g))
+    while stack:
+        p = stack.pop()
+        if p.is_empty or p.area < 0.5:
+            continue
+        if p.area <= max_area + 1e-6:
+            out.append(p)
+            continue
+        minx, miny, maxx, maxy = p.bounds
+        if maxx - minx >= maxy - miny:
+            mid = (minx + maxx) / 2
+            clip = box(minx - 1, miny - 1, mid, maxy + 1)
+        else:
+            mid = (miny + maxy) / 2
+            clip = box(minx - 1, miny - 1, maxx + 1, mid)
+        stack.extend(polys(p.intersection(clip)))
+        stack.extend(polys(p.difference(clip)))
+    return out
+
+
 def along(line, s):
     a, b = line.interpolate(max(0, s - 0.5)), line.interpolate(min(line.length, s + 0.5))
     L = math.hypot(b.x - a.x, b.y - a.y) or 1
@@ -150,21 +240,23 @@ class Site:
         self.paint(BRICK, g)
 
     def bed(self, g, density=0.5, kinds=(0, 0, 1), size=(0.45, 0.8)):
-        g = self.paint(BED, g)
-        inner = g.buffer(-0.3)
-        if inner.is_empty:
-            return
-        x0, y0, x1, y1 = inner.bounds
-        n = int(inner.area * density)
-        placed, tries = 0, 0
-        while placed < n and tries < n * 30:
-            tries += 1
-            p = (self.rng.uniform(x0, x1), self.rng.uniform(y0, y1))
-            if inner.contains(Point(p)):
-                r = self.rng.uniform(*size)
-                k = int(kinds[self.rng.integers(len(kinds))])
-                self.shrubs += [round(p[0], 1), round(p[1], 1), round(r, 2), round(r * self.rng.uniform(0.8, 1.3), 2), k]
-                placed += 1
+        # Paint each piece separately so oversized beds stay under MAX_BED_M2.
+        for part in chop_bed(g):
+            painted = self.paint(BED, part)
+            inner = painted.buffer(-0.25)
+            if inner.is_empty:
+                continue
+            x0, y0, x1, y1 = inner.bounds
+            n = min(40, int(inner.area * density))
+            placed, tries = 0, 0
+            while placed < n and tries < max(n * 30, 1):
+                tries += 1
+                p = (self.rng.uniform(x0, x1), self.rng.uniform(y0, y1))
+                if inner.contains(Point(p)):
+                    r = self.rng.uniform(*size)
+                    k = int(kinds[self.rng.integers(len(kinds))])
+                    self.shrubs += [round(p[0], 1), round(p[1], 1), round(r, 2), round(r * self.rng.uniform(0.8, 1.3), 2), k]
+                    placed += 1
 
     def curb(self, g, skip=None):
         for p in polys(g):
@@ -558,12 +650,86 @@ def patch_graph(C):
             G["building_nodes"][i] = near(N[G["building_nodes"][i]])
 
 
+# ---- Extra planting beds (Mendel Field, Falvey, Connelly, Oreo) -------------
+# Thin strips along foundations / walk edges from DVRPC 2025 aerials.
+# Do not fill lawn polygons: converting a ring via exterior-only used to paint
+# Mendel Field as a solid mulch disk.
+
+def bed_sites(C):
+    """World-frame planting beds beyond Drosdick and the church."""
+    out = []
+
+    def world_site(name, ring, beds):
+        xs = [p[0] for p in ring]
+        zs = [p[1] for p in ring]
+        ox, oz = (min(xs) + max(xs)) / 2, (min(zs) + max(zs)) / 2
+        # Frame at 0°: world (x,z) = (ox+u, oz-v), so local u=x-ox, v=oz-z.
+        to_l = lambda x, z: (x - ox, oz - z)
+        S = Site(name, Frame(ox, oz, 0.0), Polygon([to_l(*p) for p in ring]))
+        for g, dens, kinds in beds:
+            for part in polys(g):
+                local = map_poly(part, to_l)
+                if local.is_empty or local.area <= 1:
+                    continue
+                S.bed(local, dens, kinds)
+        out.append(S)
+
+    # Mendel Field: short mulch strips along the brick walk (lawn stays grass).
+    mend = next((Polygon(xy(g["footprint"])).buffer(0) for g in C["greens"] if g.get("name") == "Mendel Field"), None)
+    if mend and not mend.is_empty:
+        edge = LineString(mend.exterior.coords)
+        # Outside the lawn, against the brick ring — four short arcs, not a full fill.
+        beds = [
+            (bed_strip(edge, 0.02, 0.12, 1.05).difference(mend), 0.08, (0, 1, 2)),
+            (bed_strip(edge, 0.28, 0.38, 1.05).difference(mend), 0.08, (0, 1, 2)),
+            (bed_strip(edge, 0.52, 0.62, 1.05).difference(mend), 0.08, (0, 1, 3)),
+            (bed_strip(edge, 0.78, 0.88, 1.05).difference(mend), 0.08, (0, 1, 2)),
+        ]
+        kept = [(g, d, k) for g, d, k in beds if not g.is_empty]
+        union = unary_union([g for g, _, _ in kept]) if kept else mend
+        world_site("mendel_field", site_ring_for(unary_union([mend, union]), 8), kept)
+
+    # Falvey Memorial Library: foundation strip on the south terrace edge.
+    fal = next((b for b in C["buildings"] if b["name"] == "Falvey Memorial Library"), None)
+    if fal:
+        strip = foundation_strip(fal, "s", inset=0.4, out=2.2, max_len=48)
+        world_site("falvey_front", site_ring_for(strip, 14),
+                   [(strip, 0.12, (0, 1, 2, 3))] if not strip.is_empty else [])
+
+    # Connelly Center: thin strip at the south entrance walk.
+    con = next((b for b in C["buildings"] if b["name"] == "Connelly Center"), None)
+    if con:
+        strip = foundation_strip(con, "s", inset=0.35, out=2.0, max_len=50)
+        world_site("connelly_front", site_ring_for(strip, 14),
+                   [(strip, 0.12, (0, 1, 3))] if not strip.is_empty else [])
+
+    # Oreo / Riley Ellipse: short arcs around the sculpture, not a filled disk.
+    oreo = Point(200.09, 17.0)
+    arc = LineString(oreo.buffer(9.5).exterior.coords)
+    beds = [
+        (bed_strip(arc, 0.05, 0.22, 1.0), 0.08, (0, 1)),
+        (bed_strip(arc, 0.55, 0.72, 1.0), 0.08, (0, 2, 3)),
+    ]
+    kept = [(g, d, k) for g, d, k in beds if not g.is_empty]
+    world_site("oreo_plaza", site_ring_for(unary_union([g for g, _, _ in kept]) if kept else oreo.buffer(12), 10), kept)
+
+    # Bartley Hall: west foundation strip (courtyard edge).
+    bar = next((b for b in C["buildings"] if b["name"] == "Bartley Hall"), None)
+    if bar:
+        strip = foundation_strip(bar, "w", inset=0.35, out=2.0, max_len=50)
+        world_site("bartley_court", site_ring_for(strip, 14),
+                   [(strip, 0.1, (0, 1, 2))] if not strip.is_empty else [])
+
+    return out
+
+
 def main():
     C = json.loads(CAMPUS.read_text())
     PR = json.loads(PROPS.read_text())
     D, road, aisle = drosdick()
     K = church()
-    sites = [D, K]
+    extra = bed_sites(C)
+    sites = [D, K, *extra]
     zones = unary_union([s.F.geom_w(s.zone) for s in sites])
     patch_ways(C, road, aisle, zones)
     patch_buildings(C)
@@ -586,15 +752,19 @@ def main():
     src = PR["sources"]
     src.pop("bollards", None)
     src["drosdick_front"] = "Traced from aerial imagery; see refs/SOURCES.md and scripts/bake_sites.py."
+    src["planting_beds"] = "Thin mulch strips along foundations/walk edges at Mendel Field, Falvey, Connelly, Bartley and the Oreo (DVRPC 2025 aerials; see refs/ledger.json). Not lawn fills."
     src["lamps"] = "No OSM street lamps in the bbox. Posts at Drosdick and the church follow ground photos; the rest are spaced beside paths and roads in sim.js."
     src["chairs"] = "Movable Adirondack chairs on Mendel Field and the Riley Ellipse; positions are illustrative."
     src["planters"] = "Round planter beside the Drosdick gable door (refs/drosdick/photo_6)."
     src["site_racks"] = "Inverted-U bike racks by the Drosdick side stair (refs/drosdick/photo_5)."
 
-    SITES.write_text(json.dumps({"sites": [s.out() for s in sites], "trees": D.trees + K.trees}, separators=(",", ":")))
+    trees = D.trees + K.trees
+    for s in extra:
+        trees += s.trees
+    SITES.write_text(json.dumps({"sites": [s.out() for s in sites], "trees": trees}, separators=(",", ":")))
     CAMPUS.write_text(json.dumps(C, separators=(",", ":")))
     PROPS.write_text(json.dumps(PR, separators=(",", ":")))
-    print("sites", SITES.stat().st_size, "edges", len(C["graph"]["edges"]), "trees", len(D.trees + K.trees), "cars", len(D.cars))
+    print("sites", SITES.stat().st_size, "extra", len(extra), "edges", len(C["graph"]["edges"]), "trees", len(trees), "cars", len(D.cars))
 
 
 if __name__ == "__main__":

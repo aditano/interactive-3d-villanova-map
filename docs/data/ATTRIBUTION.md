@@ -71,6 +71,7 @@ Reference images are used for modeling only and are **not** committed as texture
 - Benches, waste baskets, bicycle parking, picnic tables, artwork, fountain: OpenStreetMap Overpass extract (`data/raw/osm_amenities.json`), ODbL.
 - Street lamps: no `highway=street_lamp` nodes in the campus bbox. Posts at Drosdick Hall and the church approach follow ground photos; the rest are spaced beside paths and roads in `web/sim.js`, clear of road surfaces.
 - Adirondack chairs on Mendel Field and the Riley Ellipse: movable seating that OSM does not map, so positions are illustrative.
+- Mulch beds and shrubs at Mendel Field, Falvey, Connelly, Bartley and the Oreo plaza: traced from aerial imagery in `scripts/bake_sites.py` (see `refs/ledger.json`).
 
 ## Drosdick and church fronts, Lancaster bridge
 Walks, plazas, roads, curbs, lawns and planting beds in `data/sites.json` were traced by hand
@@ -96,7 +97,17 @@ year. Each entry cites its own sources. The Commons hall names come from OSM nod
 `8915583277`–`8915583282`, updated to their current names from Villanova's 2024 annual security
 and fire safety report.
 
+`data/building_overrides.json` adjusts height, family and pitched/flat roofs for the campus
+accuracy pass. Dated reference photos and aerials are listed in `refs/ledger.json` and
+`refs/LEDGER.md` (capture or publish date, URL, used or rejected, and why). Prefer DVRPC 2025
+and post-renovation photos; Maggitti replaced Kennedy Hall (Oct 2026) and Finneran was
+renovated in 2018.
+
 Search aliases use former OSM names from `public/data/villanova.json` in
 https://github.com/aditano/Villanova-3D-Recreation. The lamp offset rule, lane markings, raised
 pedestrians on bridge decks, the greenhouse glass and three building heights follow ideas in
 that project's `src/life.js`, `src/roads.js`, `src/traffic.js` and `src/height-rules.js`.
+
+## Realism (desktop)
+Full-quality desktop draws HDRI reflections on glass and water, fine roughness variation and
+extra terrain relief. The phone and low tiers skip those effects.

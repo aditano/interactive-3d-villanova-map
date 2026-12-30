@@ -65,15 +65,18 @@ function distToRing(x, z, ring) {
 export function prepareTerrain(grid, buildings = []) {
   if (!grid?.heights) return grid;
   const out = { ...grid, heights: Float32Array.from(grid.heights) };
-  const pads = buildings.filter((b) => b.ground && /Villanova Church|Drosdick|Maggitti|Villanova Stadium/.test(b.name)).map((b) => {
+  // Level pads under landmarks and large flat-roof buildings so entrances meet grade.
+  const pads = buildings.filter((b) => b.ground && /Villanova Church|Drosdick|Maggitti|Villanova Stadium|Falvey|Connelly|Bartley|Mendel|Tolentine|Finneran|Mullen|Scarpa|Commons/.test(b.name)).map((b) => {
     const xs = b.footprint.map((p) => p.x), zs = b.footprint.map((p) => p.z);
-    return { b, x0: Math.min(...xs) - 44, x1: Math.max(...xs) + 44, z0: Math.min(...zs) - 44, z1: Math.max(...zs) + 44 };
+    const pad = /Maggitti|Finneran|Stadium|Mullen/.test(b.name) ? 52 : 36;
+    return { b, x0: Math.min(...xs) - pad, x1: Math.max(...xs) + pad, z0: Math.min(...zs) - pad, z1: Math.max(...zs) + pad };
   });
   for (let r = 0; r < grid.rows; r++) {
     for (let c = 0; c < grid.cols; c++) {
       const x = grid.minX + c * grid.step, z = grid.minZ + r * grid.step;
       const i = r * grid.cols + c;
-      let h = out.heights[i] + fbm(x, z) * 0.6;
+      // Survey grid plus two scales of fine relief; pads still pin landmark plazas.
+      let h = out.heights[i] + fbm(x, z) * 0.55 + fbm(x * 0.35 + 40, z * 0.35 - 17) * 0.28;
       for (const { b, x0, x1, z0, z1 } of pads) {
         if (x < x0 || x > x1 || z < z0 || z > z1) continue;
         const d = distToRing(x, z, b.footprint);

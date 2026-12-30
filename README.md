@@ -41,7 +41,8 @@ Blood cannot drive a full PBR campus renderer through `ui.web` today (that packa
 - Search + category filter (landmark-aware building list; former names such as "CEER" and "Law School" also match)
 - **Go** navigation: start from your location or from a building or spot you pick, then follow a glowing A* route along OSM footways and over the Lancaster bridge, with distance and walking time at 1.4 m/s
 - Ear-clipped roofs for concave footprints; hand-modelled St. Thomas church, Drosdick Hall, Vic Maggitti Hall, Villanova Stadium and the Oreo
-- Walks, roads, curbs, beds and furniture in front of Drosdick Hall and the church, traced from aerial imagery and ground photos (`refs/SOURCES.md`)
+- Walks, roads, curbs, beds and furniture in front of Drosdick Hall and the church, plus mulch beds at Mendel Field, Falvey, Connelly, Bartley and the Oreo
+- Campus accuracy overrides in `data/building_overrides.json`; dated reference ledger in `refs/ledger.json` / `refs/LEDGER.md`
 - Roof labels for every named building (collision + zoom LOD)
 - **Textured 3D** look: Poly Haven CC0 stone/brick/slate/grass textures, pitched roofs near the historic core, terracotta Alumni Hall roof, twin-spire St. Thomas church, instanced trees, distance haze, and a tint-and-outline selection that keeps materials visible. The phone tier thins trees and lowers resolution.
 - **Campus life** with a Simulation toggle: Wildcat Shuttle buses on the Villanova Campus Loop (weekdays 7:30–22:30, with dwell at each stop), lane-following traffic, and pedestrians whose numbers follow class-change times. Phones cap the counts, and the simulation pauses in hidden tabs.
