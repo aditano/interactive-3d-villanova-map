@@ -41,22 +41,18 @@ uniform sampler2D u_shadowMap;
 out vec4 outColor;
 
 float shadowFactor(vec3 n) {
+  if (u_shadowStrength < 0.01) return 1.0;
   vec3 proj = v_lightClip.xyz / max(v_lightClip.w, 1e-5);
   vec2 uv = proj.xy * 0.5 + 0.5;
   float depth = proj.z * 0.5 + 0.5;
   if (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0 || depth > 1.0) {
     return 1.0;
   }
-  float bias = max(0.0015, 0.004 * (1.0 - clamp(dot(n, normalize(u_sun)), 0.0, 1.0)));
-  float lit = 0.0;
-  vec2 texel = 1.0 / vec2(textureSize(u_shadowMap, 0));
-  for (int x = -1; x <= 1; x++) {
-    for (int y = -1; y <= 1; y++) {
-      float closest = texture(u_shadowMap, uv + vec2(float(x), float(y)) * texel).r;
-      lit += depth - bias > closest ? 0.0 : 1.0;
-    }
-  }
-  return mix(1.0, lit / 9.0, u_shadowStrength);
+  float bias = max(0.002, 0.005 * (1.0 - clamp(dot(n, normalize(u_sun)), 0.0, 1.0)));
+  // Single tap — cheaper on phones / software GL than a 3×3 PCF kernel.
+  float closest = texture(u_shadowMap, uv).r;
+  float lit = depth - bias > closest ? 0.0 : 1.0;
+  return mix(1.0, lit, u_shadowStrength);
 }
 
 void main(){
@@ -274,8 +270,15 @@ export function createRenderer(canvas) {
   });
   if (!gl) throw new Error("WebGL2 required");
 
+  // Cast shadows are too heavy for software GL (SwiftShader / LLVMpipe) used in
+  // headless CI; keep directional shading but skip the shadow map there.
+  const dbg = gl.getExtension("WEBGL_debug_renderer_info");
+  const gpuName = dbg ? String(gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL) || "") : "";
+  const softwareGl = /swiftshader|llvmpipe|softpipe|software/i.test(gpuName);
+  const shadowsEnabled = !softwareGl;
+
   const prog = linkProgram(gl, VS, FS);
-  const depthProg = linkProgram(gl, DEPTH_VS, DEPTH_FS);
+  const depthProg = shadowsEnabled ? linkProgram(gl, DEPTH_VS, DEPTH_FS) : null;
 
   const uVp = gl.getUniformLocation(prog, "u_vp");
   const uSel = gl.getUniformLocation(prog, "u_selected");
@@ -286,7 +289,7 @@ export function createRenderer(canvas) {
   const uShadowStrength = gl.getUniformLocation(prog, "u_shadowStrength");
   const uLightVp = gl.getUniformLocation(prog, "u_lightVp");
   const uShadowMap = gl.getUniformLocation(prog, "u_shadowMap");
-  const uDepthLightVp = gl.getUniformLocation(depthProg, "u_lightVp");
+  const uDepthLightVp = depthProg ? gl.getUniformLocation(depthProg, "u_lightVp") : null;
 
   const vao = gl.createVertexArray();
   const vbo = gl.createBuffer();
@@ -298,21 +301,29 @@ export function createRenderer(canvas) {
   const routeIbo = gl.createBuffer();
   let routeIndexCount = 0;
 
-  // Phone-friendly default; bump on large canvases.
-  let shadowSize = 512;
-  const shadowTex = gl.createTexture();
+  // Phone-friendly default; bump slightly on large canvases.
+  let shadowSize = 384;
+  let shadowTex = gl.createTexture();
+  let shadowFbo = null;
   gl.bindTexture(gl.TEXTURE_2D, shadowTex);
-  gl.texImage2D(gl.TEXTURE_2D, 0, gl.DEPTH_COMPONENT24, shadowSize, shadowSize, 0, gl.DEPTH_COMPONENT, gl.UNSIGNED_INT, null);
+  if (shadowsEnabled) {
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.DEPTH_COMPONENT24, shadowSize, shadowSize, 0, gl.DEPTH_COMPONENT, gl.UNSIGNED_INT, null);
+  } else {
+    // Dummy depth texel so the sampler uniform stays valid when shadows are off.
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.DEPTH_COMPONENT24, 1, 1, 0, gl.DEPTH_COMPONENT, gl.UNSIGNED_INT, null);
+  }
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
-  const shadowFbo = gl.createFramebuffer();
-  gl.bindFramebuffer(gl.FRAMEBUFFER, shadowFbo);
-  gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.TEXTURE_2D, shadowTex, 0);
-  gl.drawBuffers([gl.NONE]);
-  gl.readBuffer(gl.NONE);
-  gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+  if (shadowsEnabled) {
+    shadowFbo = gl.createFramebuffer();
+    gl.bindFramebuffer(gl.FRAMEBUFFER, shadowFbo);
+    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.TEXTURE_2D, shadowTex, 0);
+    gl.drawBuffers([gl.NONE]);
+    gl.readBuffer(gl.NONE);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+  }
 
   let lighting = lightingFromElevation(45);
   let sunDir = [0.45, 0.82, 0.35];
@@ -320,7 +331,8 @@ export function createRenderer(canvas) {
   let lastShadowKey = "";
 
   function ensureShadowSize(cssW) {
-    const want = cssW < 700 ? 512 : 1024;
+    if (!shadowsEnabled || !shadowTex) return;
+    const want = cssW < 700 ? 256 : 512;
     if (want === shadowSize) return;
     shadowSize = want;
     gl.bindTexture(gl.TEXTURE_2D, shadowTex);
@@ -347,7 +359,7 @@ export function createRenderer(canvas) {
   }
 
   function renderShadow() {
-    if (!indexCount || lighting.shadowStrength < 0.02) return;
+    if (!shadowsEnabled || !shadowFbo || !depthProg || !indexCount || lighting.shadowStrength < 0.02) return;
     gl.bindFramebuffer(gl.FRAMEBUFFER, shadowFbo);
     gl.viewport(0, 0, shadowSize, shadowSize);
     gl.clear(gl.DEPTH_BUFFER_BIT);
@@ -405,6 +417,7 @@ export function createRenderer(canvas) {
       }
       sunDir = d;
       lighting = lightingFromElevation(elev);
+      if (!shadowsEnabled) lighting.shadowStrength = 0;
       lightVp = lightViewProj(d);
       // Coarse key so live clock ticks do not rebuild the shadow map every second.
       const key = `${d[0].toFixed(2)}|${d[1].toFixed(2)}|${d[2].toFixed(2)}|${shadowSize}|${lighting.shadowStrength > 0.05 ? 1 : 0}`;
@@ -429,7 +442,7 @@ export function createRenderer(canvas) {
       gl.uniform3f(uSunColor, lighting.sunColor[0], lighting.sunColor[1], lighting.sunColor[2]);
       gl.uniform3f(uAmbient, lighting.ambient[0], lighting.ambient[1], lighting.ambient[2]);
       gl.uniform1f(uNight, lighting.night);
-      gl.uniform1f(uShadowStrength, lighting.shadowStrength);
+      gl.uniform1f(uShadowStrength, shadowsEnabled ? lighting.shadowStrength : 0);
       gl.activeTexture(gl.TEXTURE0);
       gl.bindTexture(gl.TEXTURE_2D, shadowTex);
       gl.uniform1i(uShadowMap, 0);

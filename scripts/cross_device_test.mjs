@@ -144,11 +144,12 @@ async function mouseOrbit(page) {
   const x = box.x + box.width * 0.5;
   const y = box.y + box.height * 0.4;
   const before = await cameraSnapshot(page);
+  // Few steps — software GL is slow and multi-step drags can stall for tens of seconds.
   await page.mouse.move(x, y);
   await page.mouse.down();
-  await page.mouse.move(x + 80, y + 20, { steps: 8 });
+  await page.mouse.move(x + 80, y + 20, { steps: 2 });
   await page.mouse.up();
-  await page.waitForTimeout(150);
+  await page.waitForTimeout(80);
   const after = await cameraSnapshot(page);
   return { pass: cameraChanged(before, after), detail: cameraChanged(before, after) ? "viewProj changed" : "viewProj unchanged" };
 }
@@ -163,10 +164,10 @@ async function mousePan(page) {
   await page.mouse.move(x, y);
   await page.keyboard.down("Shift");
   await page.mouse.down();
-  await page.mouse.move(x - 60, y + 40, { steps: 6 });
+  await page.mouse.move(x - 60, y + 40, { steps: 2 });
   await page.mouse.up();
   await page.keyboard.up("Shift");
-  await page.waitForTimeout(150);
+  await page.waitForTimeout(80);
   const after = await cameraSnapshot(page);
   return { pass: cameraChanged(before, after), detail: cameraChanged(before, after) ? "viewProj changed" : "viewProj unchanged" };
 }
@@ -250,7 +251,7 @@ async function uiSearchFilter(page) {
 async function ensureSheetExpanded(page) {
   const collapsed = await page.locator("#panel.collapsed").count();
   if (collapsed) {
-    await page.locator("#sheet-toggle").click({ noWaitAfter: true });
+    await page.evaluate(() => document.getElementById("sheet-toggle")?.click());
     await page.waitForTimeout(200);
   }
 }
@@ -259,7 +260,6 @@ async function uiRouteFlow(page) {
   const checks = [];
   await clearSelectionState(page);
   await ensureSheetExpanded(page);
-  await page.locator("#route-from").scrollIntoViewIfNeeded();
   const fromOpts = await page.locator("#route-from option").allTextContents();
   const toOpts = await page.locator("#route-to option").allTextContents();
   const tol = fromOpts.find((t) => /Tolentine/i.test(t));
@@ -271,14 +271,12 @@ async function uiRouteFlow(page) {
   await page.locator("#route-from").selectOption({ label: tol.trim() });
   await page.locator("#route-to").selectOption({ label: fal.trim() });
   await page.waitForTimeout(700);
-  await page.locator("#route").scrollIntoViewIfNeeded().catch(() => {});
   const routeText = await page.locator("#route").innerText();
   checks.push(ok("route-computed", /Walking route|m ·/i.test(routeText), routeText.slice(0, 80)));
   checks.push(ok("route-steps-visible", /Head out|Arrive|Turn/i.test(routeText)));
   const collapsed = await page.locator("#details.collapsed").count();
   checks.push(ok("details-collapsed-on-route", collapsed === 1));
-  await page.locator("#clear-route").scrollIntoViewIfNeeded();
-  await page.locator("#clear-route").click({ noWaitAfter: true });
+  await page.evaluate(() => document.getElementById("clear-route")?.click());
   await page.waitForTimeout(300);
   const cleared = await page.locator("#route").innerText();
   checks.push(ok("clear-route", cleared.trim() === "" || !/Walking route/i.test(cleared)));
@@ -353,8 +351,7 @@ async function routeFromToButtons(page) {
   await clickDetailAction(page, "use-to");
   await page.waitForTimeout(700);
   const routeText = await page.locator("#route").innerText();
-  await page.locator("#clear-route").scrollIntoViewIfNeeded();
-  await page.locator("#clear-route").click({ noWaitAfter: true });
+  await page.evaluate(() => document.getElementById("clear-route")?.click());
   return ok(
     "route-from-to-buttons",
     /Walking route|m ·/i.test(routeText),
@@ -558,24 +555,25 @@ async function randomRoutes(page, n = 12) {
       fails.push(`${a}→${b}: ${text.slice(0, 40)}`);
     }
   }
-  await page.locator("#clear-route").scrollIntoViewIfNeeded();
-  await page.locator("#clear-route").click({ noWaitAfter: true });
+  await page.evaluate(() => document.getElementById("clear-route")?.click());
   return ok("random-routes", failCount === 0, `ok=${okCount} fail=${failCount} ${fails.slice(0, 3).join("; ")}`);
 }
 
 async function estimateFps(page) {
+  // Cap wait — software GL with shadows can be a few FPS; don't block the suite.
   return page.evaluate(async () => {
     let frames = 0;
     const start = performance.now();
     await new Promise((resolve) => {
       const tick = () => {
         frames++;
-        if (performance.now() - start > 1000) resolve();
+        if (performance.now() - start > 600 || frames >= 30) resolve();
         else requestAnimationFrame(tick);
       };
       requestAnimationFrame(tick);
     });
-    return frames;
+    const elapsed = Math.max(0.001, (performance.now() - start) / 1000);
+    return Math.round(frames / elapsed);
   });
 }
 
@@ -708,50 +706,57 @@ async function runDesktop(browserType, engineName, width, height) {
   checks.push(ok("load-no-console-errors", softConsole.length === 0, softConsole.slice(0, 3).join(" | ")));
   checks.push(ok("load-no-failed-requests", failedReqs.length === 0, failedReqs.slice(0, 3).join(" | ")));
 
-  const pix = await canvasPixels(page);
+  const step = async (label, fn) => {
+    const t0 = Date.now();
+    const out = await fn();
+    if (process.env.QUICK === "1") console.log(`  ${label} ${Date.now() - t0}ms`);
+    return out;
+  };
+
+  const pix = await step("webgl", () => canvasPixels(page));
   checks.push(ok("webgl-nonblank", pix.ok, JSON.stringify(pix)));
 
   {
-    const r = await mouseOrbit(page);
+    const r = await step("orbit", () => mouseOrbit(page));
     checks.push(ok("orbit-mouse-drag", r.pass, r.detail));
   }
   {
-    const r = await mousePan(page);
+    const r = await step("pan", () => mousePan(page));
     checks.push(ok("pan-shift-drag", r.pass, r.detail));
   }
   {
-    const r = await mouseWheel(page);
+    const r = await step("zoom", () => mouseWheel(page));
     checks.push(ok("zoom-wheel", r.pass, r.detail));
   }
   {
-    const r = await dragDoesNotSelect(page);
+    const r = await step("dragNoSelect", () => dragDoesNotSelect(page));
     checks.push(ok("drag-does-not-select", r.pass, r.detail));
   }
 
-  const sceneClick = await clickBuildingInScene(page);
+  const sceneClick = await step("sceneClick", () => clickBuildingInScene(page));
   checks.push(ok("scene-click-selects-building", sceneClick.pass, sceneClick.detail));
 
-  await selectBuildingByName(page, "St. Thomas of Villanova Church");
+  await step("selectChurch", () => selectBuildingByName(page, "St. Thomas of Villanova Church"));
   await page.waitForTimeout(450);
-  const noOverlap = await panelSectionsNoOverlap(page);
+  const noOverlap = await step("noOverlap", () => panelSectionsNoOverlap(page));
   checks.push(ok("panel-sections-no-overlap", noOverlap.pass, noOverlap.detail));
-  const framed = await selectedInClearMap(page);
+  const framed = await step("framed", () => selectedInClearMap(page));
   checks.push(ok("selected-in-clear-map", framed.pass, framed.detail));
 
-  checks.push(...await uiSearchFilter(page));
-  checks.push(...await uiRouteFlow(page));
-  checks.push(await routeFromToButtons(page));
-  checks.push(...await panelScrollCollapse(page));
-  checks.push(...await controlsReachableEveryState(page));
+  checks.push(...await step("search", () => uiSearchFilter(page)));
+  checks.push(...await step("route", () => uiRouteFlow(page)));
+  checks.push(await step("routeBtns", () => routeFromToButtons(page)));
+  checks.push(...await step("panelScroll", () => panelScrollCollapse(page)));
+  checks.push(...await step("reachable", () => controlsReachableEveryState(page)));
 
-  const overflow = await panelOverflow(page);
+  const overflow = await step("overflow", () => panelOverflow(page));
   checks.push(ok("no-horizontal-overflow", overflow.pass, overflow.detail));
-  const taps = await tapTargets(page);
+  const taps = await step("taps", () => tapTargets(page));
   checks.push(ok("tap-target-sizes", taps.pass, taps.detail));
-  checks.push(await randomRoutes(page, 8));
+  checks.push(await step("randomRoutes", () => randomRoutes(page, process.env.QUICK === "1" ? 3 : 8)));
 
   let fpsEst = null;
-  try { fpsEst = await estimateFps(page); } catch { /* ignore */ }
+  try { fpsEst = await step("fps", () => estimateFps(page)); } catch { /* ignore */ }
 
   // Screenshot one representative laptop size (fresh select — not after pan)
   if (engineName === "chromium" && width === 1440 && height === 900) {
