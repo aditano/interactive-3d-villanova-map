@@ -117,9 +117,9 @@ try {
   // Keep selection cleared so amber highlight does not wash materials.
   await page.evaluate(() => window.__vuSelectByName("__none__"));
 
-  // Church west front: target portal mass; yaw=π puts eye on −Z looking +Z.
+  // Church south front faces Lancaster (+Z). yaw=0 puts the eye on +Z looking −Z.
   console.log("church front");
-  await pose(page, -1.6, -18.5, Math.PI, 0.34, 82);
+  await pose(page, -0.3, 22.5, 0, 0.22, 48);
   const churchShot = await shot(page, "hero_church_front_raw.png");
 
   // Slight oblique for secondary church angle
@@ -171,7 +171,7 @@ try {
     churchShot,
     path.join(REFS, "church_front_wikimedia.jpg"),
     "hero_church_front.png",
-    "3D — St. Thomas west front",
+    "3D — St. Thomas south front",
     "Reference — Wikimedia Commons",
   );
   composite(

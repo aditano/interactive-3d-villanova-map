@@ -40,6 +40,7 @@ Blood cannot drive a full PBR campus renderer through `ui.web` today (that packa
 - Ear-clipped roofs for concave footprints; landmark massing for the church, Finneran Pavilion, and stadium
 - Roof labels for every named building (collision + zoom LOD)
 - **Textured 3D** look: Poly Haven CC0 stone/brick/slate/grass textures, pitched roofs near the historic core, terracotta Alumni Hall roof, twin-spire St. Thomas church, instanced trees, baked ground map, distance haze — all wired into the existing time-of-day lighting (phone quality tier thins trees and window detail)
+- **Cinematic** quality toggle (on by default, `?cine=0` to start flat): CC0 Poly Haven HDRI sky blended across dawn, day, golden hour, dusk, and night; terrain relief; normal and roughness variation; SSAO; soft shadows; leaf translucency; subtle particles; film grade, bloom, grain, and vignette. Phones keep the grade, bloom, AO-lite, and soft shadows, and skip SSR, god rays, and motion blur. Optional **After rain** toggle wets roads. UI and labels stay sharp.
 
 ## Build
 
@@ -80,6 +81,8 @@ python3 -m http.server 8765 -d /tmp/pages
 - Curated short descriptions cite public Villanova sources; unknown fields are omitted, never invented.
 - Shipped runtime data is `data/campus.min.json` only (compact). Rebuild from `data/raw/` with `scripts/bake_campus.py`.
 - See `data/ATTRIBUTION.md`.
+- Wildcat Shuttle stops: Villanova Parking & Transportation, Villanova Campus Loop. Awakening (“the Oreo”): Falvey Library notes on Jay Dugan’s 1985 sculpture. Vic Maggitti Hall: Villanova press release, opened 19 October 2026 as the new home of Falvey Library.
+- Cinematic skies are CC0 Poly Haven HDRIs. See `data/ATTRIBUTION.md`.
 
 ## Layout
 

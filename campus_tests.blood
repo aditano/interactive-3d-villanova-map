@@ -299,7 +299,13 @@ test "campus named buildings have unique names" {
         assert named >= 60
         // Landmark coverage after official rename pass.
         assert find_building_by_name(campus, "Drosdick Hall") is .Some(_)
-        assert find_building_by_name(campus, "Vic Maggitti Hall") is .Some(_)
+        let mag = find_building_by_name(campus, "Vic Maggitti Hall")
+        assert mag is .Some(_)
+        if mag is .Some(mi) {
+            let mb = campus.buildings[mi]
+            assert mb.height > 18.0
+            assert mb.footprint.len() >= 6
+        }
         assert find_building_by_name(campus, "Villanova Stadium") is .Some(_)
         assert find_building_by_name(campus, "Jake Nevin") is .Some(_)
         assert find_building_by_name(campus, "Griffin Hall") is .Some(_)

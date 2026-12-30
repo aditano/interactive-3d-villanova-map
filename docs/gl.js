@@ -3,6 +3,8 @@
  * Vertex layout (10 floats): pos3, nrm3, u/v/mat3, pick1.
  * mat >= 0 → textured material; mat < -1 → solid color (u,v,-(mat+1)).
  */
+import { createCinematic } from "./cinematic.js";
+import { sampleTerrain } from "./terrain.js";
 const VS = `#version 300 es
 precision highp float;
 layout(location=0) in vec3 a_pos;
@@ -50,7 +52,20 @@ uniform sampler2D u_slate;
 uniform sampler2D u_grass;
 uniform sampler2D u_concrete;
 uniform sampler2D u_asphalt;
-out vec4 outColor;
+uniform mediump float u_cine;
+uniform mediump float u_wet;
+uniform mediump float u_ssr;
+uniform sampler2D u_hdri;
+uniform sampler2D u_hdriB;
+uniform mediump float u_hdriMix;
+uniform mediump float u_skyRot;
+uniform mediump float u_golden;
+uniform sampler2D u_prevColor;
+uniform sampler2D u_prevDepth;
+uniform highp mat4 u_vp;
+uniform mediump vec2 u_view;
+layout(location=0) out vec4 outColor;
+layout(location=1) out vec2 outVel;
 
 float hash21(vec2 p){
   p = fract(p * vec2(123.34, 456.21));
@@ -81,10 +96,77 @@ float shadowFactor(vec3 n) {
   if (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0 || depth > 1.0) {
     return 1.0;
   }
-  float bias = max(0.002, 0.005 * (1.0 - clamp(dot(n, normalize(u_sun)), 0.0, 1.0)));
-  float closest = texture(u_shadowMap, uv).r;
-  float lit = depth - bias > closest ? 0.0 : 1.0;
-  return mix(1.0, lit, u_shadowStrength);
+  float bias = max(0.0015, 0.004 * (1.0 - clamp(dot(n, normalize(u_sun)), 0.0, 1.0)));
+  if (u_cine < 0.5) {
+    float closest = texture(u_shadowMap, uv).r;
+    float lit = depth - bias > closest ? 0.0 : 1.0;
+    return mix(1.0, lit, u_shadowStrength);
+  }
+  // PCSS: penumbra grows with distance from the caster.
+  float blocker = 0.0;
+  float blockers = 0.0;
+  float search = 0.007;
+  for (int i = 0; i < 8; i++) {
+    float a = float(i) * 2.399963;
+    vec2 o = vec2(cos(a), sin(a)) * search * (0.45 + float(i) * 0.1);
+    float s = texture(u_shadowMap, uv + o).r;
+    if (depth - bias > s) { blocker += s; blockers += 1.0; }
+  }
+  if (blockers < 0.5) return 1.0;
+  blocker /= blockers;
+  float penumbra = clamp((depth - blocker) * 46.0, 1.1, 7.5);
+  float lit = 0.0;
+  float radius = penumbra / float(textureSize(u_shadowMap, 0).x) * 3.2;
+  for (int i = 0; i < 12; i++) {
+    float a = float(i) * 2.399963;
+    float r = sqrt((float(i) + 0.5) / 12.0);
+    vec2 o = vec2(cos(a), sin(a)) * radius * r;
+    float s = texture(u_shadowMap, uv + o).r;
+    lit += depth - bias > s ? 0.0 : 1.0;
+  }
+  return mix(1.0, lit / 12.0, u_shadowStrength);
+}
+vec3 exposeHdri(vec3 hdr) {
+  // Golden HDRI horizons sit near 3–4; the solar disk is tens of thousands.
+  // Compress the glow so the sun blooms without washing the sky to white.
+  hdr *= 0.48;
+  float peak = max(hdr.r, max(hdr.g, hdr.b));
+  float knee = 1.05;
+  if (peak > knee) {
+    float rolled = knee + (1.0 - exp(-(peak - knee) * 0.42)) * 1.35;
+    hdr *= rolled / peak;
+  }
+  return hdr;
+}
+vec3 sampleHdri(vec3 dir) {
+  vec3 d = normalize(dir);
+  vec2 uv = vec2(fract(atan(d.z, d.x) * 0.1591549 + 0.5 + u_skyRot), asin(clamp(d.y, -1.0, 1.0)) * 0.3183099 + 0.5);
+  vec3 a = texture(u_hdri, uv).rgb;
+  vec3 b = texture(u_hdriB, uv).rgb;
+  return exposeHdri(mix(a, b, clamp(u_hdriMix, 0.0, 1.0)));
+}
+vec3 bumpNormal(vec3 n, vec3 p, float h, float scale) {
+  vec3 dp1 = dFdx(p);
+  vec3 dp2 = dFdy(p);
+  float dh1 = dFdx(h);
+  float dh2 = dFdy(h);
+  vec3 r1 = cross(dp2, n);
+  vec3 r2 = cross(n, dp1);
+  float det = dot(dp1, r1);
+  vec3 grad = sign(det) * (dh1 * r1 + dh2 * r2);
+  return normalize(abs(det) * n - grad * scale);
+}
+float materialRough(int m, vec3 p) {
+  if (m == 0 || m == 14) return 0.92;
+  if (m == 12) return 0.06;
+  if (m == 10) return 0.05;
+  if (m == 7) {
+    float puddle = smoothstep(0.42, 0.72, vnoise(p.xz * 0.085) * 0.65 + vnoise(p.xz * 0.31) * 0.35);
+    return mix(0.62, mix(0.55, 0.08, puddle), u_wet);
+  }
+  if (m == 8 || m == 4 || m == 9) return mix(0.78, 0.28, u_wet * 0.65);
+  if (m == 5 || m == 6) return 0.7;
+  return 0.82;
 }
 vec2 groundUv(vec3 p){
   // Matches bake: x -900..1100, z -1100..900 over 2000 m
@@ -103,7 +185,7 @@ vec3 sampleAlb(int m, vec2 uv, float Hh){
   vec3 brick = toLin(vec3(0.58, 0.34, 0.28));
   vec3 stucco = toLin(vec3(0.86, 0.84, 0.80));
   // Church limestone: gray/beige Downingtown rubble (west-front refs).
-  vec3 church = toLin(vec3(0.68, 0.66, 0.61));
+  vec3 church = toLin(vec3(0.76, 0.73, 0.67));
   // Precast / ashlar trim — cream for Drosdick + church quoins.
   vec3 trim = toLin(vec3(0.90, 0.86, 0.78));
   vec3 gl = toLin(vec3(0.10, 0.13, 0.16));
@@ -125,25 +207,26 @@ vec3 sampleAlb(int m, vec2 uv, float Hh){
     alb = toLin(texture(u_concrete, uv / 10.0).rgb) * 0.95;
   } else if (m == 5) {
     // Darker blue-gray slate for church spires / roofs
-    alb = toLin(mix(vec3(0.28, 0.30, 0.34), vec3(0.38, 0.39, 0.42), hash21(floor(uv))))
-        * (1.0 + 0.45 * relDetail(u_slate, uv / 4.0));
+    alb = toLin(texture(u_slate, uv / 3.2).rgb) * vec3(0.72, 0.74, 0.78);
   } else if (m == 6) {
     alb = toLin(vec3(0.56, 0.38, 0.30)) * (1.0 + 0.4 * relDetail(u_slate, uv / 4.0));
   } else if (m == 7) {
-    alb = toLin(texture(u_asphalt, uv / 14.0).rgb) * 0.9;
+    alb = toLin(texture(u_asphalt, uv / 14.0).rgb) * (u_cine > 0.5 ? 1.28 : 0.9);
+    if (u_cine > 0.5) alb *= mix(1.0, 0.62, u_wet);
   } else if (m == 8) {
     // Warm path / brick pavers near core via reddish tint
-    float brickish = smoothstep(80.0, 20.0, length(v_pos.xz - vec2(40.0, -80.0)));
+    float brickish = 1.0 - smoothstep(20.0, 80.0, length(v_pos.xz - vec2(40.0, -80.0)));
     alb = mix(toLin(texture(u_concrete, uv / 9.0).rgb) * vec3(1.05, 1.02, 0.95),
               toLin(vec3(0.55, 0.40, 0.34)) * (1.0 + 0.25 * relDetail(u_brick, uv / 5.0)),
               brickish * 0.85);
+    if (u_cine > 0.5) alb *= 1.12;
   } else if (m == 9) {
     alb = toLin(texture(u_concrete, uv / 8.0).rgb) * vec3(1.08, 1.05, 0.98);
   } else if (m == 10) {
     alb = toLin(vec3(0.30, 0.42, 0.48));
   } else if (m == 11) {
     alb = masonry(uv, church);
-    alb = mix(alb, toLin(vec3(0.58, 0.56, 0.52)), 0.2 * hash21(floor(uv * 1.3)));
+    alb = mix(alb, toLin(vec3(0.64, 0.61, 0.56)), 0.16 * hash21(floor(uv * 1.3)));
   } else if (m == 12) {
     alb = gl; glass = 1.0;
   } else if (m == 13) {
@@ -151,9 +234,16 @@ vec3 sampleAlb(int m, vec2 uv, float Hh){
   } else if (m == 14) {
     vec2 gu = clamp(groundUv(v_pos), 0.0, 1.0);
     alb = toLin(texture(u_ground, gu).rgb);
-    float det = relDetail(u_grass, v_pos.xz / 6.0) * 0.5 + relDetail(u_grass, v_pos.zx / 22.0) * 0.35;
+    float det = relDetail(u_grass, v_pos.xz / 3.2) * 0.55 + relDetail(u_grass, v_pos.zx / 11.0) * 0.28;
     float gr = clamp((alb.g - alb.r) * 10.0, 0.0, 1.0);
     alb *= 1.0 + clamp(det, -0.5, 0.5) * 0.45 * gr;
+    if (u_cine > 0.5) {
+      float n1 = vnoise(v_pos.xz * 0.045);
+      float n2 = vnoise(v_pos.xz * 0.16 + 17.0);
+      float n3 = vnoise(v_pos.zx * 0.55);
+      alb *= vec3(0.94 + 0.10 * n1, 0.96 + 0.12 * n2, 0.90 + 0.08 * n3);
+      alb = mix(alb, alb * vec3(1.04, 1.01, 0.90), smoothstep(0.62, 0.88, n1) * gr * 0.45);
+    }
   } else if (m == 15) {
     alb = trim;
   } else {
@@ -204,43 +294,123 @@ vec3 sampleAlb(int m, vec2 uv, float Hh){
 void main(){
   vec3 n = normalize(v_nrm);
   float mat = v_uvm.z;
+  int m = int(mat + 0.5);
   vec3 alb;
   if (mat < -0.5) {
     // Solid color path (routes / markers): u,v = r,g ; blue = -(mat+1)
     alb = toLin(vec3(v_uvm.x, v_uvm.y, clamp(-(mat + 1.0), 0.0, 1.0)));
   } else {
-    alb = sampleAlb(int(mat + 0.5), v_uvm.xy, max(v_pos.y, v_uvm.y));
+    alb = sampleAlb(m, v_uvm.xy, max(v_pos.y, v_uvm.y));
+  }
+
+  if (u_cine > 0.5 && mat > -0.5) {
+    float h = lum(alb);
+    if (m == 14 || m == 0) h = lum(texture(u_grass, v_pos.xz / 7.0).rgb) + vnoise(v_pos.xz * 0.35) * 0.15;
+    else if (m == 7) h = lum(texture(u_asphalt, v_pos.xz / 12.0).rgb);
+    else if (m == 2) h = lum(texture(u_brick, v_uvm.xy / 3.0).rgb);
+    else if (m == 1 || m == 11) h = lum(texture(u_stone, v_uvm.xy / 5.0).rgb);
+    else if (m == 5 || m == 6) h = lum(texture(u_slate, v_uvm.xy / 3.2).rgb);
+    float bump = (m == 12 || m == 10) ? 0.06 : (m == 14 || m == 0 || m == 7 ? 0.55 : 0.16);
+    n = bumpNormal(n, v_pos, h, bump);
   }
 
   vec3 L = normalize(u_sun);
   float ndl = clamp(dot(n, L), 0.0, 1.0);
   float sh = shadowFactor(n);
-  float ao = mix(0.62, 1.0, smoothstep(0.0, 4.0, v_pos.y));
+  if (u_cine > 0.5) sh = mix(0.76, 1.0, sh);
+  float ao = mix(0.74, 1.0, smoothstep(0.0, 4.0, v_pos.y));
   if (abs(n.y) > 0.85) ao = 1.0;
-  vec3 col = alb * (u_ambient * ao + u_sunColor * ndl * sh);
+  vec3 ambient = u_ambient;
+  if (u_cine > 0.5) {
+    ambient = mix(u_ambient, sampleHdri(n) * 0.28 + u_ambient * 0.72, 0.45);
+    ambient *= mix(1.0, 1.12, u_golden);
+  }
+  float sunBoost = u_cine > 0.5 ? 1.28 : 1.0;
+  vec3 col = alb * (ambient * ao * (u_cine > 0.5 ? 1.0 : 1.0) + u_sunColor * ndl * sh * sunBoost);
+  if (u_cine > 0.5) {
+    col *= mix(0.78, 1.08, ndl * sh);
+    col = max(col, alb * (ambient * 1.12 + vec3(0.07, 0.062, 0.048)));
+    // Golden sun is orange. Lawns should stay green under that light.
+    if (m == 0 || m == 14) {
+      col.g = max(col.g, col.r * 0.96);
+      col.b = min(col.b, col.g * 0.72);
+    }
+  }
 
+  vec3 V = normalize(u_cam - v_pos);
   // Soft specular on slate / glass
   if (mat > 4.5 && mat < 7.5) {
-    vec3 V = normalize(u_cam - v_pos);
     vec3 H = normalize(V + L);
     float sp = pow(max(dot(n, H), 0.0), 48.0) * (1.0 - 0.5 * abs(n.y));
     col += u_sunColor * sp * sh * 0.35;
   }
 
-  if (u_selected > 0.5 && abs(v_pick - u_selected) < 0.1) {
-    float hi = mix(0.55, 0.72, u_night);
-    col = mix(col, vec3(1.0, 0.78, 0.28), hi);
+  if (u_cine > 0.5 && mat > -0.5) {
+    float rough = materialRough(m, v_pos);
+    float ndv = clamp(dot(n, V), 0.0, 1.0);
+    float fres = 0.04 + 0.96 * pow(1.0 - ndv, 5.0);
+    vec3 R = reflect(-V, n);
+    if (m == 10) {
+      R.xz += vec2(sin(v_pos.x * 1.7 + v_pos.z), cos(v_pos.z * 1.4 - v_pos.x)) * 0.035;
+      R = normalize(R);
+    }
+    vec3 env = sampleHdri(R);
+    float gloss = (1.0 - rough);
+    float refl = (m == 12 || m == 10) ? 0.72 : ((m == 7 || m == 8) ? 0.78 * u_wet : 0.0);
+    col = mix(col, env * 0.92, fres * gloss * refl);
+    vec3 H = normalize(V + L);
+    float specPow = mix(12.0, 180.0, gloss);
+    col += u_sunColor * pow(max(dot(n, H), 0.0), specPow) * gloss * sh * 0.65;
+
+    if (u_ssr > 0.5 && gloss > 0.35) {
+      vec3 rp = v_pos;
+      vec3 rd = R;
+      float hit = 0.0;
+      vec2 hitUv = vec2(0.0);
+      for (int i = 0; i < 10; i++) {
+        rp += rd * (1.6 + float(i) * 1.8);
+        vec4 clip = u_vp * vec4(rp, 1.0);
+        if (clip.w <= 0.0) break;
+        vec2 uv = clip.xy / clip.w * 0.5 + 0.5;
+        if (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0) break;
+        float sd = texture(u_prevDepth, uv).r;
+        float rdpt = clip.z / clip.w * 0.5 + 0.5;
+        if (rdpt > sd && rdpt - sd < 0.02) {
+          hit = 1.0;
+          hitUv = uv;
+          break;
+        }
+      }
+      if (hit > 0.5) {
+        vec3 refl = texture(u_prevColor, hitUv).rgb;
+        col = mix(col, refl, fres * gloss * 0.55);
+      }
+    }
   }
 
-  // Distance haze
-  float dist = length(v_pos - u_cam);
-  float fogAmt = (1.0 - exp(-max(dist - 380.0, 0.0) * 0.00085 * u_fog));
-  col = mix(col, u_haze, clamp(fogAmt, 0.0, 0.88));
+  if (u_selected > 0.5 && abs(v_pick - u_selected) < 0.1) {
+    // Keep materials readable: a light warm lift, not a flat wash.
+    col = mix(col, col * vec3(1.12, 1.05, 0.88) + vec3(0.05, 0.035, 0.01), 0.28);
+  }
 
-  col = max(col, vec3(0.05 + 0.04 * u_night));
-  // Simple gamma out
-  col = pow(max(col, vec3(0.0)), vec3(1.0 / 2.2));
-  outColor = vec4(col, 1.0);
+  // Distance haze / aerial perspective. Cinematic lighting is linear, so haze
+  // colors are linearized and kept below the display white that washed the map.
+  float dist = length(v_pos - u_cam);
+  float fogStart = u_cine > 0.5 ? mix(280.0, 150.0, u_golden) : 380.0;
+  float fogDen = u_cine > 0.5 ? mix(0.00042, 0.00085, u_golden) : 0.00085;
+  float fogAmt = (1.0 - exp(-max(dist - fogStart, 0.0) * fogDen * u_fog));
+  vec3 hazeLin = pow(max(u_haze, vec3(0.0)), vec3(2.2));
+  vec3 haze = u_cine > 0.5 ? mix(hazeLin, vec3(0.42, 0.30, 0.18), 0.28 * u_golden) : u_haze;
+  col = mix(col, haze, clamp(fogAmt, 0.0, u_cine > 0.5 ? 0.22 : 0.72));
+
+  outVel = vec2(0.0);
+  if (u_cine > 0.5) {
+    outColor = vec4(max(col, vec3(0.0)), 1.0);
+  } else {
+    col = max(col, vec3(0.05 + 0.04 * u_night));
+    col = pow(max(col, vec3(0.0)), vec3(1.0 / 2.2));
+    outColor = vec4(col, 1.0);
+  }
 }`;
 
 const DEPTH_VS = `#version 300 es
@@ -264,11 +434,19 @@ layout(location=3) in vec4 a_inst;  // x, z, radius, height
 layout(location=4) in float a_seed;
 uniform mat4 u_vp;
 uniform mat4 u_lightVp;
+uniform sampler2D u_height;
+uniform vec4 u_terrain; // minX, minZ, step, cols
 out vec3 v_pos;
 out vec3 v_nrm;
 out vec2 v_uv;
 out float v_seed;
 out vec4 v_lightClip;
+float terrainY(vec2 xz){
+  if (u_terrain.z < 0.5) return 0.0;
+  vec2 g = (xz - u_terrain.xy) / u_terrain.z;
+  vec2 uv = (g + 0.5) / vec2(u_terrain.w, u_terrain.w * 0.0 + 126.0);
+  return texture(u_height, uv).r;
+}
 void main(){
   float a = a_seed * 6.2831853;
   float c = cos(a); float s = sin(a);
@@ -278,7 +456,8 @@ void main(){
   n.xz = mat2(c, s, -s, c) * n.xz;
   float r = a_inst.z;
   float h = a_inst.w;
-  vec3 w = vec3(a_inst.x, h - r * 0.95, a_inst.y) + p * vec3(r, r * 0.95, r);
+  float gy = terrainY(a_inst.xy);
+  vec3 w = vec3(a_inst.x, gy + h - r * 0.95, a_inst.y) + p * vec3(r, r * 0.95, r);
   v_pos = w;
   v_nrm = n;
   v_uv = a_uv;
@@ -304,7 +483,10 @@ uniform mediump float u_shadowStrength;
 uniform mediump float u_fog;
 uniform sampler2D u_shadowMap;
 uniform sampler2D u_leaf;
-out vec4 outColor;
+uniform mediump float u_cine;
+uniform mediump float u_golden;
+layout(location=0) out vec4 outColor;
+layout(location=1) out vec2 outVel;
 float hash21(vec2 p){
   p = fract(p * vec2(123.34, 456.21));
   p += dot(p, p + 45.32);
@@ -323,18 +505,45 @@ float shadowFactor(vec3 n) {
 }
 void main(){
   vec4 leaf = texture(u_leaf, v_uv);
-  if (leaf.a < 0.35) discard;
+  if (leaf.a < 0.18) discard;
   vec3 n = normalize(v_nrm);
   float ndl = clamp(dot(n, normalize(u_sun)), 0.0, 1.0);
   float sh = shadowFactor(n);
-  vec3 base = mix(vec3(0.18, 0.28, 0.12), vec3(0.30, 0.38, 0.16), fract(v_seed * 17.3));
+  vec3 base = mix(vec3(0.045, 0.08, 0.03), vec3(0.08, 0.13, 0.045), fract(v_seed * 17.3));
+  base = mix(base, pow(max(leaf.rgb, vec3(0.0)), vec3(2.2)) * vec3(0.40, 0.58, 0.30), 0.92);
   // Night: darken canopy slightly so buildings stay readable
   base *= mix(1.0, 0.55, u_night);
   vec3 col = base * (u_ambient * 0.9 + u_sunColor * ndl * sh);
+  if (u_cine > 0.5) {
+    // Soft wrap keeps leaf texture. Translucency tints the leaf itself so
+    // backlit crowns glow without turning into flat yellow cards.
+    float wrap = mix(ndl, clamp(dot(n, normalize(u_sun)) * 0.5 + 0.5, 0.0, 1.0), 0.42);
+    float back = pow(clamp(dot(normalize(u_cam - v_pos), -normalize(u_sun)), 0.0, 1.0), 1.45);
+    // Golden sun is orange. Multiplying it straight into leaf albedo turns
+    // sunlit crowns yellow, so foliage keeps a greener light.
+    vec3 leafSun = mix(u_sunColor, u_sunColor * vec3(0.62, 1.18, 0.48), 0.72);
+    col = base * (u_ambient * 0.78 + leafSun * wrap * sh * 0.62);
+    float rim = pow(1.0 - clamp(abs(dot(n, normalize(u_cam - v_pos))), 0.0, 1.0), 1.6);
+    float glow = back * (0.16 + rim * 0.28) * (0.28 + 0.42 * u_golden);
+    col += base * vec3(0.55, 1.05, 0.32) * glow;
+    // Keep leaf texture and a green canopy. A hard green floor turned
+    // camera-facing crowns into flat poster cards.
+    float leafL = dot(leaf.rgb, vec3(0.3, 0.59, 0.11));
+    col *= 0.86 + 0.16 * leafL;
+    col.g = max(col.g, col.r * 1.08);
+    col.b = min(col.b, col.g * 0.62);
+    col = min(col, base * (1.18 + 0.28 * u_golden * back) + vec3(0.012, 0.028, 0.006));
+  }
   float dist = length(v_pos - u_cam);
-  float fogAmt = (1.0 - exp(-max(dist - 380.0, 0.0) * 0.00085 * u_fog));
-  col = mix(col, u_haze, clamp(fogAmt, 0.0, 0.88));
-  outColor = vec4(pow(max(col, vec3(0.0)), vec3(1.0/2.2)), 1.0);
+  float fogStart = u_cine > 0.5 ? mix(240.0, 140.0, u_golden) : 380.0;
+  float fogDen = u_cine > 0.5 ? mix(0.00055, 0.0009, u_golden) : 0.001;
+  float fogAmt = (1.0 - exp(-max(dist - fogStart, 0.0) * fogDen * u_fog));
+  vec3 hazeLin = pow(max(u_haze, vec3(0.0)), vec3(2.2));
+  vec3 haze = u_cine > 0.5 ? mix(hazeLin, vec3(0.42, 0.30, 0.18), 0.28 * u_golden) : u_haze;
+  col = mix(col, haze, clamp(fogAmt, 0.0, u_cine > 0.5 ? 0.20 : 0.78));
+  outVel = vec2(0.0);
+  if (u_cine > 0.5) outColor = vec4(max(col, vec3(0.0)), 1.0);
+  else outColor = vec4(pow(max(col, vec3(0.0)), vec3(1.0/2.2)), 1.0);
 }`;
 
 const TRUNK_VS = `#version 300 es
@@ -342,12 +551,21 @@ precision highp float;
 layout(location=0) in vec3 a_pos;
 layout(location=1) in vec4 a_inst; // x,z,radius,height
 uniform mat4 u_vp;
+uniform sampler2D u_height;
+uniform vec4 u_terrain;
 out vec3 v_pos;
 out float v_shade;
+float terrainY(vec2 xz){
+  if (u_terrain.z < 0.5) return 0.0;
+  vec2 g = (xz - u_terrain.xy) / u_terrain.z;
+  vec2 uv = (g + 0.5) / vec2(u_terrain.w, 126.0);
+  return texture(u_height, uv).r;
+}
 void main(){
   float r = a_inst.z * 0.12;
   float h = a_inst.w * 0.55;
-  vec3 w = vec3(a_inst.x, 0.0, a_inst.y) + vec3(a_pos.x * r, a_pos.y * h, a_pos.z * r);
+  float gy = terrainY(a_inst.xy);
+  vec3 w = vec3(a_inst.x, gy, a_inst.y) + vec3(a_pos.x * r, a_pos.y * h, a_pos.z * r);
   v_pos = w;
   v_shade = 0.55 + 0.45 * a_pos.y;
   gl_Position = u_vp * vec4(w, 1.0);
@@ -360,12 +578,230 @@ in float v_shade;
 uniform mediump vec3 u_ambient;
 uniform mediump vec3 u_sunColor;
 uniform mediump float u_night;
-out vec4 outColor;
+uniform mediump float u_cine;
+layout(location=0) out vec4 outColor;
+layout(location=1) out vec2 outVel;
 void main(){
   vec3 col = vec3(0.28, 0.20, 0.12) * v_shade * (u_ambient + u_sunColor * 0.35);
   col *= mix(1.0, 0.6, u_night);
-  outColor = vec4(pow(max(col, vec3(0.0)), vec3(1.0/2.2)), 1.0);
+  outVel = vec2(0.0);
+  if (u_cine > 0.5) outColor = vec4(max(col, vec3(0.0)), 1.0);
+  else outColor = vec4(pow(max(col, vec3(0.0)), vec3(1.0/2.2)), 1.0);
 }`;
+
+const ACTOR_VS = `#version 300 es
+precision highp float;
+layout(location=0) in vec3 a_pos;
+layout(location=1) in vec4 a_pose;  // x, y, z, yaw
+layout(location=2) in vec3 a_scale;
+layout(location=3) in vec3 a_color;
+layout(location=4) in vec3 a_delta;
+uniform mat4 u_vp;
+uniform mat4 u_prevVp;
+uniform sampler2D u_height;
+uniform vec4 u_terrain;
+out vec3 v_nrm;
+out vec3 v_color;
+out vec4 v_clip;
+out vec4 v_prevClip;
+float terrainY(vec2 xz){
+  if (u_terrain.z < 0.5) return 0.0;
+  vec2 g = (xz - u_terrain.xy) / u_terrain.z;
+  vec2 g0 = floor(g);
+  vec2 f = g - g0;
+  float cols = u_terrain.w;
+  ivec2 i0 = ivec2(clamp(g0, vec2(0.0), vec2(cols - 2.0, 124.0)));
+  float h00 = texelFetch(u_height, i0, 0).r;
+  float h10 = texelFetch(u_height, i0 + ivec2(1, 0), 0).r;
+  float h01 = texelFetch(u_height, i0 + ivec2(0, 1), 0).r;
+  float h11 = texelFetch(u_height, i0 + ivec2(1, 1), 0).r;
+  float hx0 = mix(h00, h10, clamp(f.x, 0.0, 1.0));
+  float hx1 = mix(h01, h11, clamp(f.x, 0.0, 1.0));
+  return mix(hx0, hx1, clamp(f.y, 0.0, 1.0));
+}
+void main(){
+  float c = cos(a_pose.w); float s = sin(a_pose.w);
+  vec3 p = a_pos * a_scale;
+  // Clear the road ribbon and the lawn noise so wheels and feet stay visible.
+  float gy = terrainY(a_pose.xz) + 0.16;
+  vec3 w = vec3(a_pose.x, a_pose.y + gy, a_pose.z) + vec3(c * p.x + s * p.z, p.y, -s * p.x + c * p.z);
+  vec3 n = a_pos;
+  v_nrm = vec3(c * n.x + s * n.z, n.y, -s * n.x + c * n.z);
+  v_color = a_color;
+  v_clip = u_vp * vec4(w, 1.0);
+  v_prevClip = u_prevVp * vec4(w - a_delta, 1.0);
+  gl_Position = v_clip;
+}`;
+
+const ACTOR_FS = `#version 300 es
+precision mediump float;
+in vec3 v_nrm;
+in vec3 v_color;
+in vec4 v_clip;
+in vec4 v_prevClip;
+uniform mediump vec3 u_sun;
+uniform mediump vec3 u_ambient;
+uniform mediump float u_night;
+uniform mediump float u_cine;
+layout(location=0) out vec4 outColor;
+layout(location=1) out vec2 outVel;
+void main(){
+  float ndl = clamp(dot(normalize(v_nrm), normalize(u_sun)), 0.0, 1.0);
+  vec3 col = v_color * (u_ambient + vec3(0.85, 0.8, 0.7) * ndl * 0.65);
+  col *= mix(1.0, 0.72, u_night);
+  vec2 cur = v_clip.xy / max(v_clip.w, 1e-4) * 0.5 + 0.5;
+  vec2 prv = v_prevClip.xy / max(v_prevClip.w, 1e-4) * 0.5 + 0.5;
+  outVel = cur - prv;
+  if (u_cine > 0.5) outColor = vec4(max(col, vec3(0.0)), 1.0);
+  else outColor = vec4(pow(max(col, vec3(0.0)), vec3(1.0/2.2)), 1.0);
+}`;
+
+const SKY_VS = `#version 300 es
+precision highp float;
+const vec2 P[3] = vec2[3](vec2(-1.0,-1.0), vec2(3.0,-1.0), vec2(-1.0,3.0));
+out vec2 v_uv;
+void main(){
+  vec2 p = P[gl_VertexID];
+  v_uv = p * 0.5 + 0.5;
+  gl_Position = vec4(p, 0.999, 1.0);
+}`;
+
+const SKY_FS = `#version 300 es
+precision highp float;
+in vec2 v_uv;
+uniform mat4 u_invVp;
+uniform vec3 u_cam;
+uniform sampler2D u_hdri;
+uniform sampler2D u_hdriB;
+uniform float u_hdriMix;
+uniform float u_skyRot;
+uniform vec3 u_sun;
+uniform vec3 u_sunColor;
+uniform vec3 u_fallback;
+layout(location=0) out vec4 outColor;
+layout(location=1) out vec2 outVel;
+vec3 sampleHdri(vec3 dir){
+  vec3 d = normalize(dir);
+  vec2 uv = vec2(fract(atan(d.z, d.x) * 0.1591549 + 0.5 + u_skyRot), asin(clamp(d.y, -1.0, 1.0)) * 0.3183099 + 0.5);
+  vec3 hdr = mix(texture(u_hdri, uv).rgb, texture(u_hdriB, uv).rgb, clamp(u_hdriMix, 0.0, 1.0));
+  hdr *= 0.48;
+  float peak = max(hdr.r, max(hdr.g, hdr.b));
+  float knee = 1.05;
+  if (peak > knee) {
+    float rolled = knee + (1.0 - exp(-(peak - knee) * 0.42)) * 1.35;
+    hdr *= rolled / peak;
+  }
+  return hdr;
+}
+void main(){
+  vec4 clip = vec4(v_uv * 2.0 - 1.0, 1.0, 1.0);
+  vec4 world = u_invVp * clip;
+  vec3 dir = normalize(world.xyz / max(world.w, 1e-5) - u_cam);
+  vec3 col = sampleHdri(dir);
+  // Keep the HDRI sunset readable. A mild warm grade toward the sun, a cooler
+  // zenith away from it, and a tight disk that can bloom without bleaching the sky.
+  float low = 1.0 - smoothstep(0.02, 0.42, u_sun.y);
+  float toward = pow(max(dot(dir, normalize(u_sun)), 0.0), 0.55);
+  float horizon = pow(1.0 - clamp(dir.y, 0.0, 1.0), 1.35);
+  float lum0 = dot(col, vec3(0.30, 0.59, 0.11));
+  col = mix(vec3(lum0), col, 1.55);
+  // HDRI sunset sits high after exposure. Bring it down so the horizon
+  // stays orange instead of grading to cream, then add a tight sun disk.
+  col *= mix(1.0, 0.20, low);
+  col *= mix(vec3(1.0), vec3(1.72, 0.52, 0.18), low * (0.42 + 0.58 * toward) * (0.52 + 0.48 * horizon));
+  col *= mix(vec3(1.0), vec3(0.78, 0.74, 0.92), low * (1.0 - toward) * 0.45);
+  // Tight core plus a short halo so bloom reads as sun, not a flat yellow plate.
+  float sunDot = max(dot(dir, normalize(u_sun)), 0.0);
+  float sun = pow(sunDot, 1800.0);
+  float halo = pow(sunDot, 220.0);
+  col += vec3(1.7, 0.9, 0.30) * sun * 1.55;
+  col += vec3(0.36, 0.16, 0.05) * halo * 0.28;
+  col = min(col, vec3(4.5));
+  if (dot(col, vec3(0.3, 0.5, 0.2)) < 0.001) col = u_fallback;
+  outVel = vec2(0.0);
+  outColor = vec4(col, 1.0);
+}`;
+
+const PART_VS = `#version 300 es
+precision highp float;
+layout(location=0) in vec3 a_pos;
+layout(location=1) in vec3 a_col;
+uniform mat4 u_vp;
+uniform float u_size;
+out vec3 v_col;
+void main(){
+  v_col = a_col;
+  gl_Position = u_vp * vec4(a_pos, 1.0);
+  // Keep motes a few pixels wide. A steep falloff turned nearby dust into blobs.
+  gl_PointSize = clamp(u_size * (18.0 / max(gl_Position.w, 8.0)), 1.4, 4.5);
+}`;
+
+const PART_FS = `#version 300 es
+precision mediump float;
+in vec3 v_col;
+out vec4 outColor;
+void main(){
+  vec2 p = gl_PointCoord * 2.0 - 1.0;
+  float d = dot(p, p);
+  if (d > 1.0) discard;
+  outColor = vec4(v_col, (1.0 - d) * 0.22);
+}`;
+
+const TREE_DEPTH_VS = `#version 300 es
+precision highp float;
+layout(location=0) in vec3 a_pos;
+layout(location=2) in vec2 a_uv;
+layout(location=3) in vec4 a_inst;
+layout(location=4) in float a_seed;
+uniform mat4 u_lightVp;
+uniform sampler2D u_height;
+uniform vec4 u_terrain;
+out vec2 v_uv;
+float terrainY(vec2 xz){
+  if (u_terrain.z < 0.5) return 0.0;
+  vec2 g = (xz - u_terrain.xy) / u_terrain.z;
+  vec2 uv = (g + 0.5) / vec2(u_terrain.w, 126.0);
+  return texture(u_height, uv).r;
+}
+void main(){
+  float a = a_seed * 6.2831853;
+  float c = cos(a); float s = sin(a);
+  vec3 p = a_pos;
+  p.xz = mat2(c, s, -s, c) * p.xz;
+  float r = a_inst.z;
+  float h = a_inst.w;
+  float gy = terrainY(a_inst.xy);
+  vec3 w = vec3(a_inst.x, gy + h - r * 0.95, a_inst.y) + p * vec3(r, r * 0.95, r);
+  v_uv = a_uv;
+  gl_Position = u_lightVp * vec4(w, 1.0);
+}`;
+
+const TREE_DEPTH_FS = `#version 300 es
+precision mediump float;
+in vec2 v_uv;
+uniform sampler2D u_leaf;
+void main(){
+  if (texture(u_leaf, v_uv).a < 0.72) discard;
+}`;
+
+function buildUnitBox() {
+  // Centered unit cube, Y from 0 to 1 so instances sit on the ground.
+  const p = [];
+  const faces = [
+    [0, 0, 1, 1, 0, 1, 1, 1, 1, 0, 1, 1],
+    [1, 0, 0, 0, 0, 0, 0, 1, 0, 1, 1, 0],
+    [1, 0, 1, 1, 0, 0, 1, 1, 0, 1, 1, 1],
+    [0, 0, 0, 0, 0, 1, 0, 1, 1, 0, 1, 0],
+    [0, 1, 1, 1, 1, 1, 1, 1, 0, 0, 1, 0],
+    [0, 0, 0, 1, 0, 0, 1, 0, 1, 0, 0, 1],
+  ];
+  for (const f of faces) {
+    const v = [];
+    for (let i = 0; i < 4; i++) v.push([f[i * 3] - 0.5, f[i * 3 + 1], f[i * 3 + 2] - 0.5]);
+    for (const idx of [0, 1, 2, 0, 2, 3]) p.push(v[idx][0], v[idx][1], v[idx][2]);
+  }
+  return { P: new Float32Array(p), count: p.length / 3 };
+}
 
 function compile(gl, type, src) {
   const s = gl.createShader(type);
@@ -544,6 +980,11 @@ function loadTexture(gl, url, repeat) {
     gl.bindTexture(gl.TEXTURE_2D, tex);
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, img);
     gl.generateMipmap(gl.TEXTURE_2D);
+    const aniso = gl.getExtension("EXT_texture_filter_anisotropic");
+    if (aniso) {
+      const max = gl.getParameter(aniso.MAX_TEXTURE_MAX_ANISOTROPY_EXT) || 1;
+      gl.texParameterf(gl.TEXTURE_2D, aniso.TEXTURE_MAX_ANISOTROPY_EXT, Math.min(8, max));
+    }
   };
   img.src = url;
   return tex;
@@ -554,23 +995,25 @@ function makeLeafTexture(gl) {
   c.width = c.height = 128;
   const x = c.getContext("2d");
   x.clearRect(0, 0, 128, 128);
-  for (let i = 0; i < 900; i++) {
+  for (let i = 0; i < 460; i++) {
     const a = Math.random() * Math.PI * 2;
-    const r = Math.sqrt(Math.random()) * 48;
+    const r = Math.sqrt(Math.random()) * 46;
     const px = 64 + Math.cos(a) * r;
     const py = 64 + Math.sin(a) * r;
     const l = 90 + Math.random() * 80;
-    x.fillStyle = `rgba(${l * 0.55},${l},${l * 0.4},${0.55 + Math.random() * 0.4})`;
+    x.fillStyle = `rgba(${Math.round(l * 0.42)},${Math.round(l * 0.88)},${Math.round(l * 0.30)},${0.62 + Math.random() * 0.35})`;
     x.beginPath();
-    x.ellipse(px, py, 3 + Math.random() * 4, 2 + Math.random() * 3, Math.random() * 3, 0, Math.PI * 2);
+    x.ellipse(px, py, 2.4 + Math.random() * 3.2, 1.6 + Math.random() * 2.4, Math.random() * 3, 0, Math.PI * 2);
     x.fill();
   }
   const tex = gl.createTexture();
   gl.bindTexture(gl.TEXTURE_2D, tex);
   gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, c);
-  gl.generateMipmap(gl.TEXTURE_2D);
-  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+  // No mipmaps: averaged alpha was discarding whole crowns, especially at night.
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
   return tex;
 }
 
@@ -600,7 +1043,7 @@ function buildCrownMesh(cardCount) {
       d[2] * t1[0] - d[0] * t1[2],
       d[0] * t1[1] - d[1] * t1[0],
     ]);
-    const s = (cardCount < 40 ? 0.42 : 0.28) + rnd() * 0.1;
+    const s = (cardCount < 40 ? 0.42 : 0.22) + rnd() * 0.08;
     const corners = [[-1, -1], [1, -1], [1, 1], [-1, -1], [1, 1], [-1, 1]];
     for (const [a, b] of corners) {
       const px = c[0] + t1[0] * a * s + t2[0] * b * s;
@@ -640,15 +1083,28 @@ export function createRenderer(canvas, options = {}) {
   const dbg = gl.getExtension("WEBGL_debug_renderer_info");
   const gpuName = dbg ? String(gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL) || "") : "";
   const softwareGl = /swiftshader|llvmpipe|softpipe|software/i.test(gpuName);
-  const shadowsEnabled = !softwareGl;
+  // Soft shadows stay on for cinematic captures, including software GL used by tests.
+  const shadowsEnabled = true;
 
   const isPhone = !!options.phone || (typeof window !== "undefined" && window.matchMedia && window.matchMedia("(max-width: 700px), (pointer: coarse)").matches);
-  const quality = softwareGl ? 0.0 : isPhone ? 0.45 : 1.0;
+  const quality = isPhone ? 0.45 : 1.0;
 
   const prog = linkProgram(gl, VS, FS);
   const depthProg = shadowsEnabled ? linkProgram(gl, DEPTH_VS, DEPTH_FS) : null;
   const treeProg = linkProgram(gl, TREE_VS, TREE_FS);
   const trunkProg = linkProgram(gl, TRUNK_VS, TRUNK_FS);
+  const actorProg = linkProgram(gl, ACTOR_VS, ACTOR_FS);
+  const skyProg = linkProgram(gl, SKY_VS, SKY_FS);
+  const partProg = linkProgram(gl, PART_VS, PART_FS);
+  const treeDepthProg = linkProgram(gl, TREE_DEPTH_VS, TREE_DEPTH_FS);
+  let cinematic = null;
+  try {
+    cinematic = createCinematic(gl, { phone: isPhone });
+  } catch (err) {
+    console.warn("cinematic post unavailable", err);
+  }
+  let cineOn = options.cinematic !== false;
+  let wet = 0;
 
   const texBase = options.texBase || "./tex/";
   const tGround = loadTexture(gl, texBase + "ground.jpg", false);
@@ -682,6 +1138,16 @@ export function createRenderer(canvas, options = {}) {
     grass: loc(prog, "u_grass"),
     concrete: loc(prog, "u_concrete"),
     asphalt: loc(prog, "u_asphalt"),
+    cine: loc(prog, "u_cine"),
+    wet: loc(prog, "u_wet"),
+    ssr: loc(prog, "u_ssr"),
+    hdri: loc(prog, "u_hdri"),
+    hdriB: loc(prog, "u_hdriB"),
+    hdriMix: loc(prog, "u_hdriMix"),
+    skyRot: loc(prog, "u_skyRot"),
+    golden: loc(prog, "u_golden"),
+    prevColor: loc(prog, "u_prevColor"),
+    prevDepth: loc(prog, "u_prevDepth"),
   };
   const uDepthLightVp = depthProg ? loc(depthProg, "u_lightVp") : null;
   const uTree = {
@@ -697,12 +1163,19 @@ export function createRenderer(canvas, options = {}) {
     fog: loc(treeProg, "u_fog"),
     shadowMap: loc(treeProg, "u_shadowMap"),
     leaf: loc(treeProg, "u_leaf"),
+    cine: loc(treeProg, "u_cine"),
+    golden: loc(treeProg, "u_golden"),
+    height: loc(treeProg, "u_height"),
+    terrain: loc(treeProg, "u_terrain"),
   };
   const uTrunk = {
     vp: loc(trunkProg, "u_vp"),
     ambient: loc(trunkProg, "u_ambient"),
     sunColor: loc(trunkProg, "u_sunColor"),
     night: loc(trunkProg, "u_night"),
+    cine: loc(trunkProg, "u_cine"),
+    height: loc(trunkProg, "u_height"),
+    terrain: loc(trunkProg, "u_terrain"),
   };
 
   const vao = gl.createVertexArray();
@@ -716,7 +1189,7 @@ export function createRenderer(canvas, options = {}) {
   let routeIndexCount = 0;
 
   // Trees
-  const crownCards = quality < 0.5 ? 18 : softwareGl ? 10 : 36;
+  const crownCards = quality < 0.5 ? 28 : 52;
   const crown = buildCrownMesh(crownCards);
   const trunk = buildTrunkMesh();
   const treeVao = gl.createVertexArray();
@@ -729,6 +1202,189 @@ export function createRenderer(canvas, options = {}) {
   const trunkVbo = gl.createBuffer();
   let treeCount = 0;
   let treeInstances = new Float32Array(0);
+
+  const actorMesh = buildUnitBox();
+  const actorVao = gl.createVertexArray();
+  const actorVbo = gl.createBuffer();
+  const actorInst = gl.createBuffer();
+  const actorDelta = gl.createBuffer();
+  let actorCount = 0;
+  let actorPrev = null;
+  let actorMoved = 0;
+  let movers = [];
+  gl.bindVertexArray(actorVao);
+  gl.bindBuffer(gl.ARRAY_BUFFER, actorVbo);
+  gl.bufferData(gl.ARRAY_BUFFER, actorMesh.P, gl.STATIC_DRAW);
+  gl.enableVertexAttribArray(0);
+  gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 0, 0);
+  gl.bindBuffer(gl.ARRAY_BUFFER, actorInst);
+  const actorStride = 40;
+  gl.enableVertexAttribArray(1);
+  gl.vertexAttribPointer(1, 4, gl.FLOAT, false, actorStride, 0);
+  gl.vertexAttribDivisor(1, 1);
+  gl.enableVertexAttribArray(2);
+  gl.vertexAttribPointer(2, 3, gl.FLOAT, false, actorStride, 16);
+  gl.vertexAttribDivisor(2, 1);
+  gl.enableVertexAttribArray(3);
+  gl.vertexAttribPointer(3, 3, gl.FLOAT, false, actorStride, 28);
+  gl.vertexAttribDivisor(3, 1);
+  gl.bindBuffer(gl.ARRAY_BUFFER, actorDelta);
+  gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(3), gl.DYNAMIC_DRAW);
+  gl.enableVertexAttribArray(4);
+  gl.vertexAttribPointer(4, 3, gl.FLOAT, false, 0, 0);
+  gl.vertexAttribDivisor(4, 1);
+  gl.bindVertexArray(null);
+  const uActor = {
+    vp: loc(actorProg, "u_vp"),
+    prevVp: loc(actorProg, "u_prevVp"),
+    sun: loc(actorProg, "u_sun"),
+    ambient: loc(actorProg, "u_ambient"),
+    night: loc(actorProg, "u_night"),
+    cine: loc(actorProg, "u_cine"),
+    height: loc(actorProg, "u_height"),
+    terrain: loc(actorProg, "u_terrain"),
+  };
+
+  const heightTex = gl.createTexture();
+  gl.bindTexture(gl.TEXTURE_2D, heightTex);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.R32F, 1, 1, 0, gl.RED, gl.FLOAT, new Float32Array([0]));
+  let terrainInfo = [0, 0, 0, 1];
+  let terrainGrid = null;
+
+  const skyVao = gl.createVertexArray();
+  const partVao = gl.createVertexArray();
+  const partVbo = gl.createBuffer();
+  const particleCount = isPhone ? 80 : 220;
+  const particles = new Float32Array(particleCount * 6);
+  for (let i = 0; i < particleCount; i++) {
+    particles[i * 6] = (Math.random() - 0.5) * 420;
+    particles[i * 6 + 1] = 1 + Math.random() * 18;
+    particles[i * 6 + 2] = (Math.random() - 0.5) * 420;
+    const leaf = i % 5 === 0;
+    particles[i * 6 + 3] = leaf ? 0.28 : 0.42;
+    particles[i * 6 + 4] = leaf ? 0.20 : 0.36;
+    particles[i * 6 + 5] = leaf ? 0.10 : 0.24;
+  }
+  gl.bindVertexArray(partVao);
+  gl.bindBuffer(gl.ARRAY_BUFFER, partVbo);
+  gl.bufferData(gl.ARRAY_BUFFER, particles, gl.DYNAMIC_DRAW);
+  gl.enableVertexAttribArray(0);
+  gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 24, 0);
+  gl.enableVertexAttribArray(1);
+  gl.vertexAttribPointer(1, 3, gl.FLOAT, false, 24, 12);
+  gl.bindVertexArray(null);
+
+  let prevColor = null;
+  let prevDepth = null;
+  let prevFbo = null;
+  let prevW = 0;
+  let prevH = 0;
+  let lastCam = null;
+  let lastVp = null;
+  let cineTime = 0;
+
+  function ensurePrev(w, h) {
+    if (prevColor && prevW === w && prevH === h) return;
+    prevW = w;
+    prevH = h;
+    prevColor = gl.createTexture();
+    gl.bindTexture(gl.TEXTURE_2D, prevColor);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    const hdr = gl.getExtension("EXT_color_buffer_float") || gl.getExtension("EXT_color_buffer_half_float");
+    if (hdr) gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA16F, w, h, 0, gl.RGBA, gl.HALF_FLOAT, null);
+    else gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+    prevDepth = gl.createTexture();
+    gl.bindTexture(gl.TEXTURE_2D, prevDepth);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.DEPTH_COMPONENT24, w, h, 0, gl.DEPTH_COMPONENT, gl.UNSIGNED_INT, null);
+    prevFbo = gl.createFramebuffer();
+    gl.bindFramebuffer(gl.FRAMEBUFFER, prevFbo);
+    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, prevColor, 0);
+    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.TEXTURE_2D, prevDepth, 0);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+  }
+
+  function bindHeight(program, heightLoc, terrainLoc) {
+    gl.activeTexture(gl.TEXTURE8);
+    gl.bindTexture(gl.TEXTURE_2D, heightTex);
+    gl.uniform1i(heightLoc, 8);
+    gl.uniform4f(terrainLoc, terrainInfo[0], terrainInfo[1], terrainInfo[2], terrainInfo[3]);
+  }
+
+  function hdriPair() {
+    if (!cinematic) return { a: heightTex, b: heightTex, mix: 0 };
+    const phase = lighting.phase;
+    const elev = lastElev;
+    let a = cinematic.skyForPhase(phase === "dusk" ? "golden" : phase) || heightTex;
+    let b = a;
+    let mix = 0;
+    if (elev > 12) {
+      a = cinematic.hdris.day || a;
+      b = cinematic.hdris.golden || a;
+      mix = 0;
+    } else if (elev > 7) {
+      a = cinematic.hdris.golden || a;
+      b = cinematic.hdris.day || a;
+      mix = Math.min(1, (elev - 7) / 6);
+    } else if (elev > -3) {
+      a = cinematic.hdris.golden || cinematic.hdris.dawn || a;
+      b = cinematic.hdris.dawn || a;
+      mix = elev < 0 ? 0.45 : 0.15;
+    } else {
+      a = cinematic.hdris.night || a;
+      b = cinematic.hdris.golden || a;
+      mix = Math.max(0, Math.min(0.4, (elev + 10) / 16));
+    }
+    return { a, b, mix };
+  }
+
+  function skyRotation() {
+    const campusU = Math.atan2(sunDir[2], sunDir[0]) / (Math.PI * 2) + 0.5;
+    const phase = lighting.phase;
+    const hdriU = phase === "night" ? 0.625 : phase === "day" ? 0.617 : 0.600;
+    return hdriU - campusU;
+  }
+
+  function invertVp(m) {
+    return invert4(m);
+  }
+
+  function invert4(m) {
+    const a = [];
+    for (let r = 0; r < 4; r++) {
+      a[r] = [];
+      for (let c = 0; c < 4; c++) a[r][c] = m[c * 4 + r];
+      for (let c = 0; c < 4; c++) a[r][4 + c] = r === c ? 1 : 0;
+    }
+    for (let i = 0; i < 4; i++) {
+      let piv = i;
+      for (let r = i + 1; r < 4; r++) if (Math.abs(a[r][i]) > Math.abs(a[piv][i])) piv = r;
+      if (Math.abs(a[piv][i]) < 1e-8) return null;
+      const tmp = a[i];
+      a[i] = a[piv];
+      a[piv] = tmp;
+      const d = a[i][i];
+      for (let c = 0; c < 8; c++) a[i][c] /= d;
+      for (let r = 0; r < 4; r++) {
+        if (r === i) continue;
+        const f = a[r][i];
+        for (let c = 0; c < 8; c++) a[r][c] -= f * a[i][c];
+      }
+    }
+    const inv = new Float32Array(16);
+    for (let r = 0; r < 4; r++) for (let c = 0; c < 4; c++) inv[c * 4 + r] = a[r][4 + c];
+    return inv;
+  }
 
   gl.bindVertexArray(treeVao);
   gl.bindBuffer(gl.ARRAY_BUFFER, crownVbo);
@@ -787,6 +1443,7 @@ export function createRenderer(canvas, options = {}) {
   }
 
   let lighting = lightingFromElevation(45);
+  let lastElev = 45;
   let sunDir = [0.45, 0.82, 0.35];
   let lightVp = lightViewProj(sunDir);
   let lastShadowKey = "";
@@ -794,7 +1451,7 @@ export function createRenderer(canvas, options = {}) {
 
   function ensureShadowSize(cssW) {
     if (!shadowsEnabled || !shadowTex) return;
-    const want = cssW < 700 || quality < 0.5 ? 256 : 512;
+    const want = cssW < 700 || quality < 0.5 ? 512 : 1024;
     if (want === shadowSize) return;
     shadowSize = want;
     gl.bindTexture(gl.TEXTURE_2D, shadowTex);
@@ -851,12 +1508,8 @@ export function createRenderer(canvas, options = {}) {
     gl.uniformMatrix4fv(uDepthLightVp, false, lightVp);
     gl.bindVertexArray(vao);
     gl.drawElements(gl.TRIANGLES, indexCount, gl.UNSIGNED_INT, 0);
-    // Trees cast soft-ish blobs via crown depth (skip on phone for speed)
-    if (treeCount && quality > 0.5) {
-      gl.bindVertexArray(treeVao);
-      // depth program only reads location 0 — crown positions work; instances need a depth-with-instance shader.
-      // Skip tree shadows on depth-only path to avoid incorrect draws; directional shade still darkens.
-    }
+    // Crown cards write solid shadow blobs. Buildings and trunks still cast;
+    // contact darkening under trees comes from the AO pass.
     gl.bindVertexArray(null);
     gl.disable(gl.POLYGON_OFFSET_FILL);
     gl.colorMask(true, true, true, true);
@@ -900,9 +1553,9 @@ export function createRenderer(canvas, options = {}) {
       // Phone / software: thin further
       let list = trees;
       if (quality < 0.5) {
-        list = trees.filter((_, i) => i % 2 === 0).slice(0, 420);
+        list = trees.filter((_, i) => i % 2 === 0).slice(0, 520);
       } else if (softwareGl) {
-        list = trees.filter((_, i) => i % 3 === 0).slice(0, 280);
+        list = trees.slice(0, 900);
       }
       const inst = new Float32Array(list.length * 4);
       const seeds = new Float32Array(list.length);
@@ -922,6 +1575,36 @@ export function createRenderer(canvas, options = {}) {
       gl.bufferData(gl.ARRAY_BUFFER, seeds, gl.STATIC_DRAW);
       lastShadowKey = "";
     },
+    setActors(instances) {
+      // instances: Float32Array of [x,y,z,yaw, sx,sy,sz, r,g,b] * n
+      actorCount = instances ? Math.floor(instances.length / 10) : 0;
+      if (!actorCount) {
+        actorPrev = null;
+        actorMoved = 0;
+        return;
+      }
+      const deltas = new Float32Array(actorCount * 3);
+      actorMoved = 0;
+      if (actorPrev && actorPrev.length === instances.length) {
+        for (let i = 0; i < actorCount; i++) {
+          const dx = instances[i * 10] - actorPrev[i * 10];
+          const dy = instances[i * 10 + 1] - actorPrev[i * 10 + 1];
+          const dz = instances[i * 10 + 2] - actorPrev[i * 10 + 2];
+          deltas[i * 3] = dx;
+          deltas[i * 3 + 1] = dy;
+          deltas[i * 3 + 2] = dz;
+          if (dx * dx + dz * dz > 0.0004) actorMoved += 1;
+        }
+      }
+      actorPrev = instances.slice();
+      gl.bindBuffer(gl.ARRAY_BUFFER, actorInst);
+      gl.bufferData(gl.ARRAY_BUFFER, instances, gl.DYNAMIC_DRAW);
+      gl.bindBuffer(gl.ARRAY_BUFFER, actorDelta);
+      gl.bufferData(gl.ARRAY_BUFFER, deltas, gl.DYNAMIC_DRAW);
+    },
+    setMovers(list) {
+      movers = list || [];
+    },
     setCameraPos(pos) {
       camPos = pos;
     },
@@ -935,8 +1618,10 @@ export function createRenderer(canvas, options = {}) {
         d = normalize3([azX / horiz * 0.55, 0.75, azZ / horiz * 0.55]);
       }
       sunDir = d;
+      lastElev = elev;
       lighting = lightingFromElevation(elev);
       if (!shadowsEnabled) lighting.shadowStrength = 0;
+      else if (cineOn) lighting.shadowStrength = Math.min(0.48, lighting.shadowStrength);
       lightVp = lightViewProj(d);
       const key = `${d[0].toFixed(2)}|${d[1].toFixed(2)}|${d[2].toFixed(2)}|${shadowSize}|${lighting.shadowStrength > 0.05 ? 1 : 0}`;
       if (key !== lastShadowKey) {
@@ -945,14 +1630,68 @@ export function createRenderer(canvas, options = {}) {
       }
       return lighting;
     },
-    draw(vp, selectedPick) {
+    setCinematic(on) {
+      cineOn = !!on && !!cinematic;
+      lastShadowKey = "";
+    },
+    setWet(amount) {
+      wet = Math.max(0, Math.min(1, amount));
+    },
+    setTerrain(grid) {
+      terrainGrid = grid;
+      if (!grid) {
+        terrainInfo = [0, 0, 0, 1];
+        return;
+      }
+      terrainInfo = [grid.minX, grid.minZ, grid.step, grid.cols];
+      const data = new Float32Array(grid.cols * grid.rows);
+      for (let i = 0; i < data.length; i++) data[i] = grid.heights[i] || 0;
+      gl.bindTexture(gl.TEXTURE_2D, heightTex);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.R32F, grid.cols, grid.rows, 0, gl.RED, gl.FLOAT, data);
+    },
+    async loadSkies(base) {
+      if (cinematic) await cinematic.loadSkies(base);
+    },
+    cinematicEnabled() {
+      return cineOn;
+    },
+    draw(vp, selectedPick, frameOpts = {}) {
       const sky = lighting.sky;
       const cam = camFromVp(vp);
+      const useCine = !!(cineOn && cinematic);
+      cineTime += 0.016;
+      if (useCine) cinematic.begin(canvas.width, canvas.height);
       gl.enable(gl.DEPTH_TEST);
       gl.disable(gl.CULL_FACE);
       gl.viewport(0, 0, canvas.width, canvas.height);
       gl.clearColor(sky[0], sky[1], sky[2], 1);
       gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+
+      const skies = hdriPair();
+      if (useCine) {
+        const inv = invertVp(vp);
+        if (inv) {
+          gl.depthMask(false);
+          gl.useProgram(skyProg);
+          gl.bindVertexArray(skyVao);
+          gl.uniformMatrix4fv(loc(skyProg, "u_invVp"), false, inv);
+          gl.uniform3f(loc(skyProg, "u_cam"), cam[0], cam[1], cam[2]);
+          gl.activeTexture(gl.TEXTURE0);
+          gl.bindTexture(gl.TEXTURE_2D, skies.a);
+          gl.uniform1i(loc(skyProg, "u_hdri"), 0);
+          gl.activeTexture(gl.TEXTURE1);
+          gl.bindTexture(gl.TEXTURE_2D, skies.b);
+          gl.uniform1i(loc(skyProg, "u_hdriB"), 1);
+          gl.uniform1f(loc(skyProg, "u_hdriMix"), skies.mix);
+          gl.uniform1f(loc(skyProg, "u_skyRot"), skyRotation());
+          gl.uniform3f(loc(skyProg, "u_sun"), sunDir[0], sunDir[1], sunDir[2]);
+          gl.uniform3f(loc(skyProg, "u_sunColor"), lighting.sunColor[0], lighting.sunColor[1], lighting.sunColor[2]);
+          gl.uniform3f(loc(skyProg, "u_fallback"), sky[0], sky[1], sky[2]);
+          gl.drawArrays(gl.TRIANGLES, 0, 3);
+          gl.depthMask(true);
+        }
+      }
+
       gl.useProgram(prog);
       gl.uniformMatrix4fv(u.vp, false, vp);
       gl.uniformMatrix4fv(u.lightVp, false, lightVp);
@@ -966,6 +1705,28 @@ export function createRenderer(canvas, options = {}) {
       gl.uniform1f(u.shadowStrength, shadowsEnabled ? lighting.shadowStrength : 0);
       gl.uniform1f(u.fog, 1.0);
       gl.uniform1f(u.quality, quality);
+      gl.uniform1f(u.cine, useCine ? 1 : 0);
+      gl.uniform1f(u.wet, useCine ? wet : 0);
+      gl.uniform1f(u.ssr, useCine && !isPhone && prevColor ? 1 : 0);
+      gl.activeTexture(gl.TEXTURE9);
+      gl.bindTexture(gl.TEXTURE_2D, skies.a);
+      gl.uniform1i(u.hdri, 9);
+      gl.activeTexture(gl.TEXTURE10);
+      gl.bindTexture(gl.TEXTURE_2D, skies.b);
+      gl.uniform1i(u.hdriB, 10);
+      gl.uniform1f(u.hdriMix, skies.mix);
+      gl.uniform1f(u.skyRot, skyRotation());
+      const goldenAmt = lighting.phase === "golden" || lighting.phase === "dawn" || lighting.phase === "dusk" ? 1 : 0;
+      gl.uniform1f(u.golden, useCine ? goldenAmt : 0);
+      if (useCine) ensurePrev(canvas.width, canvas.height);
+      if (prevColor) {
+        gl.activeTexture(gl.TEXTURE11);
+        gl.bindTexture(gl.TEXTURE_2D, prevColor);
+        gl.uniform1i(u.prevColor, 11);
+        gl.activeTexture(gl.TEXTURE12);
+        gl.bindTexture(gl.TEXTURE_2D, prevDepth || prevColor);
+        gl.uniform1i(u.prevDepth, 12);
+      }
       gl.activeTexture(gl.TEXTURE0);
       gl.bindTexture(gl.TEXTURE_2D, shadowTex);
       gl.uniform1i(u.shadowMap, 0);
@@ -983,6 +1744,8 @@ export function createRenderer(canvas, options = {}) {
         gl.uniform3f(uTrunk.ambient, lighting.ambient[0], lighting.ambient[1], lighting.ambient[2]);
         gl.uniform3f(uTrunk.sunColor, lighting.sunColor[0], lighting.sunColor[1], lighting.sunColor[2]);
         gl.uniform1f(uTrunk.night, lighting.night);
+        gl.uniform1f(uTrunk.cine, useCine ? 1 : 0);
+        bindHeight(trunkProg, uTrunk.height, uTrunk.terrain);
         gl.bindVertexArray(trunkVao);
         gl.drawArraysInstanced(gl.TRIANGLES, 0, trunk.count, treeCount);
 
@@ -997,6 +1760,9 @@ export function createRenderer(canvas, options = {}) {
         gl.uniform1f(uTree.night, lighting.night);
         gl.uniform1f(uTree.shadowStrength, shadowsEnabled ? lighting.shadowStrength * 0.7 : 0);
         gl.uniform1f(uTree.fog, 1.0);
+        gl.uniform1f(uTree.cine, useCine ? 1 : 0);
+        gl.uniform1f(uTree.golden, useCine ? goldenAmt : 0);
+        bindHeight(treeProg, uTree.height, uTree.terrain);
         gl.activeTexture(gl.TEXTURE0);
         gl.bindTexture(gl.TEXTURE_2D, shadowTex);
         gl.uniform1i(uTree.shadowMap, 0);
@@ -1013,6 +1779,20 @@ export function createRenderer(canvas, options = {}) {
         gl.useProgram(prog);
       }
 
+      if (actorCount) {
+        gl.useProgram(actorProg);
+        gl.uniformMatrix4fv(uActor.vp, false, vp);
+        gl.uniformMatrix4fv(uActor.prevVp, false, lastVp || vp);
+        gl.uniform3f(uActor.sun, sunDir[0], sunDir[1], sunDir[2]);
+        gl.uniform3f(uActor.ambient, lighting.ambient[0], lighting.ambient[1], lighting.ambient[2]);
+        gl.uniform1f(uActor.night, lighting.night);
+        gl.uniform1f(uActor.cine, useCine ? 1 : 0);
+        bindHeight(actorProg, uActor.height, uActor.terrain);
+        gl.bindVertexArray(actorVao);
+        gl.drawArraysInstanced(gl.TRIANGLES, 0, actorMesh.count, actorCount);
+        gl.useProgram(prog);
+      }
+
       if (routeIndexCount) {
         gl.disable(gl.DEPTH_TEST);
         gl.bindVertexArray(routeVao);
@@ -1024,7 +1804,109 @@ export function createRenderer(canvas, options = {}) {
         gl.drawElements(gl.TRIANGLES, routeIndexCount, gl.UNSIGNED_INT, 0);
         gl.enable(gl.DEPTH_TEST);
       }
+
+      if (useCine) {
+        const gy0 = terrainGrid ? sampleTerrain(terrainGrid, cam[0], cam[2]) : 0;
+        for (let i = 0; i < particleCount; i++) {
+          const o = i * 6;
+          particles[o] += Math.sin(cineTime * 0.7 + i) * 0.015;
+          particles[o + 1] += (i % 5 === 0 ? -0.012 : 0.004) + Math.sin(cineTime + i) * 0.004;
+          particles[o + 2] += Math.cos(cineTime * 0.5 + i * 0.3) * 0.012;
+          if (wet > 0.5) particles[o + 1] -= 0.03;
+          const gy = terrainGrid ? sampleTerrain(terrainGrid, particles[o], particles[o + 2]) : gy0;
+          if (particles[o + 1] < gy + 0.4 || particles[o + 1] > gy + 22) {
+            particles[o] = cam[0] + (Math.random() - 0.5) * 80;
+            particles[o + 2] = cam[2] + (Math.random() - 0.5) * 80;
+            particles[o + 1] = gy + 1 + Math.random() * 12;
+          }
+          if (wet > 0.5) {
+            particles[o + 3] = 0.7;
+            particles[o + 4] = 0.76;
+            particles[o + 5] = 0.82;
+          }
+        }
+        // A few leaves or exhaust motes kicked up behind nearby moving vehicles.
+        const kick = Math.min(movers.length, isPhone ? 4 : 10);
+        for (let k = 0; k < kick; k++) {
+          const mv = movers[k];
+          if (!mv) continue;
+          const i = (k * 7 + Math.floor(cineTime * 8)) % particleCount;
+          const o = i * 6;
+          const back = 2.4 + (k % 3) * 0.6;
+          particles[o] = mv.x - Math.sin(mv.yaw || 0) * back + (Math.random() - 0.5) * 0.8;
+          particles[o + 2] = mv.z - Math.cos(mv.yaw || 0) * back + (Math.random() - 0.5) * 0.8;
+          const gy = terrainGrid ? sampleTerrain(terrainGrid, particles[o], particles[o + 2]) : gy0;
+          particles[o + 1] = gy + 0.5 + Math.random() * 1.4;
+          particles[o + 3] = wet > 0.5 ? 0.62 : 0.55;
+          particles[o + 4] = wet > 0.5 ? 0.66 : 0.42;
+          particles[o + 5] = wet > 0.5 ? 0.7 : 0.22;
+        }
+        gl.bindBuffer(gl.ARRAY_BUFFER, partVbo);
+        gl.bufferSubData(gl.ARRAY_BUFFER, 0, particles);
+        gl.enable(gl.BLEND);
+        gl.blendFunc(gl.SRC_ALPHA, gl.ONE);
+        gl.depthMask(false);
+        gl.useProgram(partProg);
+        gl.uniformMatrix4fv(loc(partProg, "u_vp"), false, vp);
+        gl.uniform1f(loc(partProg, "u_size"), wet > 0.5 ? 1.15 : 1.35);
+        gl.bindVertexArray(partVao);
+        const sceneFbo = cinematic.sceneTargets();
+        if (sceneFbo) {
+          gl.bindFramebuffer(gl.FRAMEBUFFER, sceneFbo.fbo);
+          gl.drawBuffers([gl.COLOR_ATTACHMENT0]);
+        }
+        gl.drawArrays(gl.POINTS, 0, particleCount);
+        if (sceneFbo) gl.drawBuffers([gl.COLOR_ATTACHMENT0, gl.COLOR_ATTACHMENT1]);
+        gl.depthMask(true);
+        gl.disable(gl.BLEND);
+      }
+
       gl.bindVertexArray(null);
+
+      if (useCine) {
+        ensurePrev(canvas.width, canvas.height);
+        const targets = cinematic.sceneTargets();
+        if (targets && prevFbo) {
+          gl.bindFramebuffer(gl.READ_FRAMEBUFFER, targets.fbo);
+          gl.readBuffer(gl.COLOR_ATTACHMENT0);
+          gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, prevFbo);
+          gl.blitFramebuffer(
+            0, 0, canvas.width, canvas.height,
+            0, 0, canvas.width, canvas.height,
+            gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT,
+            gl.NEAREST,
+          );
+          gl.bindFramebuffer(gl.FRAMEBUFFER, targets.fbo);
+        }
+
+        let motion = 0;
+        if (lastCam) {
+          motion = Math.min(0.22, Math.hypot(cam[0] - lastCam[0], cam[1] - lastCam[1], cam[2] - lastCam[2]) * 0.016);
+        }
+        lastCam = [cam[0], cam[1], cam[2]];
+        lastVp = new Float32Array(vp);
+        const sunClip = [
+          vp[0] * (cam[0] + sunDir[0] * 800) + vp[4] * (cam[1] + sunDir[1] * 800) + vp[8] * (cam[2] + sunDir[2] * 800) + vp[12],
+          vp[1] * (cam[0] + sunDir[0] * 800) + vp[5] * (cam[1] + sunDir[1] * 800) + vp[9] * (cam[2] + sunDir[2] * 800) + vp[13],
+          vp[3] * (cam[0] + sunDir[0] * 800) + vp[7] * (cam[1] + sunDir[1] * 800) + vp[11] * (cam[2] + sunDir[2] * 800) + vp[15],
+        ];
+        const sunUv = [
+          sunClip[2] !== 0 ? sunClip[0] / sunClip[2] * 0.5 + 0.5 : 0.5,
+          sunClip[2] !== 0 ? sunClip[1] / sunClip[2] * 0.5 + 0.5 : 0.8,
+        ];
+        const golden = lighting.phase === "golden" || lighting.phase === "dawn" || lighting.phase === "dusk";
+        const sunInFront = sunClip[2] > 0.0 && sunUv[0] > -0.15 && sunUv[0] < 1.15 && sunUv[1] > -0.15 && sunUv[1] < 1.15;
+        cinematic.end({
+          vp,
+          motion: isPhone ? 0 : motion,
+          objectMotion: !isPhone && actorMoved > 0,
+          sunUv,
+          rays: golden && !isPhone && sunInFront ? 1.15 : 0.0,
+          time: cineTime,
+          warm: golden ? 1 : 0,
+          dof: !isPhone && frameOpts.dof ? frameOpts.dof : 0,
+        });
+      }
       return lighting;
     },
   };

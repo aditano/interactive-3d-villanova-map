@@ -158,6 +158,23 @@ pub fn vm_camera_pose(handle: u64, tx: f32, tz: f32, yaw: f32, pitch: f32, dista
     true
 }
 
+/// Screenshot helper: orbit pose with an explicit look-at height and a pitch
+/// that may drop below the interactive minimum so a street-level camera can
+/// look up at a facade. Interactive orbit still clamps to min_pitch.
+@export("vm_camera_look")
+pub fn vm_camera_look(handle: u64, tx: f32, ty: f32, tz: f32, yaw: f32, pitch: f32, distance: f32) -> bool {
+    let .Some(a) = std.hot.try_box_take<App>(handle) else { return false }
+    defer { std.hot.box_put<App>(handle, move a) }
+    a.camera.target_x = tx
+    a.camera.target_y = ty
+    a.camera.target_z = tz
+    a.camera.yaw = yaw
+    a.camera.pitch = std.num.clamp(pitch, -0.55, a.camera.max_pitch)
+    // Street-level captures may sit closer than the interactive zoom floor.
+    a.camera.distance = std.num.clamp(distance, 6.0, a.camera.max_distance)
+    true
+}
+
 @export("vm_mesh_vertex_count")
 pub fn vm_mesh_vertex_count(handle: u64) -> u32 {
     let .Some(a) = std.hot.try_box_take<App>(handle) else { return 0 }

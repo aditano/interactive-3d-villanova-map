@@ -13,6 +13,8 @@ import {
   asI32,
 } from "./glue.js";
 import { createRenderer } from "./gl.js";
+import { createCampusLife } from "./sim.js";
+import { liftMeshToTerrain, subdivideGroundMesh } from "./terrain.js";
 
 const NY_TZ = "America/New_York";
 
@@ -209,8 +211,88 @@ async function main() {
     phone,
     texBase: new URL("tex/", import.meta.url).href,
   });
-  const mesh = copyMesh(exp, handle);
+  const copied = copyMesh(exp, handle);
+  const mesh = subdivideGroundMesh(copied.vertices, copied.indices, 12);
+  let terrain = null;
+  try {
+    const terrainRes = await fetch(new URL("data/terrain.json", import.meta.url).href);
+    if (terrainRes.ok) terrain = await terrainRes.json();
+  } catch (err) {
+    console.warn("terrain skipped", err);
+  }
+  if (terrain) {
+    liftMeshToTerrain(mesh.vertices, terrain);
+    renderer.setTerrain(terrain);
+  }
   renderer.setMesh(mesh.vertices, mesh.indices);
+  await renderer.loadSkies(new URL("hdri/", import.meta.url).href);
+  const params = new URLSearchParams(location.search);
+  let cineEnabled = params.get("cine") !== "0";
+  let rainOn = params.get("rain") === "1";
+  renderer.setCinematic(cineEnabled);
+  renderer.setWet(rainOn ? 1 : 0);
+  const cineToggle = $("cine-toggle");
+  const rainToggle = $("rain-toggle");
+  function syncFxUi() {
+    renderer.setCinematic(cineEnabled);
+    renderer.setWet(rainOn ? 1 : 0);
+    if (cineToggle) {
+      cineToggle.setAttribute("aria-pressed", cineEnabled ? "true" : "false");
+      cineToggle.textContent = cineEnabled ? "Cinematic on" : "Cinematic off";
+    }
+    if (rainToggle) {
+      rainToggle.setAttribute("aria-pressed", rainOn ? "true" : "false");
+      rainToggle.textContent = rainOn ? "After rain" : "Dry";
+    }
+    window.__vuCinematic = cineEnabled;
+    window.__vuRain = rainOn;
+  }
+  cineToggle?.addEventListener("click", () => {
+    cineEnabled = !cineEnabled;
+    syncFxUi();
+  });
+  rainToggle?.addEventListener("click", () => {
+    rainOn = !rainOn;
+    syncFxUi();
+  });
+  syncFxUi();
+
+  let campusData = null;
+  try {
+    campusData = JSON.parse(campusText);
+  } catch {
+    campusData = { roads: [], paths: [] };
+  }
+  let propsData = { benches: [], parking: [], pitches: [], lights: [] };
+  try {
+    const propsRes = await fetch(new URL("data/props.json", import.meta.url).href);
+    if (propsRes.ok) propsData = await propsRes.json();
+  } catch {
+    propsData = { benches: [], parking: [], pitches: [], lights: [] };
+  }
+  const life = createCampusLife(campusData, propsData, phone);
+  let simEnabled = true;
+  const simToggle = $("sim-toggle");
+  const simLabel = $("sim-label");
+  function syncSimUi() {
+    life.setEnabled(simEnabled);
+    if (simToggle) {
+      simToggle.setAttribute("aria-pressed", simEnabled ? "true" : "false");
+      simToggle.textContent = simEnabled ? "Simulation on" : "Simulation off";
+    }
+    if (simLabel) {
+      simLabel.textContent = simEnabled
+        ? "Wildcat Shuttle · Villanova Campus Loop"
+        : "Simulation paused";
+    }
+    window.__vuSimEnabled = simEnabled;
+  }
+  simToggle?.addEventListener("click", () => {
+    simEnabled = !simEnabled;
+    syncSimUi();
+  });
+  syncSimUi();
+  let lastSimNow = 0;
 
   // Instanced trees (non-pickable; drawn under routes).
   try {
@@ -365,6 +447,10 @@ async function main() {
   window.__vuCameraPose = (tx, tz, yaw, pitch, distance) => {
     if (typeof exp.vm_camera_pose !== "function") return false;
     return !!exp.vm_camera_pose(handle, tx, tz, yaw, pitch, distance);
+  };
+  window.__vuCameraLook = (tx, ty, tz, yaw, pitch, distance) => {
+    if (typeof exp.vm_camera_look !== "function") return false;
+    return !!exp.vm_camera_look(handle, tx, ty, tz, yaw, pitch, distance);
   };
 
   function syncPanelOrder() {
@@ -810,11 +896,26 @@ async function main() {
       lastScrubSynced = scrubMinutes;
       lastSunSync = now;
     }
+    const hourNow = (Number(todScrub?.value) || 0) / 60;
+    const dt = lastSimNow ? (now - lastSimNow) / 1000 : 0.016;
+    lastSimNow = now;
+    // Capture hook: hold actors still without turning the simulation off.
+    if (!window.__vuSimFrozen) life.tick(dt, hourNow);
+    const actorBuf = life.instances(hourNow);
+    renderer.setActors(actorBuf);
+    renderer.setMovers(life.movers(hourNow));
+    window.__vuSimMoving = life.movingCount(hourNow);
+    window.__vuSimDebug = life.debugActors();
     const vp = readViewProj(exp, handle);
     if (vp) {
       const eye = readCameraEye(exp, handle);
-      if (eye) renderer.setCameraPos(eye);
-      renderer.draw(new Float32Array(vp), selected >= 0 ? selected + 1 : 0);
+      if (eye) {
+        renderer.setCameraPos(eye);
+        window.__vuCamEye = eye;
+      }
+      const camDist = typeof exp.vm_camera_distance === "function" ? Number(exp.vm_camera_distance(handle)) || 480 : 480;
+      const dof = camDist < 42 ? Math.min(0.45, (42 - camDist) / 42) : 0;
+      renderer.draw(new Float32Array(vp), selected >= 0 ? selected + 1 : 0, { dof });
       updateLabels(vp);
       publishSelectedScreen(vp);
       // Test/debug hooks: camera matrix + selection for Playwright assertions.
