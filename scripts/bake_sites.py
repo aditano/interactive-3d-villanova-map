@@ -575,7 +575,13 @@ def patch_ways(C, road, aisle, zones):
     C["plazas"] = [p for p in C["plazas"] if p["id"] != 27925528]
 
 
-COMMONS = {707826025: (48.8, 199.6), 691286056: (186.1, 253.6)}
+# Parent OSM aggregate ids kept for name/desc; label anchors are hand-picked
+# points inside each concave Commons footprint (vertex-mean / shapely centroid
+# can fall outside — blood label-anchor test).
+COMMONS = {
+    707826025: (6.0, 151.0),    # McGuinn Hall
+    691286056: (150.54, 195.85),  # Dobbin Hall
+}
 # Davis Center height comes from data/building_overrides.json (do not pin 14 m here).
 HEIGHTS = {"St. Monica Hall": 15.0, "St. Katharine Hall": 15.0}
 

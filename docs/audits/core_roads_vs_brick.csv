@@ -1,0 +1,180 @@
+segment_id,kind,old_class,new_class,evidence,name,width_m,cx,cz,notes
+16393164,road,trunk,asphalt_road,Lancaster/trunk vehicle road,East Lancaster Avenue,14.0,401.09,302.57,Remains vehicle road
+23557440,road,service,service_drive,Named lot/garage/Commons vehicle access,,4.2,317.7,178.43,Remains vehicle road
+423650574,road,trunk,asphalt_road,Lancaster/trunk vehicle road,East Lancaster Avenue,14.0,360.04,269.65,Remains vehicle road
+423650575,road,trunk,asphalt_road,Lancaster/trunk vehicle road,East Lancaster Avenue,14.0,323.06,242.58,Remains vehicle road
+423650576,road,trunk,asphalt_road,Lancaster/trunk vehicle road,East Lancaster Avenue,14.0,145.82,163.9,Remains vehicle road
+575589680,road,service,service_drive,Named lot/garage/Commons vehicle access,,4.2,447.96,207.84,Remains vehicle road
+578765774,road,service,service_drive,Named lot/garage/Commons vehicle access,,4.2,-74.96,185.39,Remains vehicle road
+578765779,road,service,service_drive,Named lot/garage/Commons vehicle access,,4.2,-95.91,144.88,Remains vehicle road
+599866495,road,service,service_drive,Named lot/garage/Commons vehicle access,,4.2,330.06,167.86,Remains vehicle road
+828044126,road,trunk,asphalt_road,Lancaster/trunk vehicle road,East Lancaster Avenue,14.0,-52.79,107.02,Remains vehicle road
+828086243,road,trunk,asphalt_road,Lancaster/trunk vehicle road,East Lancaster Avenue,14.0,503.4,392.34,Remains vehicle road
+864840009,road,service,service_drive,Named lot/garage/Commons vehicle access,,4.2,-67.9,164.34,Remains vehicle road
+864840010,road,service,service_drive,Named lot/garage/Commons vehicle access,,4.2,-39.25,192.48,Remains vehicle road
+864840011,road,service,service_drive,Named lot/garage/Commons vehicle access,,4.2,-45.77,191.14,Remains vehicle road
+1318105753,road,tertiary,asphalt_road,Keep as tertiary,North Ithan Avenue,8.0,480.76,165.5,Remains vehicle road
+23557305,road,service,brick_path,Tone Google aerial 20 + DVRPC 2025: reddish brick,,4.2,465.29,105.1,Moved from roads→paths; removed from car graph
+23557307,road,service,brick_path,Tone Google aerial 20 + DVRPC 2025: reddish brick,,4.2,458.25,113.23,Moved from roads→paths; removed from car graph
+23557323,road,service,brick_path,Tone Google aerial 20 + DVRPC 2025: reddish brick,,4.2,261.83,-45.16,Moved from roads→paths; removed from car graph
+23557330,road,service,brick_path,Tone Google aerial 20 + DVRPC 2025: reddish brick,,4.2,311.89,-59.85,Moved from roads→paths; removed from car graph
+23557344,road,service,brick_path,Tone Google aerial 20 + DVRPC 2025: reddish brick,,4.2,-38.73,-87.15,Moved from roads→paths; removed from car graph
+23557471,road,service,brick_path,Tone Google aerial 20 + DVRPC 2025: reddish brick,,4.2,86.37,-40.44,Moved from roads→paths; removed from car graph
+27027909,road,service,brick_path,Tone Google aerial 20 + DVRPC 2025: reddish brick,,4.2,19.51,90.26,Moved from roads→paths; removed from car graph
+28457794,road,service,brick_path,Tone Google aerial 20 + DVRPC 2025: reddish brick,,4.2,131.55,25.27,Moved from roads→paths; removed from car graph
+28807542,road,service,brick_path,Tone Google aerial 20 + DVRPC 2025: reddish brick,,4.2,305.05,-53.0,Moved from roads→paths; removed from car graph
+28807542,road,service,brick_path,Tone Google aerial 20 + DVRPC 2025: reddish brick,,4.2,265.06,-81.05,Moved from roads→paths; removed from car graph
+28807549,road,service,brick_path,Tone Google aerial 20 + DVRPC 2025: reddish brick,,4.2,156.09,2.23,Moved from roads→paths; removed from car graph
+40532628,road,service,brick_path,Tone Google aerial 20 + DVRPC 2025: reddish brick,,4.2,138.85,-92.25,Moved from roads→paths; removed from car graph
+40532657,road,service,brick_path,Tone Google aerial 20 + DVRPC 2025: reddish brick,,4.2,395.23,140.89,Moved from roads→paths; removed from car graph
+84822486,road,service,brick_path,Tone Google aerial 20 + DVRPC 2025: reddish brick,,4.2,326.49,53.23,Moved from roads→paths; removed from car graph
+104035151,road,service,brick_path,Tone Google aerial 20 + DVRPC 2025: reddish brick,,4.2,479.69,83.64,Moved from roads→paths; removed from car graph
+575589681,road,service,brick_path,Unnamed core service; aerial shows brick network,,4.2,421.52,221.17,Moved from roads→paths; removed from car graph
+575589687,road,service,brick_path,Tone Google aerial 20 + DVRPC 2025: reddish brick,,8.0,347.96,13.6,Moved from roads→paths; removed from car graph
+575589688,road,service,brick_path,Tone Google aerial 20 + DVRPC 2025: reddish brick,,8.0,307.61,-15.17,Moved from roads→paths; removed from car graph
+575589692,road,service,brick_path,Unnamed core service; aerial shows brick network,,4.2,488.92,84.88,Moved from roads→paths; removed from car graph
+864844347,road,service,brick_path,Tone Google aerial 20 + DVRPC 2025: reddish brick,,4.2,73.15,-109.96,Moved from roads→paths; removed from car graph
+1060027517,road,service,brick_path,Tone Google aerial 20 + DVRPC 2025: reddish brick,,4.2,16.06,-36.51,Moved from roads→paths; removed from car graph
+23547160,path,brick,brick_path,Already on brick_paths allow-list,,1.8,187.97,94.2,
+23547176,path,brick,brick_path,Already on brick_paths allow-list,,1.8,84.66,-46.95,
+23547437,path,brick,brick_path,Already on brick_paths allow-list,,1.8,185.44,-113.1,
+23943398,path,footway,footway,Pedestrian path (not force-bricked this pass),,1.8,280.73,-31.64,
+23943400,path,brick,brick_path,Already on brick_paths allow-list,,1.8,212.43,-76.5,
+24007160,path,brick,brick_path,Already on brick_paths allow-list,,1.8,460.82,152.15,
+24007162,path,footway,footway,Pedestrian path (not force-bricked this pass),,1.8,333.55,174.46,
+24007164,path,brick,brick_path,Already on brick_paths allow-list,,1.8,377.02,211.45,
+27030792,path,steps,footway,Pedestrian path (not force-bricked this pass),,1.6,-48.29,224.49,
+27030855,path,footway,footway,Pedestrian path (not force-bricked this pass),,1.8,366.85,31.6,
+27030909,path,brick,brick_path,Already on brick_paths allow-list,,1.8,102.38,-96.43,
+27030958,path,footway,footway,Pedestrian path (not force-bricked this pass),,1.8,352.68,205.89,
+68729677,path,brick,brick_path,Already on brick_paths allow-list,,1.8,181.47,-107.41,
+427879161,path,footway,footway,Pedestrian path (not force-bricked this pass),,1.8,125.08,37.37,
+427879162,path,footway,footway,Pedestrian path (not force-bricked this pass),,1.8,131.51,37.01,
+443466775,path,brick,brick_path,Already on brick_paths allow-list,,1.8,76.07,-98.02,
+443466776,path,brick,brick_path,Already on brick_paths allow-list,,1.8,88.37,-58.6,
+443466777,path,brick,brick_path,Already on brick_paths allow-list,,1.8,113.82,-41.54,
+443466778,path,brick,brick_path,Already on brick_paths allow-list,,1.8,211.0,-88.87,
+443469132,path,brick,brick_path,Already on brick_paths allow-list,,1.8,76.61,-75.45,
+443469133,path,brick,brick_path,Already on brick_paths allow-list,,1.8,33.21,-73.44,
+575589690,path,footway,brick_path,Tone aerial / Oreo ring / Bartley brick plaza,,3.6,397.78,42.29,Added to brick_paths
+575595868,path,brick,brick_path,Already on brick_paths allow-list,,1.8,173.75,-50.59,
+575595869,path,brick,brick_path,Already on brick_paths allow-list,,1.8,173.72,-36.06,
+575595871,path,brick,brick_path,Already on brick_paths allow-list,,1.6,247.21,-17.89,
+575595872,path,brick,brick_path,Tone aerial / Oreo ring / Bartley brick plaza,,1.6,247.56,-23.27,
+575595874,path,brick,brick_path,Tone aerial / Oreo ring / Bartley brick plaza,,1.8,256.24,-21.97,
+575595875,path,brick,brick_path,Already on brick_paths allow-list,,1.6,260.79,-17.64,
+575595877,path,brick,brick_path,Already on brick_paths allow-list,,1.8,231.44,-34.22,
+575595878,path,brick,brick_path,Already on brick_paths allow-list,,1.8,234.31,-16.26,
+575595880,path,brick,brick_path,Already on brick_paths allow-list,,1.8,277.21,-17.2,
+672695721,path,footway,footway,Pedestrian path (not force-bricked this pass),,1.8,-44.67,198.24,
+672695722,path,footway,footway,Pedestrian path (not force-bricked this pass),,1.8,-46.37,209.13,
+672695723,path,steps,footway,Pedestrian path (not force-bricked this pass),,1.6,-45.14,203.55,
+672695724,path,footway,footway,Pedestrian path (not force-bricked this pass),,1.8,-51.38,201.14,
+672695725,path,steps,footway,Pedestrian path (not force-bricked this pass),,1.6,-50.81,206.2,
+672695726,path,footway,footway,Pedestrian path (not force-bricked this pass),,1.8,-50.2,215.38,
+672695727,path,footway,footway,Pedestrian path (not force-bricked this pass),,1.8,-53.73,226.68,
+672695728,path,steps,footway,Pedestrian path (not force-bricked this pass),,1.6,-56.56,223.62,
+672695729,path,footway,footway,Pedestrian path (not force-bricked this pass),,1.8,-56.15,221.67,
+705830050,path,brick,brick_path,Already on brick_paths allow-list,,1.8,451.39,169.44,
+705830051,path,brick,brick_path,Already on brick_paths allow-list,,1.8,391.7,184.32,
+705834178,path,brick,brick_path,Already on brick_paths allow-list,,1.8,412.92,150.35,
+705834179,path,brick,brick_path,Already on brick_paths allow-list,,1.8,433.42,139.73,
+705834180,path,brick,brick_path,Already on brick_paths allow-list,,1.8,452.98,124.0,
+705834181,path,brick,brick_path,Already on brick_paths allow-list,,1.8,460.64,125.69,
+705834182,path,footway,footway,Pedestrian path (not force-bricked this pass),,1.8,419.78,84.63,
+705834183,path,footway,footway,Pedestrian path (not force-bricked this pass),,1.8,360.03,42.97,
+705834184,path,footway,footway,Pedestrian path (not force-bricked this pass),,1.8,362.4,39.38,
+705834185,path,brick,brick_path,Already on brick_paths allow-list,,1.6,402.75,137.67,
+705834187,path,brick,brick_path,Already on brick_paths allow-list,,1.8,383.98,125.66,
+705834188,path,footway,footway,Pedestrian path (not force-bricked this pass),,1.8,342.49,127.12,
+705834189,path,footway,footway,Pedestrian path (not force-bricked this pass),,1.8,368.18,87.56,
+705834190,path,footway,brick_path,Tone aerial / Oreo ring / Bartley brick plaza,,8.0,356.98,108.61,Added to brick_paths
+705834191,path,footway,footway,Pedestrian path (not force-bricked this pass),,1.8,324.94,86.35,
+705834192,path,brick,brick_path,Already on brick_paths allow-list,,1.6,262.56,55.6,
+705834193,path,steps,footway,Pedestrian path (not force-bricked this pass),,1.6,306.27,77.73,
+705834194,path,brick,brick_path,Already on brick_paths allow-list,,1.6,249.96,49.88,
+705834195,path,brick,brick_path,Already on brick_paths allow-list,,1.8,255.76,52.44,
+705834196,path,brick,brick_path,Already on brick_paths allow-list,,1.8,283.64,66.4,
+705834197,path,footway,footway,Pedestrian path (not force-bricked this pass),,1.8,311.46,80.34,
+705834198,path,brick,brick_path,Already on brick_paths allow-list,,1.5,276.62,64.44,
+705834199,path,brick,brick_path,Already on brick_paths allow-list,,1.8,220.03,33.75,
+705834200,path,brick,brick_path,Already on brick_paths allow-list,,1.5,404.33,150.95,
+705834202,path,brick,brick_path,Already on brick_paths allow-list,,1.8,393.85,150.48,
+705834203,path,brick,brick_path,Already on brick_paths allow-list,,1.6,286.17,56.92,
+705834204,path,brick,brick_path,Already on brick_paths allow-list,,1.8,281.38,46.47,
+705834205,path,brick,brick_path,Already on brick_paths allow-list,,1.8,301.47,59.72,
+705834206,path,brick,brick_path,Already on brick_paths allow-list,,1.8,245.68,35.8,
+705861949,path,footway,footway,Pedestrian path (not force-bricked this pass),,1.8,298.13,101.47,
+724631166,path,footway,footway,Pedestrian path (not force-bricked this pass),,1.8,482.49,166.06,
+864840016,path,footway,footway,Pedestrian path (not force-bricked this pass),,1.8,44.91,197.91,
+864840017,path,footway,footway,Pedestrian path (not force-bricked this pass),,1.8,99.72,191.06,
+864840018,path,footway,footway,Pedestrian path (not force-bricked this pass),,1.8,96.29,201.91,
+864840019,path,footway,footway,Pedestrian path (not force-bricked this pass),,1.8,143.86,181.71,
+864840020,path,footway,footway,Pedestrian path (not force-bricked this pass),,1.8,184.06,213.12,
+864840021,path,footway,footway,Pedestrian path (not force-bricked this pass),,1.8,166.44,219.79,
+864840022,path,footway,footway,Pedestrian path (not force-bricked this pass),,1.8,149.42,225.03,
+864840023,path,footway,footway,Pedestrian path (not force-bricked this pass),,1.8,197.27,228.22,
+864840024,path,footway,footway,Pedestrian path (not force-bricked this pass),,1.8,192.27,236.11,
+864843253,path,footway,footway,Pedestrian path (not force-bricked this pass),,1.8,215.76,217.97,
+864843254,path,footway,footway,Pedestrian path (not force-bricked this pass),,1.8,223.73,216.94,
+864843255,path,footway,footway,Pedestrian path (not force-bricked this pass),,1.8,194.01,203.37,
+864843256,path,footway,footway,Pedestrian path (not force-bricked this pass),,1.8,189.38,206.54,
+864843261,path,footway,footway,Pedestrian path (not force-bricked this pass),,1.8,101.26,229.83,
+864843262,path,footway,footway,Pedestrian path (not force-bricked this pass),,1.8,94.33,215.28,
+864843263,path,footway,footway,Pedestrian path (not force-bricked this pass),,1.8,84.66,207.17,
+864843264,path,footway,footway,Pedestrian path (not force-bricked this pass),,1.8,54.48,168.63,
+864843265,path,footway,footway,Pedestrian path (not force-bricked this pass),,1.8,33.29,175.42,
+864843266,path,footway,footway,Pedestrian path (not force-bricked this pass),,1.8,70.97,184.29,
+864843267,path,footway,footway,Pedestrian path (not force-bricked this pass),,1.8,50.55,185.92,
+864843268,path,footway,footway,Pedestrian path (not force-bricked this pass),,1.8,-1.28,184.44,
+864843269,path,footway,footway,Pedestrian path (not force-bricked this pass),,1.8,-3.45,171.77,
+864843270,path,footway,footway,Pedestrian path (not force-bricked this pass),,1.8,6.29,169.55,
+864843277,path,footway,footway,Pedestrian path (not force-bricked this pass),,1.8,131.55,201.65,
+864843284,path,brick,brick_path,Already on brick_paths allow-list,,1.8,4.49,-80.41,
+864843285,path,brick,brick_path,Already on brick_paths allow-list,,1.8,21.09,-87.68,
+864844346,path,brick,brick_path,Already on brick_paths allow-list,,1.8,163.61,-107.6,
+864844348,path,brick,brick_path,Already on brick_paths allow-list,,1.8,65.1,-118.67,
+864844352,path,brick,brick_path,Already on brick_paths allow-list,,1.8,47.87,-107.42,
+864844353,path,brick,brick_path,Already on brick_paths allow-list,,1.8,51.38,-113.56,
+963880263,path,footway,footway,Pedestrian path (not force-bricked this pass),,1.8,395.05,50.56,
+963880264,path,footway,footway,Pedestrian path (not force-bricked this pass),,1.8,360.5,24.36,
+963880271,path,footway,footway,Pedestrian path (not force-bricked this pass),,1.8,489.09,103.1,
+963880272,path,footway,footway,Pedestrian path (not force-bricked this pass),,1.8,482.63,98.83,
+1059369115,path,brick,brick_path,Already on brick_paths allow-list,,1.8,-10.97,-61.91,
+1059369116,path,brick,brick_path,Already on brick_paths allow-list,,1.8,-46.65,-65.55,
+1059369117,path,brick,brick_path,Already on brick_paths allow-list,,1.8,-34.49,-58.8,
+1059369118,path,brick,brick_path,Already on brick_paths allow-list,,1.8,-4.91,-49.56,
+1491275141,path,footway,footway,Pedestrian path (not force-bricked this pass),,1.8,-64.57,107.85,
+1521246493,path,footway,footway,Pedestrian path (not force-bricked this pass),,1.8,454.09,97.41,
+1521246495,path,brick,brick_path,Already on brick_paths allow-list,,1.8,471.33,101.97,
+575595865,path,brick,brick_path,Tone aerial / Oreo ring / Bartley brick plaza,,4.6,198.94,-19.5,
+98000002,path,footway,footway,Pedestrian path (not force-bricked this pass),Lancaster Avenue north sidewalk,2.2,169.76,158.26,
+98000004,path,footway,footway,Pedestrian path (not force-bricked this pass),Driscoll southeast walk,2.2,467.5,71.5,
+98000007,path,brick,brick_path,Tone aerial / Oreo ring / Bartley brick plaza,Riley Ellipse link,2.2,174.05,-25.09,
+98000008,path,brick,brick_path,Tone aerial / Oreo ring / Bartley brick plaza,Riley Ellipse link,2.2,180.24,-43.94,
+98000009,path,brick,brick_path,Tone aerial / Oreo ring / Bartley brick plaza,Riley Ellipse link,2.2,179.06,9.45,
+98000010,path,brick,brick_path,Tone aerial / Oreo ring / Bartley brick plaza,Riley Ellipse link,2.2,180.38,11.68,
+98000011,path,brick,brick_path,Tone aerial / Oreo ring / Bartley brick plaza,Riley Ellipse link,2.2,200.8,21.84,
+98000012,path,brick,brick_path,Tone aerial / Oreo ring / Bartley brick plaza,Riley Ellipse link,2.2,224.75,-36.77,
+98000013,path,brick,brick_path,Tone aerial / Oreo ring / Bartley brick plaza,Riley Ellipse link,2.2,205.41,-53.86,
+98000014,path,brick,brick_path,Tone aerial / Oreo ring / Bartley brick plaza,Riley Ellipse link,2.2,228.11,-13.84,
+23557305,path,footway,brick_path,Already on brick_paths allow-list,Core brick walk,4.2,465.29,105.1,
+23557307,path,footway,brick_path,Already on brick_paths allow-list,Core brick walk,4.2,458.25,113.23,
+23557323,path,footway,brick_path,Already on brick_paths allow-list,Core brick walk,4.2,261.83,-45.16,
+23557330,path,footway,brick_path,Already on brick_paths allow-list,Core brick walk,4.2,311.89,-59.85,
+23557344,path,footway,brick_path,Already on brick_paths allow-list,Core brick walk,4.2,-38.73,-87.15,
+23557471,path,footway,brick_path,Already on brick_paths allow-list,Core brick walk,4.2,86.37,-40.44,
+27027909,path,footway,brick_path,Already on brick_paths allow-list,Core brick walk,4.2,19.51,90.26,
+28457794,path,footway,brick_path,Already on brick_paths allow-list,Core brick walk,4.2,131.55,25.27,
+28807542,path,footway,brick_path,Already on brick_paths allow-list,Core brick walk,4.2,265.06,-81.05,
+28807549,path,footway,brick_path,Already on brick_paths allow-list,Core brick walk,4.2,156.09,2.23,
+40532628,path,footway,brick_path,Already on brick_paths allow-list,Core brick walk,4.2,138.85,-92.25,
+40532657,path,footway,brick_path,Already on brick_paths allow-list,Core brick walk,4.2,395.23,140.89,
+84822486,path,footway,brick_path,Already on brick_paths allow-list,Core brick walk,4.2,326.49,53.23,
+104035151,path,footway,brick_path,Already on brick_paths allow-list,Core brick walk,4.2,479.69,83.64,
+575589681,path,footway,brick_path,Already on brick_paths allow-list,Core brick walk,4.2,421.52,221.17,
+575589687,path,footway,brick_path,Already on brick_paths allow-list,Core brick walk,8.0,347.96,13.6,
+575589688,path,footway,brick_path,Already on brick_paths allow-list,Core brick walk,8.0,307.61,-15.17,
+575589692,path,footway,brick_path,Already on brick_paths allow-list,Core brick walk,4.2,488.92,84.88,
+864844347,path,footway,brick_path,Already on brick_paths allow-list,Core brick walk,4.2,73.15,-109.96,
+1060027517,path,footway,brick_path,Already on brick_paths allow-list,Core brick walk,4.2,16.06,-36.51,

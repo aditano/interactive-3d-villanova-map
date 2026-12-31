@@ -1,12 +1,14 @@
 /**
  * Hand-traced site work: the Drosdick and church fronts (data/sites.json from
  * scripts/bake_sites.py), the Lancaster Avenue pedestrian bridge, and the
- * North Spring Mill Road bridge over the tracks at Villanova Station, and the
+ * North Spring Mill Road bridge over the tracks at Villanova Station, the
+ * South Ithan Avenue bridge over the Norristown High Speed Line, and the
  * Lancaster Avenue & Ithan Avenue intersection.
  * Output is merged into the mesh prepared by terrain.js.
  */
-import { MESH_STRIDE, meshHeight, normalAt } from "./terrain.js?v=b64f73c-20261231022002";
-import * as station from "./station_site.js?v=b64f73c-20261231022002";
+import { MESH_STRIDE, meshHeight, normalAt } from "./terrain.js";
+import * as station from "./station_site.js";
+import * as ithan from "./ithan_bridge.js";
 
 // Material ids shared with gl.js and bake_sites.py.
 const M = {
@@ -72,16 +74,23 @@ export function gradeSites(grid, buildings) {
       grid.heights[i] = h + fill * side * 1.1;
     }
   }
-  return station.gradeStation(grid);
+  station.gradeStation(grid);
+  return ithan.gradeIthan(grid);
 }
 
 /** Deck height on the Spring Mill span, or null off the raised roadway. */
 export function stationDeckAt(grid, x, z) {
-  return station.deckAt(grid, x, z);
+  const a = station.deckAt(grid, x, z);
+  const b = ithan.deckAt(grid, x, z);
+  if (a == null) return b;
+  if (b == null) return a;
+  return Math.max(a, b);
 }
 
-/** Keep vehicles passing beneath the Spring Mill deck on the ground. */
-export const settleActors = station.settleActors;
+/** Keep vehicles on deck surfaces or underpasses as appropriate. */
+export function settleActors(grid, actors) {
+  return ithan.settleActors(grid, station.settleActors(grid, actors));
+}
 
 /** Heights of the raised plaza and the bridge deck. */
 export function createSiteLevels(grid, buildings = []) {
@@ -119,7 +128,7 @@ export function createSiteLevels(grid, buildings = []) {
   };
 
   const walkAt = (x, z) => {
-    const g = station.walkAt(grid, x, z);
+    const g = Math.max(station.walkAt(grid, x, z), ithan.walkAt(grid, x, z));
     const [u, v] = CHURCH.l(x, z);
     if (Math.abs(u) > 14 || v > -20 || v < SOUTH) return g;
     const y = raised(u, v) ?? (onDeck(u, v) ? deckAt(v) : null);
@@ -132,7 +141,7 @@ export function createSiteLevels(grid, buildings = []) {
    */
   const profile = (pts) => {
     const L = pts.map((p) => CHURCH.l(p.x, p.z));
-    const out = station.walkProfile(grid, pts, pts.map((p) => meshHeight(grid, p.x, p.z)));
+    const out = ithan.walkProfile(grid, pts, station.walkProfile(grid, pts, pts.map((p) => meshHeight(grid, p.x, p.z))));
     for (let i = 0; i < pts.length; i++) {
       const [u, v] = L[i];
       if (Math.abs(u) > 14 || v > -20 || v < SOUTH - 2) continue;
@@ -704,9 +713,13 @@ export function addSites(mesh, data, grid, levels, detail = true, plan = []) {
   };
   station.buildStation(S, ground, grid, detail, text);
   merge(S);
+  const I = new Builder(ithan.BRIDGE_F);
+  ithan.buildIthanBridge(I, ground, grid, detail);
+  merge(I);
   const cat = (T, a, b) => { const o = new T(a.length + b.length); o.set(a); o.set(b, a.length); return o; };
+  const groundClipped = ithan.clipGround(station.clipGround(mesh.ground, grid, detail), grid, detail);
   return {
-    ground: cat(Float32Array, station.clipGround(mesh.ground, grid, detail), ground),
+    ground: cat(Float32Array, groundClipped, ground),
     vertices: cat(Float32Array, mesh.vertices, verts),
     indices: cat(Uint32Array, mesh.indices, idx),
   };
@@ -730,5 +743,5 @@ export function siteTrees(trees, data) {
       return false;
     });
   });
-  return [...trees.filter((t) => !paved(t[0], t[1]) && !station.stationClears(t[0], t[1])), ...(data.trees || [])];
+  return [...trees.filter((t) => !paved(t[0], t[1]) && !station.stationClears(t[0], t[1]) && !ithan.ithanClears(t[0], t[1])), ...(data.trees || [])];
 }

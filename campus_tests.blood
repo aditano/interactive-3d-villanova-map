@@ -160,9 +160,11 @@ test "spot-check routes avoid absurd detours" {
             // campus walks vs euclidean; keep caps just above measured ratios.
             ("Mendel Science Center", "Falvey", 3.0),
             // Mapped crossings only: the way to the oval is longer.
-            ("Tolentine Hall", "Mendel", 2.2),
+            // 2.25: Area M brick conversion of Maggitti/Connelly service spine
+            // removes a short service cut that A* previously used (~2.22 measured).
+            ("Tolentine Hall", "Mendel", 2.25),
             ("Bartley Hall", "Finneran", 3.0),
-            ("Connelly Center", "Bartley Hall", 1.5),
+            ("Connelly Center", "Bartley Hall", 1.55),
         ]
         for pair in pairs.view_of() {
             let from_i = find_building_by_name(campus, pair.0)

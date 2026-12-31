@@ -54,6 +54,20 @@ DVRPC 2025 shows red brick on large stretches of the academic core. Allow-list o
 | Commons courtyard footways | — | **REVERTED** — keep fix8 concrete paving + brickpad inlays; RAMSA photos confirm pale concrete walks, not full brick ribbons | RAMSA 2019 + DVRPC 2025 |
 | Oreo / Riley Ellipse ring + spurs | `575595865` + `98000007`–`14` + Connelly spurs | brick (was gray MAT_PATH; fix8 unbrick reversed) + pale `over_pave` inner band on Connelly side; inner lawn kept | Tone Google 3D `14_oreo_loop_brick_google3d.jpg` + DVRPC 2025 |
 
+## Area M — core roads vs red brick (Tone 19/20)
+
+Zone: Lancaster Ave → rail, Tolentine/Monastery/church east to Vasey/Connelly/tennis/Lower Bartley. Supersedes Oreo-only Area J for car-graph cleanup.
+
+| Finding | Change | Source |
+|---|---|---|
+| Internal OSM `service` ways drawn as asphalt with lane lines (esp. `23557323` Maggitti/Connelly spine; church/Tolentine loops; Bartley court feeds) | Converted roads→`footway` paths + `brick_paths` (`MAT_BRICKPATH` 21); removed from car graph | Tone Google aerial `20_core_roads_vs_brick_google_aerial.jpg` + DVRPC 2025 + model night `19_…` |
+| Oreo ring still gray path | Force-brick `575595865` + Riley links (also in tone oreo zone) | Tone 14 + 20 |
+| Real vehicle roads | Keep asphalt: Lancaster trunks, Commons entrance `578765779`, Ithan/lot approaches, Lower Bartley lot feeds | OSM highway=trunk/primary + aerial asphalt lots |
+| Audit table | `docs/audits/core_roads_vs_brick.{json,csv}` — segment_id, old/new class, evidence | bake: `scripts/bake_core_surfaces.py` |
+| Regression | `scripts/test_core_surfaces.py` — brick audit rows off car graph + on `brick_paths` | — |
+
+**UNVERIFIED:** Exact OSM surface tags (extract already processed); some edge service stubs near lot mouths may need a later pass if aerial shows mixed asphalt apron.
+
 ## Review pairs (PR #17 follow-up)
 
 Cameras in `scripts/capture_tone_review.mjs`:
