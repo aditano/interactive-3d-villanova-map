@@ -1,6 +1,6 @@
-# Tone hardscape ledger (2026-12-30)
+# Tone hardscape ledger (2026-12-30, review update 2026-12-31)
 
-Bartley Hall front stairs + brick approach, St. Thomas church → cemetery SE patch, and main-campus brick walkways. Applied by `scripts/bake_tone_hardscape.py` into `data/campus.min.json` (shells / surfaces / `brick_paths`). Shader: `MAT_BRICKPATH` (21) in `web/gl.js` / `docs/gl.js` upgraded to herringbone with a pale outer edge.
+Bartley Hall cream facade + wide front stairs + brick approach, St. Thomas church → cemetery SE joint (no brick over graves), and main-campus brick walkways. Applied by `scripts/bake_tone_hardscape.py` into `data/campus.min.json`. Shader: `MAT_BRICKPATH` (21) herringbone + pale outer edge. Bartley walls: `MAT_STUCCO` via `wall_mat_for` in `geom.blood`.
 
 Coordinates are campus metres (+x east, +z south). Prefer newest dated sources; reject pre-renovation where known.
 
@@ -8,48 +8,54 @@ Coordinates are campus metres (+x east, +z south). Prefer newest dated sources; 
 
 | Asset | Date | Date source | URL / path | Used? | Why |
 |---|---|---|---|---|---|
-| Wikimedia Bartley Hall front elevation | 2014-06-10 | EXIF | https://upload.wikimedia.org/wikipedia/commons/6/6d/Bartley-Hall-External-Front-Pic.jpg · `refs/bartley-wikimedia-2014.jpg` | used | Clear stair count: **7 lower + mid landing + 3 upper**; metal rails; brick plaza in foreground. No major facade renovation since. |
-| DVRPC 2025 ortho (PASDA Nearmap leaf-off) | 2025 | aerial_year | https://www.pasda.psu.edu/uci/DataSummary.aspx?dataset=3224 · crops in `/opt/cursor/artifacts/refs/dvrpc2025-*.jpg` | used | Current Bartley oval brick, church–cemetery edge hardscape colours, main-campus path red vs grey. |
-| Church SE notes (prior fix streams) | 2025–2026 | project | brick plaza + island near (35, −18); cemetery west ring | used | Locates the undefined grass/dirt patch SE of the church where it meets the Augustinian cemetery. |
+| Villanovan Bartley Hall walkup | 2025 | article date | `/opt/cursor/artifacts/refs/bartley-villanovan-2025.jpg` · also `bartley-villanovan-2024.jpg` | used | Post-renovation: cream/off-white precast upper facade, fieldstone base + cheek planters, wide shallow full-bay stair, brick plaza. |
+| Keating Bartley renovation photos | ~2002 | project age | `/opt/cursor/artifacts/refs/bartley-keating-*.jpg` | rejected for facade colour | Older renovation documentation; do not override 2024–25 cream precast read. |
+| Wikimedia Bartley front | 2014-06-10 | EXIF | Wikimedia · `bartley-wikimedia-2014.jpg` | used (stair count only) | 7 lower + landing + 3 upper; reject for current facade colour. |
+| DVRPC 2025 ortho | 2025 | aerial_year | PASDA dataset 3224 · `docs/refs/tone/dvrpc2025-*.jpg` | used | Bartley oval brick, church–cemetery edge, main-campus path red vs grey. |
+| Villanova sacred-spaces church/cemetery photo | recent | site photo | `/opt/cursor/artifacts/refs/church-cem-sacred.jpg` | used | SE wall meets tombstone field: low retaining wall + hedge buffer; grass (not brick) to graves. |
+| RAMSA The Commons courtyard photos | 2019-07-30 | firm gallery | `/opt/cursor/artifacts/refs/commons-ramsa-*.jpg` | used | Courtyard walks are pale concrete/bluestone with brick as inlay panels only — not full brick ribbons. |
 
 ## Bartley Hall front
 
 | Finding | Location | Change | Source |
 |---|---|---|---|
-| Missing front stairs | door ~ (409.2, 142.1), outward (−0.815, −0.580) | Additive shell on Bartley id `23529504`: 3 upper risers + 1.15 m landing + 7 lower risers (rise 0.165 m, run 0.34 m), ~9.2 m wide; three iron handrails; right cheek planter | Wikimedia 2014-06-10 |
-| Brick approach plaza | oval ~14 m out from door | `brickpad` ellipse (~22×14 m) with planted island + concrete edging | DVRPC 2025 |
-| SE approach walks were concrete | path ids in `tone_brick_zones.bartley` | Moved into `brick_paths` (MAT_BRICKPATH) | DVRPC 2025 |
+| Facade read as gray rubble | Bartley shell walls | `wall_mat_for` → `MAT_STUCCO` (cream) for “Bartley Hall” | Villanovan 2025 |
+| Missing / narrow steep stairs | door ~ (409.2, 142.1), out (−0.815, −0.580) | Additive shell: 3 upper + 1.35 m landing + 7 lower; rise 0.145 / run 0.42; **~14.4 m wide**; 4 iron rail lanes; fieldstone cheek planters | Villanovan 2025 (+ Wikimedia for tread count) |
+| Brick approach plaza | oval ~14 m out from door | `brickpad` ellipse with island + concrete edging; approach path `705834185` trimmed to stair foot | DVRPC 2025 |
+| SE approach walks were concrete | `tone_brick_zones.bartley` | Moved into `brick_paths` | DVRPC 2025 |
 
-**UNVERIFIED:** Exact landing depth and rail post spacing (photo foreshortening); planter stone colour.
+**UNVERIFIED:** Exact rail post spacing; medallion / lettering (not modeled).
 
 ## Church → cemetery SE patch
 
 | Finding | Location | Change | Source |
 |---|---|---|---|
-| Undefined dirt/grass band SE of church | box (15,−8)–(55,45) minus church/cemetery | Brick apron linking church-east plaza toward cemetery; mulch foundation bed along SE wall | DVRPC 2025 + prior notes |
-| Brick plaza + island | (35, −18) | `brickpad` ring + `island` | prior church notes |
-| Soft cemetery edge | west cemetery ring | Concrete curb + short iron posts | DVRPC 2025 |
+| Undefined SE foundation band | church SE buffer ∩ box (5,−5)–(42,28) | Mulch foundation bed (not brick apron into cemetery) | sacred-spaces + DVRPC 2025 |
+| Brick plaza + island | (35, −18) | Keep / add `island` only; existing brick plaza paths remain | DVRPC 2025 |
+| Cemetery west edge | LineString (34.8,38.1)→(55.3,16.2) | Concrete retaining curb + mulch hedge strip + short iron posts | sacred-spaces |
 | Long E–W walk still concrete | path `23547160` | Added to `brick_paths` | DVRPC 2025 |
 
-**UNVERIFIED:** Exact fence post count/style along the cemetery; whether the apron brick is herringbone vs running bond at grade.
+**Do not** pave the grass strip between plaza and graves with brick.
+
+**UNVERIFIED:** Exact fence post count/style; hedge species.
 
 ## Main-campus brick walks
 
-DVRPC 2025 shows red brick (not grey concrete) on large stretches of the academic core. Allow-list only — do not flip every footway.
+DVRPC 2025 shows red brick on large stretches of the academic core. Allow-list only.
 
-| Zone | Path ids (see `tone_brick_zones`) | Kept concrete | Source |
+| Zone | Path ids | Status | Source |
 |---|---|---|---|
-| Bartley court + SE oval feeds | 13 ids | service drives / parking connectors | DVRPC 2025 |
-| Connelly / Sullivan–Sheehan / east quad | 13 ids | road-adjacent asphalt | DVRPC 2025 |
-| Commons courtyard footways | 29 ids | courtyard already had `brickpad`; ribbons were grey | DVRPC 2025 + RAMSA Commons refs |
-| Church east walk | `23547160` | neighbouring `23547159` / `23547161` left concrete | DVRPC 2025 |
+| Bartley court + SE oval feeds | 13 ids | brick | DVRPC 2025 |
+| Connelly / Sullivan–Sheehan / east quad | 13 ids | brick | DVRPC 2025 |
+| Church east walk | `23547160` | brick | DVRPC 2025 |
+| Commons courtyard footways | — | **REVERTED** — keep fix8 concrete paving + brickpad inlays; RAMSA photos confirm pale concrete walks, not full brick ribbons | RAMSA 2019 + DVRPC 2025 |
 
-Shader: `m == 21` now matches the herringbone used for plaza `m == 48`, with a pale ~18 cm outer edge on typical ribbon half-width.
+## Review pairs (PR #17 follow-up)
 
-## Review pairs
+Cameras in `scripts/capture_tone_review.mjs` (CameraPose; avoid look-at origin which can flip the view).
 
-After captures under `/opt/cursor/artifacts/final/` (and before under `/opt/cursor/artifacts/tone_before/`):
+Before: `/opt/cursor/artifacts/tone_before_review/` · After: `/opt/cursor/artifacts/final/` · Pairs: `/opt/cursor/artifacts/final/tone_pair_*.jpg`
 
-- Bartley front / steps close — before vs after vs Wikimedia 2014
-- Church default + church–cemetery close — before vs after vs DVRPC crop
-- Aerial main-campus paths — before vs after (brick vs concrete) vs DVRPC crop
+- Church SE 3/4 + joint + wall — before vs after vs sacred-spaces / DVRPC crop
+- Bartley walkup — before vs after vs Villanovan 2025
+- Aerial quad / church walk / Commons — before vs after (Commons stays concrete)

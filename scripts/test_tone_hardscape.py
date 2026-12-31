@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import math
 import sys
 from pathlib import Path
 
@@ -23,13 +24,7 @@ REQUIRED_BRICK = {
         705834196, 705834198, 705834199, 705834203, 705834204, 705834205,
         705834206,
     ],
-    "commons": [
-        864840016, 864840017, 864840018, 864840019, 864840020, 864840021,
-        864840022, 864840023, 864840024, 864840025, 864840026, 864840027,
-        864843253, 864843254, 864843255, 864843256, 864843257, 864843259,
-        864843260, 864843261, 864843262, 864843263, 864843264, 864843265,
-        864843266, 864843267, 864843268, 864843269, 864843270,
-    ],
+    # Commons courtyards stay concrete (RAMSA 2019 + fix8 concrete paving / brick inlay).
     "church_e": [23547160],
 }
 
@@ -60,18 +55,16 @@ def main():
     names = " ".join(s.get("name", "") for s in surfs)
     if "Bartley Hall entrance plaza" not in names:
         fail("missing Bartley brick plaza")
-    if "Church east brick plaza" not in names:
-        fail("missing church east brick plaza")
     if "Church southeast foundation bed" not in names:
         fail("missing church SE mulch bed")
-    if "Augustinian cemetery west curb" not in names:
-        fail("missing cemetery west curb")
+    if "cemetery west" not in names.lower():
+        fail("missing cemetery west curb/retaining")
 
     brick = set(C.get("brick_paths") or [])
     path_ids = {p["id"] for p in C["paths"]}
     added = set(C.get("tone_brick_added") or [])
-    if len(added) < 50:
-        fail(f"expected ≥50 tone brick additions, got {len(added)}")
+    if len(added) < 20:
+        fail(f"expected ≥20 tone brick additions, got {len(added)}")
     for zone, ids in REQUIRED_BRICK.items():
         for i in ids:
             if i not in path_ids:
@@ -81,11 +74,35 @@ def main():
             if i not in added:
                 fail(f"{zone} path {i} missing from tone_brick_added")
 
+    # Commons courtyard ribbons must NOT be force-bricked (concrete + brick inlay).
+    commons_ids = [
+        864840016, 864840017, 864840018, 864840019, 864840020, 864840021,
+        864843253, 864843260, 864843270,
+    ]
+    for i in commons_ids:
+        if i in added:
+            fail(f"Commons path {i} must not be in tone_brick_added")
+
     # Concrete paths that should stay concrete (sample of SE concrete that is not in allow-list).
-    # Church west apron / Mendel connectors are still concrete in DVRPC 2025.
     for keep in (23547159, 23547161):
         if keep in path_ids and keep in brick and keep in added:
             fail(f"path {keep} should not have been force-bricked by tone")
+
+    # Bartley stairs width guard (Villanovan 2025: full-bay shallow flight).
+    if C.get("meta", {}).get("tone_hardscape"):
+        sh = next(s for s in C["shells"] if s.get("_fix") == TAG and s.get("id") == BARTLEY_ID)
+        # Rough footprint span of stair faces along facade.
+        xs, zs = [], []
+        f = sh["faces"]
+        for i in range(0, len(f), 13):
+            for j in range(4):
+                xs.append(f[i + j * 3]); zs.append(f[i + j * 3 + 2])
+        door = (409.23, 142.12)
+        near = [(x, z) for x, z in zip(xs, zs) if math.hypot(x - door[0], z - door[1]) < 20]
+        if near:
+            wmax = max(math.hypot(a[0] - b[0], a[1] - b[1]) for a in near for b in near)
+            if wmax < 12.0:
+                fail(f"Bartley stairs too narrow: span≈{wmax:.1f}m (want ≥12m)")
 
     print(
         "ok tone_hardscape:",
