@@ -3,6 +3,7 @@
  * Scene is drawn in linear HDR into the post chain in cinematic.js.
  */
 import { QUAD_VS, createPost, invert4, loadHdr, makeProgram } from "./cinematic.js";
+import { pickRenderScale } from "./render_scale.js";
 import { buildTerrainMesh, meshHeight, sampleTerrain } from "./terrain.js";
 import { ACTOR_STRIDE } from "./sim.js";
 
@@ -1301,6 +1302,10 @@ export function createRenderer(canvas, options = {}) {
   const full = quality === "full";
   const low = quality === "low";
   const phone = quality === "phone";
+  let renderProfile = options.renderProfile || (options.phone ? "phone" : "desktop");
+  let iosScaleFactor = options.iosScaleFactor ?? 0.9;
+  let scaleOverride = options.scaleOverride ?? null;
+  let lastScale = 1;
   const post = createPost(gl, { full });
 
   const P = {
@@ -1621,8 +1626,23 @@ export function createRenderer(canvas, options = {}) {
 
   return {
     gl, quality, software,
+    get renderScale() { return lastScale; },
+    get renderProfile() { return renderProfile; },
+    get iosScaleFactor() { return iosScaleFactor; },
+    setRenderScale({ profile, iosScaleFactor: iosFac, override } = {}) {
+      if (profile) renderProfile = profile;
+      if (iosFac != null) iosScaleFactor = iosFac;
+      if (override !== undefined) scaleOverride = override;
+    },
     resize(cssW, cssH, dpr) {
-      const s = low ? 0.3 : full ? Math.min(dpr, 1.5) : Math.min(dpr, 1.6);
+      const s = pickRenderScale({
+        quality,
+        dpr,
+        profile: renderProfile,
+        iosScaleFactor,
+        overrideScale: scaleOverride,
+      });
+      lastScale = s;
       width = Math.max(1, Math.floor(cssW * s));
       height = Math.max(1, Math.floor(cssH * s));
       if (canvas.width !== width || canvas.height !== height) { canvas.width = width; canvas.height = height; }

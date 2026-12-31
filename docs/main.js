@@ -11,15 +11,16 @@ import {
   readRouteInfo,
   readSunPosition,
   asI32,
-} from "./glue.js?v=36e12cb-20261231133258";
-import { createRenderer } from "./gl.js?v=36e12cb-20261231133258";
-import { createCampusLife } from "./sim.js?v=36e12cb-20261231133258";
-import { prepareMesh, prepareTerrain, sampleTerrain } from "./terrain.js?v=36e12cb-20261231133258";
-import { addSites, createSiteLevels, gradeSites, settleActors, siteTrees, stationDeckAt } from "./site.js?v=36e12cb-20261231133258";
-import { addCrossings, signalPlan } from "./crossings.js?v=36e12cb-20261231133258";
-import { createTapTracker, formatRoute, geoToWorld, groundHit, isOnCampus, routeRibbon } from "./nav.js?v=36e12cb-20261231133258";
-import { kindFromParam, startWeather, weatherIcon } from "./weather.js?v=36e12cb-20261231133258";
-import { areaLens, initAreas } from "./areas.js?v=36e12cb-20261231133258";
+} from "./glue.js?v=6b73027-20261231140547";
+import { createRenderer } from "./gl.js?v=6b73027-20261231140547";
+import { createCampusLife } from "./sim.js?v=6b73027-20261231140547";
+import { prepareMesh, prepareTerrain, sampleTerrain } from "./terrain.js?v=6b73027-20261231140547";
+import { addSites, createSiteLevels, gradeSites, settleActors, siteTrees, stationDeckAt } from "./site.js?v=6b73027-20261231140547";
+import { addCrossings, signalPlan } from "./crossings.js?v=6b73027-20261231140547";
+import { createTapTracker, formatRoute, geoToWorld, groundHit, isOnCampus, routeRibbon } from "./nav.js?v=6b73027-20261231140547";
+import { kindFromParam, startWeather, weatherIcon } from "./weather.js?v=6b73027-20261231140547";
+import { areaLens, initAreas } from "./areas.js?v=6b73027-20261231140547";
+import { createIosScaleController, detectRenderProfile } from "./render_scale.js?v=6b73027-20261231140547";
 
 const NY_TZ = "America/New_York";
 
@@ -207,8 +208,8 @@ function labelBudget(camDist) {
 
 async function main() {
   status("");
-  const exp = await loadBlood(new URL("villanova_map.wasm?v=36e12cb-20261231133258", import.meta.url).href);
-  const campusRes = await fetch(new URL("data/campus.min.json?v=36e12cb-20261231133258", import.meta.url).href);
+  const exp = await loadBlood(new URL("villanova_map.wasm?v=6b73027-20261231140547", import.meta.url).href);
+  const campusRes = await fetch(new URL("data/campus.min.json?v=6b73027-20261231140547", import.meta.url).href);
   const campusText = await campusRes.text();
   const handle = callLoad(exp, campusText);
   if (!handle || handle === 0n) {
@@ -222,14 +223,31 @@ async function main() {
     window.matchMedia &&
     window.matchMedia("(max-width: 700px), (pointer: coarse)").matches;
   const params = new URLSearchParams(location.search);
+  const renderProfile = detectRenderProfile({
+    ua: navigator.userAgent,
+    platform: navigator.platform,
+    maxTouchPoints: navigator.maxTouchPoints || 0,
+    pointerCoarse: window.matchMedia?.("(pointer: coarse)").matches,
+  });
   // Quality: explicit ?quality= wins; else phone → "phone", software GL → "low", else "full".
   // Frame-time watchdog may later drop full → phone if the GPU cannot sustain it.
   let qualityChoice = params.get("quality") || (phone ? "phone" : undefined);
+  const scaleParam = params.get("scale");
+  const scaleOverride = scaleParam != null && Number.isFinite(Number(scaleParam)) ? Number(scaleParam) : null;
   // ?trees=all keeps every tree on the phone tier (aerial capture only).
-  const renderer = createRenderer(canvas, { phone, quality: qualityChoice, allTrees: params.get("trees") === "all" });
+  const renderer = createRenderer(canvas, {
+    phone,
+    quality: qualityChoice,
+    allTrees: params.get("trees") === "all",
+    renderProfile,
+    scaleOverride,
+  });
   window.__vuQuality = renderer.quality;
+  window.__vuRenderProfile = renderProfile;
   let avgFrameMs = 16;
   let qualityPinned = !!params.get("quality");
+  const scalePinned = scaleOverride != null;
+  const iosScale = renderProfile === "ios-safari" && !scalePinned ? createIosScaleController() : null;
   const texReady = renderer.loadTextures(new URL("tex/", import.meta.url).href);
   let campusData = null;
   try {
@@ -240,7 +258,7 @@ async function main() {
   const footprints = campusData.buildings || [];
   const loadJson = async (name) => {
     try {
-      const res = await fetch(new URL(`data/${name}?v=36e12cb-20261231133258`, import.meta.url).href);
+      const res = await fetch(new URL(`data/${name}?v=6b73027-20261231140547`, import.meta.url).href);
       return res.ok ? await res.json() : null;
     } catch (err) {
       console.warn(`${name} skipped`, err);
@@ -1108,18 +1126,27 @@ async function main() {
   sheetToggle?.addEventListener("pointerup", (e) => { if (e.pointerType === "mouse") swipeEnd(false); });
 
   function cssSize() {
+    // Canvas CSS size tracks the layout viewport (stage is full-bleed). Prefer the
+    // element's box so labels/picking stay aligned; raw DPR is uncapped so HiDPI
+    // and 4K desktops get a native backing store.
     const rect = canvas.getBoundingClientRect();
-    return { w: rect.width, h: rect.height, dpr: Math.min(window.devicePixelRatio || 1, 2) };
+    const vv = window.visualViewport;
+    const w = rect.width || vv?.width || window.innerWidth || 1;
+    const h = rect.height || vv?.height || window.innerHeight || 1;
+    return { w, h, dpr: window.devicePixelRatio || 1 };
   }
 
   let lastSize = {};
   function syncViewport() {
     const { w, h, dpr } = cssSize();
+    if (iosScale) renderer.setRenderScale({ iosScaleFactor: iosScale.factor() });
     if (w !== lastSize.w || h !== lastSize.h || dpr !== lastSize.dpr) {
       lastSize = { w, h, dpr };
       invalidate();
     }
     renderer.resize(w, h, dpr);
+    window.__vuRenderScale = renderer.renderScale;
+    window.__vuCanvasSize = { cssW: w, cssH: h, dpr, width: canvas.width, height: canvas.height };
     exp.vm_set_viewport(handle, w, h);
   }
 
@@ -1475,12 +1502,27 @@ async function main() {
   canvas.addEventListener("touchend", endTwoFinger);
   canvas.addEventListener("touchcancel", endTwoFinger);
 
-  window.addEventListener("resize", () => {
+  function onLayoutChange() {
     syncViewport();
     syncPanelMode();
     syncChrome();
     syncAttrib();
-  });
+  }
+  window.addEventListener("resize", onLayoutChange);
+  window.addEventListener("orientationchange", onLayoutChange);
+  if (window.visualViewport) {
+    window.visualViewport.addEventListener("resize", onLayoutChange);
+    window.visualViewport.addEventListener("scroll", () => syncViewport());
+  }
+  // Catch moving a window onto a monitor with a different DPR.
+  let dprMql = window.matchMedia(`(resolution: ${window.devicePixelRatio}dppx)`);
+  const onDprChange = () => {
+    dprMql.removeEventListener("change", onDprChange);
+    dprMql = window.matchMedia(`(resolution: ${window.devicePixelRatio}dppx)`);
+    dprMql.addEventListener("change", onDprChange);
+    onLayoutChange();
+  };
+  dprMql.addEventListener("change", onDprChange);
   syncViewport();
   syncPanelMode();
   syncChrome();
@@ -1658,17 +1700,24 @@ async function main() {
     // Software rasterisers only redraw on demand or a few times a second.
     if (renderer.quality === "low" && !dirty && dt < 2) return;
     lastSimNow = now;
+    const frameMs = Math.min(100, Math.max(1, dt * 1000));
     // Frame-time watchdog: mark a soft drop when full cannot sustain ~30 fps.
     // Mesh/shadow tier is fixed at load; this gates sim density / cine intensity.
+    // Desktop render scale stays native — this never shrinks the backing store.
     if (!qualityPinned && window.__vuQuality === "full") {
-      const ms = Math.min(100, Math.max(1, dt * 1000));
-      avgFrameMs = avgFrameMs * 0.9 + ms * 0.1;
+      avgFrameMs = avgFrameMs * 0.9 + frameMs * 0.1;
       if (avgFrameMs > 38) {
         window.__vuQuality = "phone";
         qualityPinned = true;
         renderer.setCinematic(false);
         console.info("quality auto-drop to phone (avg frame ms", avgFrameMs.toFixed(1), ")");
       }
+    }
+    // iPhone Safari only: sustained slow frames step the render scale 0.9 → 0.8 → 0.7.
+    if (iosScale && iosScale.observe(frameMs)) {
+      renderer.setRenderScale({ iosScaleFactor: iosScale.factor() });
+      syncViewport();
+      console.info("ios render scale step-down to", iosScale.factor());
     }
     renderFrame(cam, Math.min(0.1, dt));
   }
