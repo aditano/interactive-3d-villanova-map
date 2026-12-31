@@ -102,6 +102,8 @@ python3 scripts/test_tone_areas.py
 node scripts/test_core_surfaces.mjs
 node scripts/test_ped_bridge.mjs
 node scripts/test_ithan_bridge.mjs
+node scripts/test_keystone_underpass.mjs
+node scripts/test_intersection_align.mjs
 node scripts/test_dougherty_sign.mjs
 # scripts/cross_device_test.mjs still targets the removed category and From/To menus
 ```

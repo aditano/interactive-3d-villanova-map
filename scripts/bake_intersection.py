@@ -145,7 +145,8 @@ def legend(text, c, d, h=2.4, w=0.5):
 CROSSWALKS = {
     "west": ((-19.6, -11.2), (-5.0, 7.6), (1.0, 0.0)),
     "east": ((10.0, -8.6), (19.6, 8.0), (1.0, 0.0)),
-    "north": ((0.6, 10.0), (16.8, 11.2), (0.1, 1.0)),
+    # North Ithan: ends sit on the recentered curb lines (b≈±5 at a≈12).
+    "north": (I(-5.0, 12), I(5.5, 12), IA),
     "south": ((-16.6, -15.4), (-1.4, -17.2), IA),
 }
 
@@ -187,14 +188,17 @@ def build(C):
     north = col(WEST, 0) + [(-8, 7.6), (10, 7.8)] + col(EAST, 0)
     south = col(WEST, 5) + [(-10, -10.0), (8, -9.4)] + col(EAST, 5)
     lanc = strip(north, south)
-    ith_n = ipoly([(-2.6, 0), (-2.6, 80), (7.0, 80), (7.4, 45), (8.6, 32), (9.2, 22), (10.5, 16), (12, 0)])
+    # North Ithan: OSM/DVRPC centreline is IA (b=0). The previous pad sat ~2.5 m east of
+    # that axis; keep a ~10 m carriageway (±5 m) that flares only near Lancaster for the
+    # southbound left-turn pocket.
+    ith_n = ipoly([(-5.0, 0), (-5.0, 80), (5.2, 80), (5.4, 50), (5.8, 35), (6.5, 25), (7.5, 16), (9.0, 8), (9.5, 0)])
     ith_s = ipoly([(-11, 0), (-9.5, -14), (-7.6, -22), (-7.0, -27), (-5.6, -38), (-5.6, -80), (5.8, -80), (6.2, -22), (6.6, -12), (8, 0)])
     # Service drive (OSM way 23557440) leaving North Ithan to the west.
     drive_line = B.curve([I(0, 28), I(-8, 28.3), (-13.4, 34.6), (-38.8, 43.9), (-60, 51.8)])
-    drive = unary_union([B.band(drive_line, 6.0), ipoly([(-2, 23.5), (-2, 33.5), (-7, 31.3), (-7, 25.3)])])
+    drive = unary_union([B.band(drive_line, 6.0), ipoly([(-5, 23.5), (-5, 33.5), (-7.5, 31.3), (-7.5, 25.3)])])
     core = unary_union([lanc, ith_n, ith_s])
     # Corner radii differ: tight on the acute corners, wide on the obtuse ones.
-    for c, r in (((-3, 9), 6.5), ((17, 9), 3.0), ((-17, -11), 3.5), ((2, -11), 8.5)):
+    for c, r in (((-5, 9), 6.5), ((14, 9), 3.0), ((-17, -11), 3.5), ((2, -11), 8.5)):
         core = unary_union([core, core.buffer(r, quad_segs=8).buffer(-r, quad_segs=8).intersection(Point(c).buffer(16))])
     road = unary_union([core, drive]).buffer(0.05).buffer(-0.05)
     S.road = road.intersection(zone)
@@ -209,16 +213,16 @@ def build(C):
     ne_top = [(32, 10.8), (36, 10.7)] + col(EAST, 0, 40, dv=3.4)
     walk_ne = strip(ne_top, ne_bot)
     # Campus entrance plaza around the curved Villanova University wall.
-    plaza_nw = P([(-11.5, 7), (-11.2, 14), (-11.8, 22), (-12.5, 28), (-13, 32), (-6, 32), I(-2, 26), I(-2, 8)])
-    cobble = ipoly([(-2.4, 14.5), (-2.4, 23.5), (-4.4, 24.0), (-4.6, 15.5)])
-    walk_n = unary_union([ipoly([(-4.7, 30), (-4.7, 80), (-6.8, 80), (-6.8, 30)]),
-                          B.band(B.curve([I(-5, 33), (6, 39), (-4.5, 52)]), 2.6),
+    plaza_nw = P([(-11.5, 7), (-11.2, 14), (-11.8, 22), (-12.5, 28), (-13, 32), (-6, 32), I(-5, 26), I(-5, 8)])
+    cobble = ipoly([(-5.2, 14.5), (-5.2, 23.5), (-7.2, 24.0), (-7.4, 15.5)])
+    walk_n = unary_union([ipoly([(-5.5, 30), (-5.5, 80), (-7.6, 80), (-7.6, 30)]),
+                          B.band(B.curve([I(-6.5, 33), (6, 39), (-4.5, 52)]), 2.6),
                           B.band(B.curve([(-13, 29.6), (-38.8, 39.2), (-60, 47.1)]), 2.4)])
     # Northeast plaza and the broad walk in front of Jake Nevin Field House.
     plaza_ne = unary_union([
-        P([(I(8, 14)), (18, 7.5), (34, 7.5), (34, 11), (40, 18), (40, 26), I(8, 33)]),
+        P([(I(5.5, 14)), (18, 7.5), (34, 7.5), (34, 11), (40, 18), (40, 26), I(5.5, 33)]),
         P([(36, 18.5), (50, 16.8), (70, 14.6), (90, 12.4), (90, 22.5), (70, 24.5), (50, 26.3), (36, 27.5)]),
-        ipoly([(7.5, 30), (8.5, 30), (10.8, 36), (11, 80), (8.6, 80), (8.6, 36)]),
+        ipoly([(5.5, 30), (6.5, 30), (8.8, 36), (9.0, 80), (6.6, 80), (6.6, 36)]),
     ])
     island_ne = B.soft(P([(27.5, 18.5), (29, 14), (33, 10.9), (40, 10.9), (90, 7.6), (90, 12.4), (70, 14.6),
                                 (50, 16.8), (40, 18.2), (32, 19.8)]), 1.2)
@@ -287,11 +291,11 @@ def build(C):
     white.append(legend("ONLY", (67.3, -13.0), lanc_dir(EAST, 4, 67.3)))
     white.append(arrow((79.5, -14.0), lanc_dir(EAST, 4, 79.5), -1))
 
-    # North Ithan (southbound: left turn + one lane).
+    # North Ithan (southbound: left turn + one lane), centreline on IA (b=0).
     south_d = (-IA[0], -IA[1])
-    yellow.append(double_yellow(iline([(3.7, 28.6), (3.7, 70)])))
-    white += [stroke(iline([(0.8, 14.5), (0.8, 70)])), stroke(iline([(3.7, 28.6), (3.7, 17)])),
-              stroke(iline([(0.8, 28.6), (3.7, 28.6)]), 0.6), stroke(iline([(-2.3, 14.6), (0.8, 14.6)]), 0.6)]
+    yellow.append(double_yellow(iline([(0.0, 28.6), (0.0, 70)])))
+    white += [stroke(iline([(2.2, 14.5), (2.2, 70)])), stroke(iline([(0.0, 28.6), (0.0, 17)])),
+              stroke(iline([(0.0, 28.6), (2.2, 28.6)]), 0.6), stroke(iline([(-4.5, 14.6), (0.0, 14.6)]), 0.6)]
     # South Ithan (northbound: left turn + one lane).
     yellow.append(double_yellow(iline([(-1.6, -31), (-2.0, -45), (-2.0, -70)])))
     white += [stroke(iline([(2.3, -20.6), (2.1, -33), (1.8, -70)])), stroke(iline([(-1.6, -31), (-1.6, -33)])),
@@ -316,7 +320,7 @@ def build(C):
             p = (u, at(T, 0, u) + 4.4)
             S.lamps.append(S.pt(p))
             banners.append([round(p[0], 2), round(p[1], 2)])
-    for p in ((-31, -17.5), (-55, -24), (-24.5, -36), (13, -12.5), (6, -22), (I(7.5, -40)), (I(-5.5, 40))):
+    for p in ((-31, -17.5), (-55, -24), (-24.5, -36), (13, -12.5), (6, -22), (I(7.5, -40)), (I(-6.5, 40))):
         S.lamps.append(S.pt(p))
 
     for t in [(-24, 18, 4.5, 11), (-17, 20, 4.0, 10), (-19, 28, 4.5, 11), (-28, 25, 5, 12), (-31, 32, 5, 12),
@@ -339,8 +343,8 @@ def build(C):
         {"p": (10.6, -11.0), "t": (10.6, -0.8), "f": W_, "fit": lanc_fit, "lit": "g", "name": "Ithan Ave", "mast": 1},
         # Westbound Lancaster: pole on the campus corner, arm south.
         {"p": (-12.2, 8.5), "t": (-12.2, -1.8), "f": E_, "fit": lanc_fit, "lit": "g", "name": "Ithan Ave", "border": 1},
-        # Northbound Ithan: pole on the northeast corner.
-        {"p": I(11.4, 19.5), "t": I(1.0, 21.5), "f": S_, "fit": ith_fit, "lit": "r", "name": "Lancaster Ave"},
+        # Northbound Ithan: pole on the northeast corner (east of the recentered curb).
+        {"p": I(6.8, 19.5), "t": I(0.0, 21.5), "f": S_, "fit": ith_fit, "lit": "r", "name": "Lancaster Ave"},
         # Southbound Ithan: pole on the Commons corner.
         {"p": I(-9.6, -22.0), "t": I(0.6, -23.5), "f": N_, "fit": ith_fit, "lit": "r", "name": "Lancaster Ave"},
     ]
