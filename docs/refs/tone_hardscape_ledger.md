@@ -58,9 +58,19 @@ DVRPC 2025 shows red brick on large stretches of the academic core. Allow-list o
 Cameras in `scripts/capture_tone_review.mjs`:
 - Church / aerials: `CameraPose` (longer range).
 - Cemetery fence + Bartley walkup: `__vuFreeCamera` with FOV in **radians** and heights above `__vuHeightAt` (plaza framing matching Villanovan 2025). Do not pass degree values into `__vuFov` on close shots.
+- Bartley SW facade 3/4 aerial: `tone_*_bartley_facade_34` (windows beside entry).
 
 Before: `/opt/cursor/artifacts/tone_before_review/` · After: `/opt/cursor/artifacts/final/` · Pairs: `/opt/cursor/artifacts/tone_pair_*.jpg`
 
 - Church SE joint + fence walkalong — before vs after vs findagrave / sacred-spaces
 - Bartley plaza walkup (+ 25 m check) — before vs after vs Villanovan 2025
 - Aerial quad / Commons — before vs after (Commons stays concrete)
+
+## Bartley SW continuous curve (post-#17)
+
+Per-segment bow densify in #17 sharpened the two main entrance-bay kinks (~18°/14° → ~27°/24°) and dropped shader windows (segments &lt; 1.8 m). Follow-up:
+
+- Catmull-Rom through the original soft SW control points; adjacent segment turns &lt; 6°.
+- `tone_sw = [arc, lo, hi]` on the building; `emit_smooth_arc_walls` in `geom.blood` (smooth normals + arc-length UV starting at 0.001).
+- `prepareMesh` sets `L = tone_sw_arc` for those faces so the window shader is not gated per short segment.
+- Guards in `scripts/test_tone_hardscape.py`: max turn &lt; 6°; SW window count ≥ pre-#17 (56).

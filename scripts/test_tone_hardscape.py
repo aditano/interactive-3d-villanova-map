@@ -77,12 +77,73 @@ def main():
     if 3 in mats or 40 in mats:
         fail(f"cemetery shell must not use STUCCO/LIME slab mats, mats={sorted(mats)}")
 
-    # Bartley SW facade densified (smoother curve).
+    # Bartley SW facade: continuous Catmull-Rom through original control points.
     bartley = next(x for x in C["buildings"] if x["id"] == BARTLEY_ID)
     if len(bartley.get("footprint") or []) < 35:
         fail(f"Bartley footprint not densified: {len(bartley.get('footprint') or [])} pts")
     if not C.get("tone_bartley_footprint"):
         fail("missing tone_bartley_footprint backup")
+    sw = bartley.get("tone_sw") or []
+    if len(sw) < 3:
+        fail("missing bartley tone_sw [arc, lo, hi]")
+    arc, lo, hi = float(sw[0]), int(sw[1]), int(sw[2])
+    if abs(float(bartley.get("tone_sw_arc") or 0) - arc) > 0.05:
+        fail("tone_sw_arc mismatch with tone_sw[0]")
+    if hi <= lo:
+        fail(f"tone_sw range invalid: lo={lo} hi={hi}")
+    ring = [(p["x"], p["z"]) for p in bartley["footprint"]]
+    if ring[0] == ring[-1]:
+        ring = ring[:-1]
+    if hi >= len(ring):
+        fail(f"tone_sw hi={hi} past footprint ({len(ring)} pts)")
+    # Max angle between adjacent facade segments on the continuous curve < 6°.
+    max_turn = 0.0
+    for i in range(lo + 1, hi):
+        a, bpt, c = ring[i - 1], ring[i], ring[i + 1]
+        v1 = (bpt[0] - a[0], bpt[1] - a[1])
+        v2 = (c[0] - bpt[0], c[1] - bpt[1])
+        n1 = math.hypot(*v1)
+        n2 = math.hypot(*v2)
+        if n1 < 1e-9 or n2 < 1e-9:
+            continue
+        turn = abs(math.degrees(math.atan2(v1[0] * v2[1] - v1[1] * v2[0], v1[0] * v2[0] + v1[1] * v2[1])))
+        max_turn = max(max_turn, turn)
+    if max_turn >= 6.0:
+        fail(f"Bartley SW max adjacent segment angle {max_turn:.2f}° (want < 6°)")
+
+    # SW window count ≥ pre-#17 (56): continuous arc uses L=arc once; other SW
+    # edges keep per-segment L>1.8 layout.
+    PRE17 = int(C.get("tone_sw_pre17_windows") or 56)
+    door = (409.2, 142.1)
+    out_dir = (-0.799, -0.601)
+    cen = (float(bartley["cx"]), float(bartley["cz"]))
+    H = float(bartley.get("height") or 16.0) - 0.45
+    bay = 3.4
+
+    def wins_for(L):
+        if L <= 1.8:
+            return 0
+        nb = max(1, math.floor((L - 0.8) / bay))
+        nf = max(1, math.floor((H - 1.0) / 3.5 + 0.3))
+        return int(nb * nf)
+
+    sw_wins = wins_for(arc)  # continuous chain counted once
+    for i in range(len(ring)):
+        if lo <= i < hi:
+            continue  # inside continuous chain
+        a, c = ring[i], ring[(i + 1) % len(ring)]
+        L = math.hypot(c[0] - a[0], c[1] - a[1])
+        mid = ((a[0] + c[0]) * 0.5, (a[1] + c[1]) * 0.5)
+        d = math.hypot(mid[0] - door[0], mid[1] - door[1])
+        nx, nz = (c[1] - a[1]), -(c[0] - a[0])
+        ln = math.hypot(nx, nz) or 1.0
+        nx, nz = nx / ln, nz / ln
+        if (mid[0] + nx - cen[0]) ** 2 + (mid[1] + nz - cen[1]) ** 2 < (mid[0] - nx - cen[0]) ** 2 + (mid[1] - nz - cen[1]) ** 2:
+            nx, nz = -nx, -nz
+        if d < 32.0 and nx * out_dir[0] + nz * out_dir[1] > 0.3:
+            sw_wins += wins_for(L)
+    if sw_wins < PRE17:
+        fail(f"Bartley SW windows {sw_wins} < pre-#17 count {PRE17}")
 
     brick = set(C.get("brick_paths") or [])
     path_ids = {p["id"] for p in C["paths"]}

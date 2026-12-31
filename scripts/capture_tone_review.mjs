@@ -86,7 +86,17 @@ await freeLook(
 );
 await shot(page, P(`tone_${tag}_bartley_walkup_25m`));
 
-// Clear free camera before aerials
+// --- Bartley SW facade 3/4 aerial (windows beside entry must read) ---
+await freeLook(
+  [dx + out[0] * 28 + 18, dz + out[1] * 28 - 8],
+  22,
+  [dx, dz + 6],
+  6,
+  48,
+);
+await shot(page, P(`tone_${tag}_bartley_facade_34`));
+
+// Clear free camera before top aerials
 await page.evaluate(() => {
   window.__vuFreeCamera = null;
 });
