@@ -60,6 +60,13 @@ def main():
     if "cemetery west" not in names.lower():
         fail("missing cemetery west curb/retaining")
 
+    # Raised retaining wall + hedge shell (site id 0) must be present and chunky.
+    cem_shells = [s for s in C.get("shells", []) if s.get("_fix") == TAG and s.get("id") == 0]
+    if len(cem_shells) != 1:
+        fail(f"expected 1 church–cemetery tone shell, got {len(cem_shells)}")
+    if len(cem_shells[0].get("faces") or []) < 13 * 8:
+        fail(f"cemetery retaining/hedge shell too small: {len(cem_shells[0]['faces'])//13} faces")
+
     brick = set(C.get("brick_paths") or [])
     path_ids = {p["id"] for p in C["paths"]}
     added = set(C.get("tone_brick_added") or [])

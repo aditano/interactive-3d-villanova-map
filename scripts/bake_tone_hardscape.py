@@ -283,6 +283,9 @@ def church_cemetery_patch(C, surfaces, shells):
     cem = Polygon([(34.84, 38.12), (47.28, 27.87), (55.32, 16.17), (102.16, 25.08), (97.77, 49.95), (34.84, 38.12)])
     church = next(b for b in C["buildings"] if b["name"] == "St. Thomas of Villanova Church")
     ch = Polygon(xy(church["footprint"])).buffer(0)
+    STONE = 1
+    # Leaf / shrub green (MAT_TREE-ish via lime panel used for soft site props).
+    HEDGE = LIME
 
     # Existing east plaza / X-junction is already brick in paths; only add the
     # small lawn island east of the nave if missing (DVRPC ~35, −18).
@@ -295,28 +298,63 @@ def church_cemetery_patch(C, surfaces, shells):
     if bed.area > 3:
         add_surf(surfaces, "mulch", "Church southeast foundation bed", bed)
 
-    # Low stone retaining wall along the cemetery's west/NW edge (sacred-spaces).
-    west = LineString([(34.84, 38.12), (47.28, 27.87), (55.32, 16.17)])
-    # Cap the wall to the church-facing third so it reads at the joint.
-    wall = west.buffer(0.55, cap_style=2, join_style=2).intersection(box(28, 12, 52, 42))
-    add_surf(surfaces, "concrete", "Augustinian cemetery west retaining curb", wall)
+    # West cemetery edge (sacred-spaces: wall + hedge between plaza and graves).
+    west_pts = [(34.84, 38.12), (47.28, 27.87), (55.32, 16.17)]
+    west = LineString(west_pts)
+    # Flat curb footprint under the raised wall (reads in aerials).
+    wall_pad = west.buffer(0.65, cap_style=2, join_style=2).intersection(box(28, 12, 56, 42))
+    add_surf(surfaces, "concrete", "Augustinian cemetery west retaining curb", wall_pad)
 
-    # Hedge / shrub strip on the cemetery side of the wall (mulch bed).
-    hedge = west.buffer(1.4, cap_style=2).difference(west.buffer(0.55)).intersection(cem.buffer(0.2))
+    # Hedge bed on the cemetery side of the wall.
+    hedge = west.buffer(1.8, cap_style=2).difference(west.buffer(0.7)).intersection(cem.buffer(0.4))
     hedge = hedge.intersection(box(30, 14, 58, 44))
     if hedge.area > 2:
         add_surf(surfaces, "mulch", "Cemetery west hedge strip", hedge)
 
-    # Short iron fence posts along the curb (site shell id 0).
+    # Raised 3D fieldstone retaining wall + hedge volumes + iron posts so the
+    # joint reads in walkalong / ~30 m review cameras (flat pads alone vanish).
     S = Shell()
-    for i in range(12):
-        t = i / 11
-        x = 34.84 + (55.32 - 34.84) * t * 0.55
-        z = 38.12 + (16.17 - 38.12) * t * 0.55
-        if not cem.buffer(1.5).contains(Point(x, z)):
+    wall_h = 1.15
+    hedge_h = 0.95
+    # Limit to the church-facing half of the west edge.
+    segs = []
+    for i in range(len(west_pts) - 1):
+        a, b = west_pts[i], west_pts[i + 1]
+        if min(a[0], b[0]) > 52:
             continue
-        S.face([(x - 0.04, -0.2, z - 0.04), (x + 0.04, -0.2, z - 0.04),
-                (x + 0.04, 1.05, z + 0.04), (x - 0.04, 1.05, z + 0.04)], IRON, (1, 0, 0))
+        segs.append((a, b))
+    for a, b in segs:
+        ux, uz = unit(b[0] - a[0], b[1] - a[1])
+        # Outward (toward cemetery interior ≈ NE of the edge).
+        px, pz = -uz, ux
+        # Flip so +p points into the cemetery.
+        mid = ((a[0] + b[0]) * 0.5, (a[1] + b[1]) * 0.5)
+        if not cem.buffer(0.5).contains(Point(mid[0] + px * 0.8, mid[1] + pz * 0.8)):
+            px, pz = -px, -pz
+        # Wall prism: 0.55 m thick, ~1.15 m tall.
+        half = 0.28
+        def P(s, n, y):
+            return (a[0] + ux * s + px * n, y, a[1] + uz * s + pz * n)
+        length = math.hypot(b[0] - a[0], b[1] - a[1])
+        # Cap length to the joint half.
+        length = min(length, 18.0)
+        # Top
+        S.face([P(0, -half, wall_h), P(length, -half, wall_h), P(length, half, wall_h), P(0, half, wall_h)], STONE, (0, 1, 0))
+        # Cemetery-facing side
+        S.face([P(0, half, -0.15), P(length, half, -0.15), P(length, half, wall_h), P(0, half, wall_h)], STONE, (px, 0, pz))
+        # Plaza-facing side
+        S.face([P(0, -half, -0.15), P(0, -half, wall_h), P(length, -half, wall_h), P(length, -half, -0.15)], STONE, (-px, 0, -pz))
+        # Hedge volume just inside the wall (cemetery side).
+        h0, h1 = half + 0.15, half + 1.1
+        S.face([P(0.2, h0, hedge_h), P(length - 0.2, h0, hedge_h), P(length - 0.2, h1, hedge_h), P(0.2, h1, hedge_h)], HEDGE, (0, 1, 0))
+        S.face([P(0.2, h1, 0.05), P(length - 0.2, h1, 0.05), P(length - 0.2, h1, hedge_h), P(0.2, h1, hedge_h)], HEDGE, (px, 0, pz))
+        # Iron posts along the wall top.
+        n_posts = max(4, int(length / 2.2))
+        for i in range(n_posts):
+            t = (i + 0.5) / n_posts * length
+            x, _, z = P(t, 0.0, 0.0)
+            S.face([(x - 0.04, wall_h - 0.05, z - 0.04), (x + 0.04, wall_h - 0.05, z - 0.04),
+                    (x + 0.04, wall_h + 0.85, z + 0.04), (x - 0.04, wall_h + 0.85, z + 0.04)], IRON, (px, 0, pz))
     if S.f:
         shells.append({"id": 0, "replace": False, "faces": S.f, "_fix": TAG})
 

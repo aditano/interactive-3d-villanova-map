@@ -29,11 +29,11 @@ await pose(15, 5, Math.atan2(25, 50), 0.28, 65, 40);
 await shot(page, P(`tone_${tag}_church_se34`));
 
 // --- Joint ~30 m up: church SE / tombstone field meeting ---
-await pose(32, 20, Math.atan2(55, 35), 0.5, 48, 40);
+await pose(42, 26, Math.atan2(40, 35), 0.48, 42, 38);
 await shot(page, P(`tone_${tag}_church_cem_joint`));
 
 // --- Closer wall / hedge readout along cemetery west edge ---
-await pose(35, 28, Math.atan2(8, 30), 0.12, 38, 40);
+await pose(40, 30, Math.atan2(12, 22), 0.22, 28, 40);
 await shot(page, P(`tone_${tag}_church_cem_wall`));
 
 // --- Bartley matched walkup (Villanovan 2025 head-on, closer) ---

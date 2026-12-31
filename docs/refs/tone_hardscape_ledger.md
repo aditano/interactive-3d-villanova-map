@@ -32,7 +32,7 @@ Coordinates are campus metres (+x east, +z south). Prefer newest dated sources; 
 |---|---|---|---|
 | Undefined SE foundation band | church SE buffer ∩ box (5,−5)–(42,28) | Mulch foundation bed (not brick apron into cemetery) | sacred-spaces + DVRPC 2025 |
 | Brick plaza + island | (35, −18) | Keep / add `island` only; existing brick plaza paths remain | DVRPC 2025 |
-| Cemetery west edge | LineString (34.8,38.1)→(55.3,16.2) | Concrete retaining curb + mulch hedge strip + short iron posts | sacred-spaces |
+| Cemetery west edge | LineString (34.8,38.1)→(55.3,16.2) | Concrete curb pad + **raised ~1.15 m fieldstone retaining wall** + lime hedge volume + iron posts (shell id 0) | sacred-spaces |
 | Long E–W walk still concrete | path `23547160` | Added to `brick_paths` | DVRPC 2025 |
 
 **Do not** pave the grass strip between plaza and graves with brick.
