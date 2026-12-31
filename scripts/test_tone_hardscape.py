@@ -31,7 +31,13 @@ REQUIRED_BRICK = {
         575595865, 98000007, 98000008, 98000009, 98000010, 98000011, 98000012,
         98000013, 98000014, 575595872, 575595874,
     ],
+    "church_tolentine": [
+        443469132, 443466775, 443466776, 443466777, 27030909, 443469133,
+        864843284, 864843285, 864844352, 23547176,
+    ],
 }
+
+PHANTOM_CHURCH_TOLENTINE = {1059369115, 1059369116, 1059369117, 1059369118}
 
 
 def fail(msg):
@@ -42,7 +48,10 @@ def fail(msg):
 def main():
     C = json.loads(CAMPUS.read_text())
     meta_th = C.get("meta", {}).get("tone_hardscape") or ""
-    for need in ("bartley_stairs", "church_cemetery", "brick_paths", "oreo_loop"):
+    for need in (
+        "bartley_stairs", "church_cemetery", "brick_paths", "oreo_loop",
+        "church_tolentine", "connelly_roundabout",
+    ):
         if need not in meta_th.split(","):
             fail(f"meta.tone_hardscape missing {need}: {meta_th!r}")
 
@@ -72,6 +81,16 @@ def main():
         fail("missing Oreo inner concrete band")
     if "over_pave" not in kinds:
         fail("missing tone over_pave (Oreo inner concrete band)")
+    names_l = names.lower()
+    if "monastery north lot interior" not in names_l:
+        fail("missing monastery north lot asphalt (area B)")
+    if "connelly–maggitti rear roundabout" not in names_l:
+        fail("missing Connelly–Maggitti roundabout (area C)")
+
+    path_ids = {p["id"] for p in C["paths"]}
+    for pid in PHANTOM_CHURCH_TOLENTINE:
+        if pid in path_ids:
+            fail(f"phantom church–tolentine path {pid} still present")
 
     # Iron picket fence + hedge shell (site id 0) — pickets make many faces.
     cem_shells = [s for s in C.get("shells", []) if s.get("_fix") == TAG and s.get("id") == 0]
@@ -170,7 +189,6 @@ def main():
         fail(f"Bartley SW windows {sw_wins} < pre-#17 count {PRE17}")
 
     brick = set(C.get("brick_paths") or [])
-    path_ids = {p["id"] for p in C["paths"]}
     added = set(C.get("tone_brick_added") or [])
     if len(added) < 20:
         fail(f"expected ≥20 tone brick additions, got {len(added)}")
@@ -180,7 +198,7 @@ def main():
                 fail(f"{zone} path {i} not in campus.paths")
             if i not in brick:
                 fail(f"{zone} path {i} missing from brick_paths")
-            if i not in added:
+            if zone != "church_tolentine" and i not in added:
                 fail(f"{zone} path {i} missing from tone_brick_added")
 
     # Commons courtyard ribbons must NOT be force-bricked (concrete + brick inlay).

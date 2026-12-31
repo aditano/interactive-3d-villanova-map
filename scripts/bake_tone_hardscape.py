@@ -61,6 +61,23 @@ BRICK_BY_ZONE = {
         98000007, 98000008, 98000009, 98000010, 98000011, 98000012, 98000013, 98000014,
         575595872, 575595874,  # Connelly / SAC plaza spurs
     ],
+    # Church plaza → Mendel ring → Tolentine (Tone 2–3 + DVRPC 2025); not through monastery lot.
+    "church_tolentine": [
+        443469132, 443466775, 443466776, 443466777, 27030909, 443469133,
+        864843284, 864843285, 864844352, 23547176,
+    ],
+}
+
+# OSM footways that wrongly cut the monastery asphalt lot (phantoms in Tone model photo 2).
+PHANTOM_CHURCH_TOLENTINE = {1059369115, 1059369116, 1059369117, 1059369118}
+
+# Widen brick legs that read too narrow in Tone 3D (metres, path centreline width).
+CHURCH_TOLENTINE_WIDTHS = {
+    443469132: 3.4,
+    27030909: 3.2,
+    443466776: 3.4,
+    23547176: 3.0,
+    443469133: 3.0,
 }
 
 
@@ -799,6 +816,66 @@ def trim_bartley_approach(C, meta):
         break
 
 
+def church_tolentine_corridor(C, surfaces):
+    """Area B: church–Mendel–Tolentine walks (Tone refs 2–3, DVRPC 2025).
+
+    Drop phantom brick stubs across the monastery north asphalt lot; keep the
+    brick ring south of Mendel Field and widen main legs. Paint asphalt where
+    OSM footways were removed so the walk graph does not grass-cut the lot.
+    """
+    drop = PHANTOM_CHURCH_TOLENTINE
+    backup = [p for p in C.get("paths", []) if p.get("id") in drop]
+    if backup:
+        C["tone_path_backup"] = backup
+    C["paths"] = [p for p in C.get("paths", []) if p.get("id") not in drop]
+    width_backup = {}
+    for p in C["paths"]:
+        wid = CHURCH_TOLENTINE_WIDTHS.get(p.get("id"))
+        if wid is not None:
+            width_backup[p["id"]] = p.get("w")
+            p["w"] = wid
+    if width_backup:
+        C["tone_width_backup"] = width_backup
+
+    # Monastery north lot interior is asphalt only (DVRPC 2025); not herringbone.
+    monastery_lot = box(-58, -88, 14, -44).difference(Point(-28.11, -11.41).buffer(13.2))
+    west_circle = Point(-28.11, -11.41).buffer(13.4)
+    paved_lot = monastery_lot.difference(west_circle.buffer(0.35))
+    if paved_lot.area > 80:
+        add_surf(surfaces, "drive", "Monastery north lot interior asphalt", paved_lot)
+
+    # Narrow asphalt service strip along Tolentine drive east of the monastery (not brick).
+    tolentine_strip = LineString([(-8, -66), (15, -56), (34, -48)]).buffer(5.0, cap_style=2, join_style=2)
+    tolentine_strip = tolentine_strip.intersection(box(-15, -72, 40, -42))
+    if tolentine_strip.area > 15:
+        add_surf(surfaces, "drive", "Tolentine monastery apron asphalt", tolentine_strip)
+
+
+def connelly_maggitti_roundabout(C, surfaces):
+    """Area C: rear turnaround behind Connelly / Maggitti / tennis (Tone 4–5).
+
+    Small circular asphalt loop with landscaped island, concrete curb, and brick
+    sidewalk ribbon on the Maggitti / Connelly side per DVRPC 2025.
+    """
+    cx, cz = 265.0, -81.0
+    r_island, r_outer, r_walk = 4.8, 11.5, 12.8
+    island = Point(cx, cz).buffer(r_island, quad_segs=32)
+    ring = Point(cx, cz).buffer(r_outer, quad_segs=32).difference(island.buffer(0.2))
+    walk_ribbon = (
+        Point(cx, cz).buffer(r_walk, quad_segs=32).difference(Point(cx, cz).buffer(r_outer - 0.2, quad_segs=32))
+    )
+    maggitti_side = box(248, -98, 286, -62)
+    brick_walk = walk_ribbon.intersection(maggitti_side)
+    add_surf(surfaces, "drive", "Connelly–Maggitti rear roundabout", ring)
+    add_surf(surfaces, "island", "Connelly–Maggitti roundabout island", island, with_tris=False)
+    add_surf(surfaces, "mulch", "Connelly–Maggitti roundabout planted bed", island.difference(Point(cx, cz).buffer(2.0, quad_segs=16)))
+    if brick_walk.area > 6:
+        add_surf(surfaces, "brickpad", "Connelly–Maggitti roundabout brick walk", brick_walk)
+    curb = ring.buffer(0.45).difference(ring.buffer(-0.12))
+    if curb.area > 4:
+        add_surf(surfaces, "concrete", "Connelly–Maggitti roundabout curb", curb.intersection(maggitti_side.buffer(18)))
+
+
 def oreo_loop_brick(C, surfaces):
     """Area J: Oreo / Riley Ellipse ring is red brick pavers (Tone 14 + DVRPC 2025).
 
@@ -890,6 +967,15 @@ def strip_prior(C):
     if prev:
         C["brick_paths"] = [i for i in C.get("brick_paths", []) if i not in prev]
     C.pop("tone_brick_zones", None)
+    backup_paths = C.pop("tone_path_backup", None)
+    if backup_paths:
+        have = {p["id"] for p in C.get("paths", [])}
+        C["paths"] = C.get("paths", []) + [p for p in backup_paths if p["id"] not in have]
+    width_backup = C.pop("tone_width_backup", None) or {}
+    if width_backup:
+        for p in C.get("paths", []):
+            if p.get("id") in width_backup:
+                p["w"] = width_backup[p["id"]]
     # Restore Bartley footprint if a prior densify left a backup.
     backup = C.get("tone_bartley_footprint")
     if backup:
@@ -924,11 +1010,16 @@ def main():
     bartley_brick_plaza(C, surfaces)
     church_cemetery_patch(C, surfaces, shells)
     oreo_loop_brick(C, surfaces)
+    church_tolentine_corridor(C, surfaces)
+    connelly_maggitti_roundabout(C, surfaces)
     added = apply_brick_paths(C)
     # Insert tone surfaces after under/grass layers but with other paving.
     C["surfaces"] = C.get("surfaces", []) + surfaces
     C["shells"] = C.get("shells", []) + shells
-    C.setdefault("meta", {})["tone_hardscape"] = "bartley_stairs,church_cemetery,brick_paths,oreo_loop"
+    C.setdefault("meta", {})["tone_hardscape"] = (
+        "bartley_stairs,church_cemetery,brick_paths,oreo_loop,"
+        "church_tolentine,connelly_roundabout"
+    )
     CAMPUS.write_text(json.dumps(C, separators=(",", ":")))
     # Stage for GitHub Pages.
     docs = ROOT / "docs" / "data" / "campus.min.json"

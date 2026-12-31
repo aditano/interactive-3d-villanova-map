@@ -68,6 +68,28 @@ Zone: Lancaster Ave → rail, Tolentine/Monastery/church east to Vasey/Connelly/
 
 **UNVERIFIED:** Exact OSM surface tags (extract already processed); some edge service stubs near lot mouths may need a later pass if aerial shows mixed asphalt apron.
 
+## Area B — Church → Tolentine corridor (2026-12-31)
+
+| Finding | Location | Change | Source |
+|---|---|---|---|
+| Phantom brick across monastery lot | OSM `1059369115`–`18` | **Removed** from `paths`; asphalt `drive` surfaces paint the lot interior | Tone model `2_model_church_to_tolentine_night.jpg` vs Google 3D `3_church_to_tolentine_google3d.jpg` |
+| Narrow Mendel / church brick legs | `443469132`, `27030909`, `443466776`, … | Wider `w` (3.0–3.4 m); allow-list `church_tolentine` in `brick_paths` | DVRPC 2025 + Tone 3 |
+| Tolentine apron vs brick ring | (−15, −72)–(40, −42) | Asphalt apron strip (not brick) along monastery / Tolentine drive edge | DVRPC 2025 |
+
+## Area C — Connelly–Maggitti–tennis roundabout (2026-12-31)
+
+| Finding | Location | Change | Source |
+|---|---|---|---|
+| Missing rear turnaround | ~(265, −81) behind Connelly / Maggitti | Circular asphalt loop + planted island + concrete curb + brick walk ribbon on Maggitti side | Tone `4_model_behind_connelly_circle_night.jpg` + `5_behind_connelly_circle_google3d.jpg` + DVRPC 2025 |
+
+## Area E — Lancaster / SEPTA pedestrian bridge (2026-12-31)
+
+| Finding | Location | Change | Source |
+|---|---|---|---|
+| Deck segment gaps | `web/site.js` `buildBridge` south spans | Overlapping spans on `L.deckAt`; rails use `deckAt` profile | Tone `7_model_church_to_south_bridge_over_tracks_night.jpg` |
+| Rail clearance | Over Keystone south of Lancaster | Deck raised to `road + 7.9` m (≥ 7 m over rail bed) | DVRPC 2025 + SEPTA corridor |
+| Regression guard | `scripts/test_lancaster_ped_bridge.mjs` | Deck step &lt; 0.3 m; rail clearance ≥ 7 m | — |
+
 ## Review pairs (PR #17 follow-up)
 
 Cameras in `scripts/capture_tone_review.mjs`:

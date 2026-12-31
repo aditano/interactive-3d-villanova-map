@@ -463,7 +463,7 @@
       "new_class": "brick_path",
       "evidence": "Already on brick_paths allow-list",
       "name": "",
-      "width_m": 1.8,
+      "width_m": 3.0,
       "cx": 84.66,
       "cz": -46.95,
       "notes": ""
@@ -571,7 +571,7 @@
       "new_class": "brick_path",
       "evidence": "Already on brick_paths allow-list",
       "name": "",
-      "width_m": 1.8,
+      "width_m": 3.2,
       "cx": 102.38,
       "cz": -96.43,
       "notes": ""
@@ -643,7 +643,7 @@
       "new_class": "brick_path",
       "evidence": "Already on brick_paths allow-list",
       "name": "",
-      "width_m": 1.8,
+      "width_m": 3.4,
       "cx": 88.37,
       "cz": -58.6,
       "notes": ""
@@ -679,7 +679,7 @@
       "new_class": "brick_path",
       "evidence": "Already on brick_paths allow-list",
       "name": "",
-      "width_m": 1.8,
+      "width_m": 3.4,
       "cx": 76.61,
       "cz": -75.45,
       "notes": ""
@@ -691,7 +691,7 @@
       "new_class": "brick_path",
       "evidence": "Already on brick_paths allow-list",
       "name": "",
-      "width_m": 1.8,
+      "width_m": 3.0,
       "cx": 33.21,
       "cz": -73.44,
       "notes": ""
@@ -1702,54 +1702,6 @@
       "width_m": 1.8,
       "cx": 482.63,
       "cz": 98.83,
-      "notes": ""
-    },
-    {
-      "segment_id": 1059369115,
-      "kind": "path",
-      "old_class": "brick",
-      "new_class": "brick_path",
-      "evidence": "Already on brick_paths allow-list",
-      "name": "",
-      "width_m": 1.8,
-      "cx": -10.97,
-      "cz": -61.91,
-      "notes": ""
-    },
-    {
-      "segment_id": 1059369116,
-      "kind": "path",
-      "old_class": "brick",
-      "new_class": "brick_path",
-      "evidence": "Already on brick_paths allow-list",
-      "name": "",
-      "width_m": 1.8,
-      "cx": -46.65,
-      "cz": -65.55,
-      "notes": ""
-    },
-    {
-      "segment_id": 1059369117,
-      "kind": "path",
-      "old_class": "brick",
-      "new_class": "brick_path",
-      "evidence": "Already on brick_paths allow-list",
-      "name": "",
-      "width_m": 1.8,
-      "cx": -34.49,
-      "cz": -58.8,
-      "notes": ""
-    },
-    {
-      "segment_id": 1059369118,
-      "kind": "path",
-      "old_class": "brick",
-      "new_class": "brick_path",
-      "evidence": "Already on brick_paths allow-list",
-      "name": "",
-      "width_m": 1.8,
-      "cx": -4.91,
-      "cz": -49.56,
       "notes": ""
     },
     {

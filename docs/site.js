@@ -6,9 +6,9 @@
  * Lancaster Avenue & Ithan Avenue intersection.
  * Output is merged into the mesh prepared by terrain.js.
  */
-import { MESH_STRIDE, meshHeight, normalAt } from "./terrain.js?v=a527906-20261231033348";
-import * as station from "./station_site.js?v=a527906-20261231033348";
-import * as ithan from "./ithan_bridge.js?v=a527906-20261231033348";
+import { MESH_STRIDE, meshHeight, normalAt } from "./terrain.js";
+import * as station from "./station_site.js";
+import * as ithan from "./ithan_bridge.js";
 
 // Material ids shared with gl.js and bake_sites.py.
 const M = {
@@ -99,13 +99,15 @@ export function createSiteLevels(grid, buildings = []) {
   const foot = ground(AXIS, PLAZA.v0 - STEP_RUN);
   const start = ground(AXIS, NORTH) + 0.05;
   const road = ground(axisU(ROAD_V), ROAD_V);
-  const deck = road + 6.8;
+  // ≥7 m over Lancaster Ave and the Keystone rail under the south spans (Tone area E).
+  const deck = road + 7.9;
   const end = ground(axisU(SOUTH), SOUTH);
   const deckAt = (v) => {
     const head = ROAD_V + SPAN + 1;
     if (v > head) { const t = Math.max(0, (NORTH - v) / (NORTH - head)); return lerp(start, deck, (t + smooth(t)) / 2); }
     if (v > -203) return deck - 0.4 * Math.max(0, (-129 - v) / 74);
-    return lerp(deck - 0.4, end, Math.min(1, (-203 - v) / (-203 - SOUTH)));
+    const t = Math.max(0, Math.min(1, (v - SOUTH) / (-203 - SOUTH)));
+    return lerp(end, deck - 0.4, smooth(t));
   };
   // Side stairs off the landing at v = -161 (OSM way/864840014 and 864840015).
   const stairs = [
@@ -634,9 +636,11 @@ function buildBridge(B, L, detail) {
   // South abutment, then open spans on capped fieldstone piers.
   embank(vS, -131, HALF + 0.2, "rail");
   const span = (va, vb, half = HALF) => {
-    B.beam(at(va), at(vb), half, Y(va) - 0.6, Y(va), Y(vb) - 0.6, Y(vb), M.soffit, { top: M.pavers, bottom: true });
+    const ya = L.deckAt(va), yb = L.deckAt(vb);
+    const oa = Math.min(va, vb) - 0.18, ob = Math.max(va, vb) + 0.18;
+    B.beam(at(oa), at(ob), half, ya - 0.6, ya, yb - 0.6, yb, M.soffit, { top: M.pavers, bottom: true });
   };
-  const edge = (va, vb, o) => B.rail(at(va, o), at(vb, o), Y(va), Y(vb), 1.2, pitch);
+  const edge = (va, vb, o) => B.rail(at(va, o), at(vb, o), L.deckAt(va), L.deckAt(vb), 1.2, pitch);
   const bent = (v, half = HALF) => {
     const y = Y(v);
     B.beam(at(v - 0.5), at(v + 0.5), half + 0.2, y - 9, y - 0.6, y - 9, y - 0.6, M.field);
@@ -654,7 +658,7 @@ function buildBridge(B, L, detail) {
   bent(-131.3); bent(-159); bent(-164);
 
   // Mid landing with the stairs and the glass elevator pavilion.
-  const lu = axisU(-161.5), ly = Y(-161.5);
+  const lu = axisU(-161.5), ly = L.deckAt(-161.5);
   B.box(lu - HALF - 2.4, -164, lu + HALF + 3, -159, ly - 0.6, ly, M.soffit, { top: M.pavers, bottom: true });
   for (const s of L.stairs) {
     const n = Math.round((s.y0 - s.y1) / 0.2);
