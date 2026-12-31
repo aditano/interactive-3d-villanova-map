@@ -7,7 +7,7 @@
  * Bridge frame: u along the road toward the NE, v toward the NW.
  * Rail frame: t along the tracks toward the SE, o toward Mendel (SW).
  */
-import { addTerrainPatch, meshHeight, normalAt } from "./terrain.js?v=6b73027-20261231140547";
+import { addTerrainPatch, meshHeight, normalAt } from "./terrain.js?v=bd0ee55-20261231141924";
 
 const M = {
   grass: 45, concrete: 4, roof: 5, asphalt: 7, glass: 12, metal: 13, wood: 19, deck: 20, rail: 22, curb: 29,

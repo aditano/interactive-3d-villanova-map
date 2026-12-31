@@ -8,6 +8,7 @@
 import { MESH_STRIDE, meshHeight, normalAt } from "./terrain.js";
 import * as station from "./station_site.js";
 import * as ithan from "./ithan_bridge.js";
+import * as keystone from "./keystone_underpass.js";
 
 // Material ids shared with gl.js and bake_sites.py.
 const M = {
@@ -104,6 +105,7 @@ export function gradeSites(grid, buildings, data = null) {
   station.gradeStation(grid);
   levelPads(grid, buildings);
   ithan.gradeIthan(grid, data?.ithan_bridge);
+  keystone.gradeKeystone(grid, data?.keystone_underpass);
   return grid;
 }
 
@@ -861,7 +863,8 @@ export function addSites(mesh, data, grid, levels, detail = true, plan = []) {
   for (const s of data?.sites || []) {
     const F = frame(s.frame);
     const [x, z] = F.w(s.zone[0], s.zone[1]);
-    const edge = ithan.near(grid, x, z) ? (detail ? 3 : 6) : s._fix === "tone_areas" || s.name === "church" ? (detail ? 5 : 16) : detail ? 10 : 24;
+    const edge = ithan.near(grid, x, z) || keystone.near(grid, x, z) ? (detail ? 3 : 6)
+      : s._fix === "tone_areas" || s.name === "church" ? (detail ? 5 : 16) : detail ? 10 : 24;
     for (const layer of s.layers) drape(ground, F, layer, grid, edge);
     const B = new Builder(F);
     B.plan = plan;
@@ -884,9 +887,13 @@ export function addSites(mesh, data, grid, levels, detail = true, plan = []) {
   const I = new Builder(CHURCH);
   ithan.buildIthan(I, ground, grid, detail);
   merge(I);
+  const K = new Builder(CHURCH);
+  keystone.buildKeystone(K, ground, grid, detail);
+  merge(K);
   const cat = (T, a, b) => { const o = new T(a.length + b.length); o.set(a); o.set(b, a.length); return o; };
+  const clipped = keystone.clipGround(ithan.clipGround(station.clipGround(mesh.ground, grid, detail), grid, detail), grid, detail);
   return {
-    ground: cat(Float32Array, ithan.clipGround(station.clipGround(mesh.ground, grid, detail), grid, detail), ground),
+    ground: cat(Float32Array, clipped, ground),
     vertices: cat(Float32Array, mesh.vertices, verts),
     indices: cat(Uint32Array, mesh.indices, idx),
   };
