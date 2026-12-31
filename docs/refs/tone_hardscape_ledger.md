@@ -52,6 +52,7 @@ DVRPC 2025 shows red brick on large stretches of the academic core. Allow-list o
 | Connelly / Sullivan–Sheehan / east quad | 13 ids | brick | DVRPC 2025 |
 | Church east walk | `23547160` | brick | DVRPC 2025 |
 | Commons courtyard footways | — | **REVERTED** — keep fix8 concrete paving + brickpad inlays; RAMSA photos confirm pale concrete walks, not full brick ribbons | RAMSA 2019 + DVRPC 2025 |
+| Oreo / Riley Ellipse ring + spurs | `575595865` + `98000007`–`14` + Connelly spurs | brick (was gray MAT_PATH; fix8 unbrick reversed) + pale `over_pave` inner band on Connelly side; inner lawn kept | Tone Google 3D `14_oreo_loop_brick_google3d.jpg` + DVRPC 2025 |
 
 ## Review pairs (PR #17 follow-up)
 

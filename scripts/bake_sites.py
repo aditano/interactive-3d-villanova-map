@@ -435,33 +435,59 @@ def church():
     S.bed(P([(9, -26), (18, -25.5), (24, -21), (26.5, -14), (25.5, -8), (21, 2), (17, 8), (16.5, 6), (20.3, -11), (17, -19.5), (9.5, -22.5)]), 0.5, (0, 1, 3))
     S.bed(P([(9, -22), (9, 2), (14, 2), (17, -6), (17.5, -14), (14, -20)]), 0.25, (0, 1))
 
-    # Concrete drive on the west, with its teardrop island.
-    west = unary_union([P([(-10, -31), (-13, -31.2), (-17, -28), (-24, -21), (-32, -14), (-42, -6), (-52, 1), (-62, 4), (-62, 10),
-                           (-50, 7.5), (-44, 9), (-40, 13), (-36, 17), (-28, 17), (-22, 8), (-22, -6), (-16, -16), (-13, -25), (-10, -26.5)])])
-    island = P([(-29, 9.5), (-25, 7.5), (-24, 3.5), (-26, -0.5), (-30, -2.5), (-34, -0.5), (-35.5, 3.5), (-33.5, 7.5)]).buffer(2).buffer(-2)
-    west = soft(west, 1.5).difference(soft(island, 2))
+    # ---- Area A: monastery-side circular asphalt drive (Tone Google 3D 2026-12-30;
+    # DVRPC 2025). True circular island ~13 m across with curb + planted bed;
+    # asphalt loop (not brick) with parallel parking on the outer edge.
+    CIRCLE = (-30.0, 4.5)  # church-local; left of facade from the front walk
+    R_ISLAND, R_OUTER, R_WALK = 6.5, 12.0, 13.4
+    island = Point(*CIRCLE).buffer(R_ISLAND, quad_segs=32)
+    ring = Point(*CIRCLE).buffer(R_OUTER, quad_segs=32).difference(island)
+    # Spur west to the monastery access / construction apron.
+    spur = soft(P([(-40, 2), (-48, 4), (-56, 6), (-60, 8), (-60, 12), (-52, 11), (-44, 9), (-38, 7)]), 1.2)
+    west = soft(unary_union([ring, spur]), 0.8).difference(island.buffer(0.15))
+    # Concrete sidewalk ribbon around the outer curb.
+    walk_ring = Point(*CIRCLE).buffer(R_WALK, quad_segs=24).difference(Point(*CIRCLE).buffer(R_OUTER - 0.15, quad_segs=24))
+    S.paint(CONCRETE, walk_ring.intersection(zone))
+    S.paint(ASPHALT, west)
+    S.road = unary_union([S.road, west.intersection(zone)])
+    # Planted island: mulch ring + low shrubs/flowers (no lone canopy tree).
+    mulch = island.difference(Point(*CIRCLE).buffer(2.4, quad_segs=16))
+    S.bed(mulch, 1.1, (0, 1, 2, 3, 0), (0.35, 0.7))
+    S.paint(LAWN, Point(*CIRCLE).buffer(2.4, quad_segs=16))
+    # Small central statue plinth (Tone Google 3D shows a low centre feature).
+    S.box(CIRCLE[0], CIRCLE[1], 0.45, 0.45, 0.0, 0.55, STONE)
+    S.box(CIRCLE[0], CIRCLE[1], 0.18, 0.18, 0.55, 1.55, STONE)
+    # Parallel parking along the outer half of the loop (monastery / west side).
+    loop_edge = LineString(Point(*CIRCLE).buffer((R_ISLAND + R_OUTER) * 0.5, quad_segs=48).exterior.coords)
+    # Keep stalls on the western arc (away from the church facade).
+    stall_arc = substring(loop_edge, loop_edge.length * 0.15, loop_edge.length * 0.55)
+    S.stalls(stall_arc, 5.2, 1, fill=0.55, pitch=2.7)
+    S.curb(west.intersection(zone))
+    S.curb(island.buffer(0.2).intersection(zone))  # island curb ring
 
-    # Brick drives on the east around a round lawn island.
+    # ---- Area F: east brick curve from the front plaza to St. Rita / cemetery
+    # (Tone Google 3D 8_church_front_paths). Wide smooth brick, mulch against
+    # the church, lawn island in the loop — fence must not cut the brick.
     east = unary_union([
-        band(K([(8, -28.3), (16, -28), (24, -27), (32, -25), (38, -25)]), 4.0),
-        band(K([(40, -28), (46, -20), (52, -11), (58, -3), (62, 2)]), 6.5),
-        band(K([(30, -26), (31, -18), (30, -10), (26, -1), (21, 8), (16, 17), (12, 26)]), 6.0),
-        band(K([(28, 1), (36, 2), (46, 2.5), (62, 2.5)]), 6.5),
-        P([(26, -29.5), (30, -31), (35, -33), (38, -37), (44, -37), (46, -33), (46, -24), (40, -18), (30, -18)]),
+        # Wide sweep from the SE plaza corner around the church.
+        band(K([(6, -30), (12, -29.5), (20, -28), (28, -26), (34, -23), (38, -18), (40, -10), (38, -2), (34, 6), (28, 14), (20, 20)]), 7.2),
+        band(K([(38, -18), (46, -14), (54, -6), (60, 2), (62, 8)]), 6.8),
+        band(K([(28, 2), (38, 3), (50, 3.5), (62, 3.5)]), 6.5),
+        # Open brick apron meeting St. Rita.
+        soft(P([(26, -32), (34, -34), (42, -32), (46, -26), (44, -16), (36, -14), (28, -18)]), 1.5),
     ])
-    round_i = P([(33, -3), (40, -1.5), (47, -3), (46.5, -8), (42, -16), (38, -17), (34, -12)]).buffer(-2).buffer(2.5)
-    east = soft(east, 3).difference(round_i)
+    # Lawn island inside the east loop (DVRPC / Tone photo 8).
+    round_i = Point(36.0, -8.0).buffer(5.2, quad_segs=24)
+    east = soft(east, 2.0).difference(round_i.buffer(0.3))
     S.walk(unary_union([east, band(K([(-30, -15.5), (-40, -19.5), (-50, -22.5), (-62, -25.5)]), 2.0),
-                        band(LineString(T([(45, -28), (62, -27)])), 2.2)]), 0.4)
-    S.paint(DRIVE, west)
+                        band(LineString(T([(45, -28), (62, -27)])), 2.2)]), 0.45)
+    S.paint(LAWN, round_i)
 
     drive = band(K([(41, -36), (41, -60), (41, -90), (41.3, -104), (41.5, -112)]), 6.0)
     drive = unary_union([drive, P([(38, -104), (44.5, -104), (48, -110), (34.5, -110)])])
-    S.road = drive.intersection(zone)
-    S.paint(ASPHALT, S.road)
-    S.curb(west.intersection(zone))
+    S.road = unary_union([S.road, drive.intersection(zone)])
+    S.paint(ASPHALT, drive.intersection(zone))
     S.curb(S.road, box(30, -112, 50, -106))
-
     # Sidewalk along Lancaster and the axial walk.
     S.paint(CONCRETE, band(curve([(-62, -104), (-51, -104), (-43, -107.4), (-20, -107.6), (16, -107.2), (30, -106), (62, -105.6)]), 2.2))
     S.paint(BLUESTONE, box(AXIS - 2.2, -72, AXIS + 2.2, -36))
@@ -491,8 +517,10 @@ def church():
     for v in (-46, -56, -66, -76, -86, -96):
         S.tree(34.5, v, 1.4, 5.0)
         S.tree(44.8, v - 3, 1.4, 5.0)
-    for t in [(-37, -31, 2.6, 8), (-31, -36, 2.2, 7), (-34, -76, 7.5, 16), (-36, -91, 3.0, 8), (39, -8, 4.5, 11)]:
+    # Keep canopy trees off the circular island (Tone Google 3D: low planting only).
+    for t in [(-42, -28, 2.6, 8), (-38, -38, 2.2, 7), (-34, -76, 7.5, 16), (-36, -91, 3.0, 8)]:
         S.tree(*t)
+    # No lone tree on the east lawn island either (DVRPC / Tone photo 8).
     return S
 
 
@@ -822,7 +850,8 @@ def main():
 
     outside = lambda rows: [r for r in rows if not clean_zones.contains(Point(r[0], r[1]))]
     PR["cars"] = outside(PR["cars"])
-    PR["site_cars"] = D.cars
+    # Drosdick + church circle stalls (Area A parallel parking on asphalt).
+    PR["site_cars"] = D.cars + K.cars
     PR["lamps"] = D.lamps + K.lamps + LI.lamps
     PR["planters"] = D.planters
     PR.pop("bollards", None)

@@ -26,6 +26,11 @@ REQUIRED_BRICK = {
     ],
     # Commons courtyards stay concrete (RAMSA 2019 + fix8 concrete paving / brick inlay).
     "church_e": [23547160],
+    # Oreo / Riley Ellipse ring + Connelly/SAC spurs (Tone 14 — red brick, not gray).
+    "oreo": [
+        575595865, 98000007, 98000008, 98000009, 98000010, 98000011, 98000012,
+        98000013, 98000014, 575595872, 575595874,
+    ],
 }
 
 
@@ -36,8 +41,10 @@ def fail(msg):
 
 def main():
     C = json.loads(CAMPUS.read_text())
-    if C.get("meta", {}).get("tone_hardscape") != "bartley_stairs,church_cemetery,brick_paths":
-        fail("meta.tone_hardscape missing or wrong")
+    meta_th = C.get("meta", {}).get("tone_hardscape") or ""
+    for need in ("bartley_stairs", "church_cemetery", "brick_paths", "oreo_loop"):
+        if need not in meta_th.split(","):
+            fail(f"meta.tone_hardscape missing {need}: {meta_th!r}")
 
     shells = [s for s in C.get("shells", []) if s.get("_fix") == TAG and s.get("id") == BARTLEY_ID]
     if len(shells) != 1:
@@ -59,6 +66,12 @@ def main():
         fail("missing church SE mulch bed")
     if "cemetery west" not in names.lower():
         fail("missing cemetery west curb/hedge")
+    if "oreo loop lawn" not in names.lower():
+        fail("missing Oreo loop lawn island")
+    if "oreo loop inner concrete band" not in names.lower():
+        fail("missing Oreo inner concrete band")
+    if "over_pave" not in kinds:
+        fail("missing tone over_pave (Oreo inner concrete band)")
 
     # Iron picket fence + hedge shell (site id 0) — pickets make many faces.
     cem_shells = [s for s in C.get("shells", []) if s.get("_fix") == TAG and s.get("id") == 0]

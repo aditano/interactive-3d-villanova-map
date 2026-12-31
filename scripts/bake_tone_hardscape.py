@@ -54,6 +54,13 @@ BRICK_BY_ZONE = {
     # not full herringbone ribbons. Do not force those path ids into brick_paths.
     # Long east–west walk past the cemetery that still tagged concrete.
     "church_e": [23547160],
+    # Oreo / Riley Ellipse ring + spurs (Tone Google 3D 14_oreo_loop_brick): whole
+    # ring is red herringbone brick, not MAT_PATH gray. fix8 had unbricked the ring.
+    "oreo": [
+        575595865,  # Riley Ellipse / Oreo loop ring
+        98000007, 98000008, 98000009, 98000010, 98000011, 98000012, 98000013, 98000014,
+        575595872, 575595874,  # Connelly / SAC plaza spurs
+    ],
 }
 
 
@@ -635,10 +642,41 @@ def church_cemetery_patch(C, surfaces, shells):
     church = next(b for b in C["buildings"] if b["name"] == "St. Thomas of Villanova Church")
     ch = Polygon(xy(church["footprint"])).buffer(0)
 
-    # Existing east plaza / X-junction is already brick in paths; only add the
-    # small lawn island east of the nave if missing (DVRPC ~35, −18).
-    island = Point(35.0, -18.0).buffer(4.5)
-    add_surf(surfaces, "island", "Church east plaza island", island, with_tris=False)
+    # East lawn island inside the brick loop (Tone photo 8 / bake_sites local
+    # (36, −8) → world ≈ (33.1, 16.2)). Keep circular for the variance test.
+    east_island = Point(33.12, 16.22).buffer(5.2, quad_segs=32)
+    add_surf(surfaces, "island", "Church east plaza island", east_island, with_tris=False)
+
+    # Monastery-side circular drive island (Area A). World centre of church-local
+    # (−30, 4.5); asphalt loop is painted in sites.json — this surface is the
+    # planted circle for the radius-variance test.
+    west_island = Point(-28.11, -11.41).buffer(6.5, quad_segs=32)
+    add_surf(surfaces, "island", "Church west circle island", west_island, with_tris=False)
+    # Mulch ring + asphalt annulus marker (kind=drive) so tests can assert asphalt.
+    west_mulch = west_island.difference(Point(-28.11, -11.41).buffer(2.4, quad_segs=16))
+    add_surf(surfaces, "mulch", "Church west circle planted bed", west_mulch)
+    west_loop = Point(-28.11, -11.41).buffer(12.0, quad_segs=32).difference(west_island.buffer(0.2))
+    add_surf(surfaces, "drive", "Church west circle asphalt", west_loop)
+
+    # Campus green near the circle was the full planted island (~160 m²). Shrink to
+    # the inner lawn only so bake_sites mulch ring beds pass test_planting_beds.
+    west_lawn = Point(-28.11, -11.41).buffer(2.4, quad_segs=16)
+    cx, cz = -28.11, -11.41
+    for g in C.get("greens") or []:
+        fp = g.get("footprint")
+        if not fp or len(fp) < 4:
+            continue
+        gp = Polygon(xy(fp))
+        if math.hypot(gp.centroid.x - cx, gp.centroid.y - cz) > 4.0 or gp.area < 80:
+            continue
+        if not C.get("tone_church_circle_green"):
+            C["tone_church_circle_green"] = {
+                "footprint": [dict(p) for p in fp],
+                "_cx": gp.centroid.x,
+                "_cz": gp.centroid.y,
+            }
+        g["footprint"] = pts(list(west_lawn.exterior.coords))
+        break
 
     # Mulch / planting bed along the SE foundation (replaces undefined dirt).
     bed = ch.buffer(2.8).difference(ch.buffer(0.25)).intersection(box(5, -5, 42, 28))
@@ -646,19 +684,19 @@ def church_cemetery_patch(C, surfaces, shells):
     if bed.area > 3:
         add_surf(surfaces, "mulch", "Church southeast foundation bed", bed)
 
-    # West cemetery edge along the walk (church-facing half).
-    west_pts = [(34.84, 38.12), (47.28, 27.87), (55.32, 16.17)]
+    # West cemetery edge — offset INTO the cemetery so the iron fence never
+    # cuts the brick road (Tone photo 8 vs model photo 9).
+    west_pts = [(35.98, 39.51), (48.42, 29.26), (56.80, 17.19)]
     west = LineString(west_pts)
     # Low gray curb pad only (not a raised wall footprint).
-    curb_pad = west.buffer(0.35, cap_style=2, join_style=2).intersection(box(28, 12, 56, 42))
+    curb_pad = west.buffer(0.35, cap_style=2, join_style=2).intersection(box(28, 12, 60, 44))
     add_surf(surfaces, "concrete", "Augustinian cemetery west curb", curb_pad)
 
     # Hedge bed on the cemetery side of the fence line.
     hedge = west.buffer(1.6, cap_style=2).difference(west.buffer(0.45)).intersection(cem.buffer(0.5))
-    hedge = hedge.intersection(box(30, 14, 58, 44))
+    hedge = hedge.intersection(box(30, 14, 62, 46))
     if hedge.area > 2:
         add_surf(surfaces, "mulch", "Cemetery west hedge strip", hedge)
-
     # 3D: low fieldstone curb + black iron picket fence + green hedge volume.
     S = Shell()
     curb_h = 0.22
@@ -761,10 +799,65 @@ def trim_bartley_approach(C, meta):
         break
 
 
+def oreo_loop_brick(C, surfaces):
+    """Area J: Oreo / Riley Ellipse ring is red brick pavers (Tone 14 + DVRPC 2025).
+
+    fix8 painted the ring as gray MAT_PATH + concrete overlays. Re-brick the ring
+    path (via BRICK_BY_ZONE['oreo']), strip those concrete overlays, keep the
+    inner lawn, and add the pale concrete band on the Connelly-plaza inner edge.
+    """
+    RING_ID = 575595865
+    ring = next((p for p in C["paths"] if p["id"] == RING_ID), None)
+    if not ring or len(ring.get("pts") or []) < 4:
+        return
+
+    # Convert fix8 gray concrete ellipse walks to brickpad (idempotent via backup).
+    for s in C.get("surfaces", []):
+        if (
+            s.get("_fix") == "fix8"
+            and s.get("kind") == "concrete"
+            and str(s.get("name") or "").startswith("Riley Ellipse walk")
+        ):
+            s["_tone_oreo_was"] = "concrete"
+            s["kind"] = "brickpad"
+            s["_tone_oreo"] = True
+    # Expand the existing south brick surround name for the ledger / tests.
+    for s in C.get("surfaces", []):
+        if s.get("name") == "Riley Ellipse brick surround":
+            s["name"] = "Oreo / Riley Ellipse brick surround"
+            s["_tone_oreo"] = True
+
+    coords = [(p["x"], p["z"]) for p in ring["pts"]]
+    poly = Polygon(coords).buffer(0)
+    if poly.is_empty:
+        return
+    half = float(ring.get("w") or 4.6) * 0.5 + 0.2
+    # Inner lawn stays terrain grass inside the ring; mark as island for tests.
+    lawn = poly.buffer(-half)
+    if lawn.area > 50:
+        add_surf(surfaces, "island", "Oreo loop lawn", lawn, with_tris=False)
+
+    # Pale concrete soldier band on the inner brick edge toward Connelly plaza
+    # (Tone 14: light band where the ring meets the plaza, cz ≳ −12).
+    inner = poly.buffer(-(half - 0.2))
+    if inner.is_empty:
+        return
+    band = inner.buffer(0.55).difference(inner.buffer(-0.05))
+    # Connelly / SAC side of the ellipse (+z / east-south arc).
+    plaza_side = box(178.0, -14.0, 232.0, 22.0)
+    band = band.intersection(plaza_side).intersection(poly.buffer(0.5))
+    if band.area > 2:
+        # over_pave draws after path ribbons so the band sits on the brick edge.
+        add_surf(surfaces, "over_pave", "Oreo loop inner concrete band", band)
+
+
 def apply_brick_paths(C):
     existing = set(C.get("brick_paths") or [])
     added = []
     known = {p["id"] for p in C["paths"]}
+    # Tone allow-list wins over fix8_unbrick (Oreo ring was unbricked in fix8;
+    # Tone 14 + DVRPC 2025 show it as brick).
+    force = {i for ids in BRICK_BY_ZONE.values() for i in ids}
     for zone, ids in BRICK_BY_ZONE.items():
         for i in ids:
             if i not in known:
@@ -772,9 +865,9 @@ def apply_brick_paths(C):
             if i not in existing:
                 existing.add(i)
                 added.append(i)
-    # Drop the Riley Ellipse spoke that fix8 explicitly unbricked, if present.
+    # Drop other fix8-unbricked ids, but never the Tone allow-list.
     for pair in C.get("fix8_unbrick") or []:
-        if isinstance(pair, list) and len(pair) == 2:
+        if isinstance(pair, list) and len(pair) == 2 and pair[1] not in force:
             existing.discard(pair[1])
     C["brick_paths"] = sorted(existing)
     C["tone_brick_added"] = sorted(added)
@@ -785,6 +878,13 @@ def apply_brick_paths(C):
 def strip_prior(C):
     C["surfaces"] = [s for s in C.get("surfaces", []) if s.get("_fix") != TAG]
     C["shells"] = [s for s in C.get("shells", []) if s.get("_fix") != TAG]
+    # Restore Oreo concrete→brickpad overrides so re-runs stay idempotent.
+    for s in C.get("surfaces", []):
+        was = s.pop("_tone_oreo_was", None)
+        if was:
+            s["kind"] = was
+        if s.pop("_tone_oreo", None) and s.get("name") == "Oreo / Riley Ellipse brick surround":
+            s["name"] = "Riley Ellipse brick surround"
     # Remove previously added brick ids so re-runs stay idempotent.
     prev = set(C.pop("tone_brick_added", []) or [])
     if prev:
@@ -801,6 +901,17 @@ def strip_prior(C):
             b.pop("tone_sw", None)
             b.pop("tone_sw_ends", None)
     C.pop("tone_sw_pre17_windows", None)
+    backup = C.pop("tone_church_circle_green", None)
+    if backup:
+        cx, cz = backup.get("_cx"), backup.get("_cz")
+        for g in C.get("greens") or []:
+            fp = g.get("footprint")
+            if not fp:
+                continue
+            gp = Polygon(xy(fp))
+            if math.hypot(gp.centroid.x - cx, gp.centroid.y - cz) < 5.0:
+                g["footprint"] = [dict(p) for p in backup["footprint"]]
+                break
 
 
 def main():
@@ -812,11 +923,12 @@ def main():
     trim_bartley_approach(C, meta)
     bartley_brick_plaza(C, surfaces)
     church_cemetery_patch(C, surfaces, shells)
+    oreo_loop_brick(C, surfaces)
     added = apply_brick_paths(C)
     # Insert tone surfaces after under/grass layers but with other paving.
     C["surfaces"] = C.get("surfaces", []) + surfaces
     C["shells"] = C.get("shells", []) + shells
-    C.setdefault("meta", {})["tone_hardscape"] = "bartley_stairs,church_cemetery,brick_paths"
+    C.setdefault("meta", {})["tone_hardscape"] = "bartley_stairs,church_cemetery,brick_paths,oreo_loop"
     CAMPUS.write_text(json.dumps(C, separators=(",", ":")))
     # Stage for GitHub Pages.
     docs = ROOT / "docs" / "data" / "campus.min.json"
