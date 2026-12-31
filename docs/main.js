@@ -11,15 +11,15 @@ import {
   readRouteInfo,
   readSunPosition,
   asI32,
-} from "./glue.js?v=767ce1b-20261231044003";
-import { createRenderer } from "./gl.js?v=767ce1b-20261231044003";
-import { createCampusLife } from "./sim.js?v=767ce1b-20261231044003";
-import { prepareMesh, prepareTerrain, sampleTerrain } from "./terrain.js?v=767ce1b-20261231044003";
-import { addSites, createSiteLevels, gradeSites, settleActors, siteTrees, stationDeckAt } from "./site.js?v=767ce1b-20261231044003";
-import { addCrossings, signalPlan } from "./crossings.js?v=767ce1b-20261231044003";
-import { createTapTracker, formatRoute, geoToWorld, groundHit, isOnCampus, routeRibbon } from "./nav.js?v=767ce1b-20261231044003";
-import { kindFromParam, startWeather, weatherIcon } from "./weather.js?v=767ce1b-20261231044003";
-import { areaLens, initAreas } from "./areas.js?v=767ce1b-20261231044003";
+} from "./glue.js?v=36e12cb-20261231133258";
+import { createRenderer } from "./gl.js?v=36e12cb-20261231133258";
+import { createCampusLife } from "./sim.js?v=36e12cb-20261231133258";
+import { prepareMesh, prepareTerrain, sampleTerrain } from "./terrain.js?v=36e12cb-20261231133258";
+import { addSites, createSiteLevels, gradeSites, settleActors, siteTrees, stationDeckAt } from "./site.js?v=36e12cb-20261231133258";
+import { addCrossings, signalPlan } from "./crossings.js?v=36e12cb-20261231133258";
+import { createTapTracker, formatRoute, geoToWorld, groundHit, isOnCampus, routeRibbon } from "./nav.js?v=36e12cb-20261231133258";
+import { kindFromParam, startWeather, weatherIcon } from "./weather.js?v=36e12cb-20261231133258";
+import { areaLens, initAreas } from "./areas.js?v=36e12cb-20261231133258";
 
 const NY_TZ = "America/New_York";
 
@@ -207,8 +207,8 @@ function labelBudget(camDist) {
 
 async function main() {
   status("");
-  const exp = await loadBlood(new URL("villanova_map.wasm?v=767ce1b-20261231044003", import.meta.url).href);
-  const campusRes = await fetch(new URL("data/campus.min.json?v=767ce1b-20261231044003", import.meta.url).href);
+  const exp = await loadBlood(new URL("villanova_map.wasm?v=36e12cb-20261231133258", import.meta.url).href);
+  const campusRes = await fetch(new URL("data/campus.min.json?v=36e12cb-20261231133258", import.meta.url).href);
   const campusText = await campusRes.text();
   const handle = callLoad(exp, campusText);
   if (!handle || handle === 0n) {
@@ -240,7 +240,7 @@ async function main() {
   const footprints = campusData.buildings || [];
   const loadJson = async (name) => {
     try {
-      const res = await fetch(new URL(`data/${name}?v=767ce1b-20261231044003`, import.meta.url).href);
+      const res = await fetch(new URL(`data/${name}?v=36e12cb-20261231133258`, import.meta.url).href);
       return res.ok ? await res.json() : null;
     } catch (err) {
       console.warn(`${name} skipped`, err);
@@ -649,25 +649,18 @@ async function main() {
     panel?.classList.toggle("has-route", hasRoute);
     // No route + selection: details first so phone sheet shows them above the fold.
     // Active route: directions first; details stay collapsed.
+    // Prepending keeps nodes added by areas.js last; CSS orders those.
     if (hasRoute && detailsOverRoute && selected >= 0) {
-      scroll.appendChild(details);
-      scroll.appendChild(routeSection);
-      scroll.appendChild(listEl);
+      scroll.prepend(details, routeSection, listEl);
       details.classList.remove("collapsed");
     } else if (hasRoute) {
-      scroll.appendChild(routeSection);
-      scroll.appendChild(listEl);
-      scroll.appendChild(details);
+      scroll.prepend(routeSection, listEl, details);
       details.classList.add("collapsed");
     } else if (selected >= 0) {
-      scroll.appendChild(details);
-      scroll.appendChild(routeSection);
-      scroll.appendChild(listEl);
+      scroll.prepend(details, routeSection, listEl);
       details.classList.remove("collapsed");
     } else {
-      scroll.appendChild(listEl);
-      scroll.appendChild(routeSection);
-      scroll.appendChild(details);
+      scroll.prepend(listEl, routeSection, details);
       details.classList.remove("collapsed");
     }
   }
@@ -994,6 +987,7 @@ async function main() {
     const selectedId = window.__vuSelectedId;
     const candidates = [];
     const origin = canvas.getBoundingClientRect();
+    const sheet = isPhone() && !panel?.classList.contains("collapsed") ? panel.getBoundingClientRect() : null;
     const blocked = [$("tod-control"), $("sim-control"), document.querySelector(".brand")]
       .filter(Boolean).map((el) => el.getBoundingClientRect()).filter((r) => r.width > 0);
     for (const b of buildings) {
@@ -1003,11 +997,9 @@ async function main() {
       const y = baseOf(b) + Math.max(8, (b.h_cm || 1000) / 100) + 3.5;
       const p = projectWorld(vp, x, y, z, w, h);
       if (!p) continue;
-      // Cull labels that sit under the phone sheet.
-      if (isPhone() && !panel?.classList.contains("collapsed")) {
-        const sheetTop = panel.getBoundingClientRect().top;
-        const stageTop = canvas.getBoundingClientRect().top;
-        if (p.y + stageTop > sheetTop - 8) continue;
+      // Cull labels that sit under the phone sheet, which docks at the side in landscape.
+      if (sheet) {
+        if (sheet.width > w * 0.6 ? p.y + origin.top > sheet.top - 8 : p.x + origin.left > sheet.left - 8) continue;
       }
       const text = shortLabel(b.name);
       const isSelected = selectedId != null && selectedId >= 0 && b.i === selectedId;
