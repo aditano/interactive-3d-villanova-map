@@ -3,7 +3,7 @@
  * beside Ithan Garage (OSM South Ithan way/12157539).
  * Pattern: web/station_site.js (deck grading, parapets) without the pedestrian tunnel.
  */
-import { addTerrainPatch, meshHeight, normalAt } from "./terrain.js";
+import { addTerrainPatch, meshHeight, normalAt } from "./terrain.js?v=a527906-20261231033348";
 
 const M = {
   grass: 45, concrete: 4, asphalt: 7, metal: 13, deck: 20, rail: 22, curb: 29,
