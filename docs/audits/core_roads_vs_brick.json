@@ -1,0 +1,1030 @@
+{
+ "about": "Main-campus surface audit between Lancaster Avenue and the rail line. Roads stay on the car graph; brick paths are walk-only.",
+ "zone": [
+  [
+   -150,
+   -175
+  ],
+  [
+   -60,
+   -150
+  ],
+  [
+   90,
+   -140
+  ],
+  [
+   230,
+   -115
+  ],
+  [
+   360,
+   -90
+  ],
+  [
+   420,
+   -20
+  ],
+  [
+   500,
+   60
+  ],
+  [
+   540,
+   150
+  ],
+  [
+   500,
+   185
+  ],
+  [
+   340,
+   250
+  ],
+  [
+   200,
+   180
+  ],
+  [
+   -30,
+   120
+  ],
+  [
+   -150,
+   95
+  ]
+ ],
+ "sources": [
+  "DVRPC 2025 orthophoto (PASDA dataset 3224)",
+  "OpenStreetMap tags via Overpass, 2026-12-31",
+  "Tone refs 14, 19 and 20 on branch tone-refs-2026-12-30"
+ ],
+ "segments": [
+  {
+   "segment_id": 99000900,
+   "old_class": "service road",
+   "new_class": "brick path",
+   "width_m": 5.4,
+   "evidence": "West end of OSM way 23557323, split at (168, -95) where gray paving turns to red-purple brick; OSM access=permissive highway=service"
+  },
+  {
+   "segment_id": 1060027517,
+   "old_class": "service road",
+   "new_class": "brick path",
+   "width_m": 5.5,
+   "evidence": "Brick drive east of the church: red-purple brick in the aerial; OSM access=permissive highway=service surface=paving_stones; DVRPC 2025 L*=64.2 a*=4.8 b*=-4.3"
+  },
+  {
+   "segment_id": 23557471,
+   "old_class": "service road",
+   "new_class": "brick path",
+   "width_m": 5.4,
+   "evidence": "Alumni and Corr brick walk: red-purple brick in the aerial; OSM access=permissive highway=service surface=paving_stones; DVRPC 2025 L*=58.5 a*=6.0 b*=-1.9"
+  },
+  {
+   "segment_id": 28457794,
+   "old_class": "service road",
+   "new_class": "brick path",
+   "width_m": 5.0,
+   "evidence": "Austin south brick walk: red-purple brick in the aerial; OSM access=permissive highway=service; DVRPC 2025 L*=61.1 a*=4.8 b*=-3.0"
+  },
+  {
+   "segment_id": 28807549,
+   "old_class": "service road",
+   "new_class": "brick path",
+   "width_m": 6.0,
+   "evidence": "Austin to Riley Ellipse brick walk: red-purple brick in the aerial; OSM access=permissive highway=service surface=paving_stones; DVRPC 2025 L*=54.7 a*=6.5 b*=-4.9"
+  },
+  {
+   "segment_id": 40532628,
+   "old_class": "service road",
+   "new_class": "brick path",
+   "width_m": 5.0,
+   "evidence": "Corr north brick link: red-purple brick in the aerial; OSM access=permissive highway=service; DVRPC 2025 L*=55.8 a*=6.8 b*=-0.3"
+  },
+  {
+   "segment_id": 864844347,
+   "old_class": "service road",
+   "new_class": "brick path",
+   "width_m": 6.0,
+   "evidence": "Falvey brick walk west: red-purple brick in the aerial; OSM access=permissive highway=service; DVRPC 2025 L*=48.3 a*=4.5 b*=-6.3"
+  },
+  {
+   "segment_id": 23557305,
+   "old_class": "service road",
+   "new_class": "service drive",
+   "width_m": 4.2,
+   "evidence": "Lower Bartley Lot approach; OSM access=permissive highway=service; DVRPC 2025 L*=63.2 a*=1.7 b*=-3.1"
+  },
+  {
+   "segment_id": 23557307,
+   "old_class": "service road",
+   "new_class": "service drive",
+   "width_m": 4.2,
+   "evidence": "Lower Bartley Lot approach; OSM access=permissive highway=service; DVRPC 2025 L*=66.9 a*=2.4 b*=-3.7"
+  },
+  {
+   "segment_id": 23557323,
+   "old_class": "service road",
+   "new_class": "service drive",
+   "width_m": 4.2,
+   "evidence": "East of (168, -95) the way is gray and serves the Connelly and Maggitti service side; OSM access=permissive highway=service; DVRPC 2025 L*=61.0 a*=1.7 b*=-0.2"
+  },
+  {
+   "segment_id": 23557330,
+   "old_class": "service road",
+   "new_class": "service drive",
+   "width_m": 4.2,
+   "evidence": "Service stub under construction in the 2025 imagery; left as mapped; OSM access=permissive highway=service; DVRPC 2025 L*=80.3 a*=2.7 b*=0.3"
+  },
+  {
+   "segment_id": 23557344,
+   "old_class": "service road",
+   "new_class": "service drive",
+   "width_m": 4.2,
+   "evidence": "Pale drive with parking behind the Monastery to the Tolentine lot; OSM access=permissive foot=yes highway=service; DVRPC 2025 L*=76.8 a*=2.2 b*=-3.7"
+  },
+  {
+   "segment_id": 23557435,
+   "old_class": "service road",
+   "new_class": "service drive",
+   "width_m": 4.2,
+   "evidence": "Pale drive with parked cars from Drosdick to the church circle; OSM access=permissive highway=service; DVRPC 2025 L*=76.1 a*=2.7 b*=-5.3"
+  },
+  {
+   "segment_id": 23557440,
+   "old_class": "service road",
+   "new_class": "service drive",
+   "width_m": 4.2,
+   "evidence": "Rail-side drive with parked cars; OSM access=permissive highway=service surface=asphalt; DVRPC 2025 L*=72.6 a*=2.6 b*=-3.2"
+  },
+  {
+   "segment_id": 23764339,
+   "old_class": "service road",
+   "new_class": "service drive",
+   "width_m": 4.2,
+   "evidence": "Gray vehicle paving in the aerial; OSM access=permissive highway=service; DVRPC 2025 L*=75.1 a*=1.7 b*=-5.8"
+  },
+  {
+   "segment_id": 27027909,
+   "old_class": "service road",
+   "new_class": "service drive",
+   "width_m": 4.2,
+   "evidence": "Dark asphalt entrance drive from Lancaster Avenue; OSM access=private highway=service; DVRPC 2025 L*=29.8 a*=2.1 b*=-2.5"
+  },
+  {
+   "segment_id": 28807542,
+   "old_class": "service road",
+   "new_class": "service drive",
+   "width_m": 4.2,
+   "evidence": "Service stub under construction in the 2025 imagery; left as mapped; OSM highway=service; DVRPC 2025 L*=68.6 a*=4.0 b*=12.3"
+  },
+  {
+   "segment_id": 40532641,
+   "old_class": "service road",
+   "new_class": "service drive",
+   "width_m": 4.2,
+   "evidence": "Gray vehicle paving in the aerial; OSM highway=service; DVRPC 2025 L*=65.0 a*=2.2 b*=-7.1"
+  },
+  {
+   "segment_id": 40532657,
+   "old_class": "service road",
+   "new_class": "service drive",
+   "width_m": 4.2,
+   "evidence": "Gray service drive behind Bartley Hall; OSM access=private highway=service; DVRPC 2025 L*=57.7 a*=1.6 b*=-2.1"
+  },
+  {
+   "segment_id": 40532673,
+   "old_class": "service road",
+   "new_class": "service drive",
+   "width_m": 4.2,
+   "evidence": "Connelly back access with parking stalls; OSM access=permissive highway=service; DVRPC 2025 L*=78.5 a*=2.6 b*=-2.1"
+  },
+  {
+   "segment_id": 44963191,
+   "old_class": "service road",
+   "new_class": "service drive",
+   "width_m": 4.2,
+   "evidence": "Gray vehicle paving in the aerial; OSM highway=service; DVRPC 2025 L*=66.5 a*=2.1 b*=-4.4"
+  },
+  {
+   "segment_id": 84822486,
+   "old_class": "service road",
+   "new_class": "service drive",
+   "width_m": 4.2,
+   "evidence": "Gray service drive east of Vasey Hall; OSM highway=service; DVRPC 2025 L*=70.8 a*=1.8 b*=-0.1"
+  },
+  {
+   "segment_id": 104035151,
+   "old_class": "service road",
+   "new_class": "service drive",
+   "width_m": 4.2,
+   "evidence": "Lower Bartley Lot drive; OSM highway=service; DVRPC 2025 L*=60.2 a*=2.3 b*=0.5"
+  },
+  {
+   "segment_id": 335442825,
+   "old_class": "trunk road",
+   "new_class": "asphalt road",
+   "width_m": 14.0,
+   "evidence": "East Lancaster Avenue; OSM highway=trunk lanes=4; DVRPC 2025 L*=70.8 a*=3.1 b*=10.0"
+  },
+  {
+   "segment_id": 423650576,
+   "old_class": "trunk road",
+   "new_class": "asphalt road",
+   "width_m": 14.0,
+   "evidence": "East Lancaster Avenue; OSM highway=trunk lanes=4 surface=asphalt; DVRPC 2025 L*=64.9 a*=1.9 b*=4.2"
+  },
+  {
+   "segment_id": 575589680,
+   "old_class": "service road",
+   "new_class": "service drive",
+   "width_m": 4.2,
+   "evidence": "Gray vehicle paving in the aerial; OSM highway=service; DVRPC 2025 L*=66.0 a*=2.3 b*=-2.6"
+  },
+  {
+   "segment_id": 575589681,
+   "old_class": "service road",
+   "new_class": "service drive",
+   "width_m": 4.2,
+   "evidence": "Gray vehicle paving in the aerial; OSM highway=service; DVRPC 2025 L*=28.0 a*=1.4 b*=-12.4"
+  },
+  {
+   "segment_id": 575589687,
+   "old_class": "service road",
+   "new_class": "service drive",
+   "width_m": 8.0,
+   "evidence": "Connelly back access link; OSM highway=service; DVRPC 2025 L*=64.3 a*=0.4 b*=-3.9"
+  },
+  {
+   "segment_id": 575589688,
+   "old_class": "service road",
+   "new_class": "service drive",
+   "width_m": 8.0,
+   "evidence": "Connelly drop-off loop, gray paving; OSM highway=service; DVRPC 2025 L*=71.6 a*=2.1 b*=-1.4"
+  },
+  {
+   "segment_id": 575589692,
+   "old_class": "service road",
+   "new_class": "service drive",
+   "width_m": 4.2,
+   "evidence": "Gray vehicle paving in the aerial; OSM highway=service; DVRPC 2025 L*=44.4 a*=1.3 b*=0.8"
+  },
+  {
+   "segment_id": 575589693,
+   "old_class": "service road",
+   "new_class": "service drive",
+   "width_m": 4.2,
+   "evidence": "Gray vehicle paving in the aerial; OSM highway=service; DVRPC 2025 L*=49.2 a*=0.9 b*=0.8"
+  },
+  {
+   "segment_id": 575589698,
+   "old_class": "service road",
+   "new_class": "service drive",
+   "width_m": 4.2,
+   "evidence": "Gray vehicle paving in the aerial; OSM highway=service; DVRPC 2025 L*=56.6 a*=1.2 b*=4.3"
+  },
+  {
+   "segment_id": 578765779,
+   "old_class": "service road",
+   "new_class": "service drive",
+   "width_m": 4.2,
+   "evidence": "Gray vehicle paving in the aerial; OSM highway=service; DVRPC 2025 L*=63.8 a*=1.3 b*=-1.3"
+  },
+  {
+   "segment_id": 599866495,
+   "old_class": "service road",
+   "new_class": "service drive",
+   "width_m": 4.2,
+   "evidence": "Sheehan parking loop; OSM highway=service surface=asphalt; DVRPC 2025 L*=76.8 a*=2.3 b*=-1.6"
+  },
+  {
+   "segment_id": 599866498,
+   "old_class": "service road",
+   "new_class": "service drive",
+   "width_m": 4.2,
+   "evidence": "Gray vehicle paving in the aerial; OSM highway=service; DVRPC 2025 L*=73.7 a*=2.0 b*=-4.0"
+  },
+  {
+   "segment_id": 828044126,
+   "old_class": "trunk road",
+   "new_class": "asphalt road",
+   "width_m": 14.0,
+   "evidence": "East Lancaster Avenue; OSM highway=trunk lanes=4; DVRPC 2025 L*=62.4 a*=1.0 b*=-0.6"
+  },
+  {
+   "segment_id": 964581903,
+   "old_class": "service road",
+   "new_class": "service drive",
+   "width_m": 4.2,
+   "evidence": "Gray vehicle paving in the aerial; OSM foot=yes highway=service; DVRPC 2025 L*=59.4 a*=2.3 b*=-3.2"
+  },
+  {
+   "segment_id": 1114908389,
+   "old_class": "service road",
+   "new_class": "service drive",
+   "width_m": 4.2,
+   "evidence": "Gray vehicle paving in the aerial; OSM access=permissive foot=yes highway=service; DVRPC 2025 L*=79.2 a*=2.2 b*=-4.8"
+  },
+  {
+   "segment_id": 1318105753,
+   "old_class": "tertiary road",
+   "new_class": "asphalt road",
+   "width_m": 8.0,
+   "evidence": "North Ithan Avenue; OSM highway=tertiary lanes=2 surface=asphalt; DVRPC 2025 L*=64.8 a*=2.0 b*=0.4"
+  },
+  {
+   "segment_id": 575595865,
+   "old_class": "concrete path",
+   "new_class": "brick path",
+   "width_m": 4.6,
+   "evidence": "Riley Ellipse ring: brick around the lawn in Tone's photo 14; the samples fall on its concrete inner crescent; OSM highway=footway; DVRPC 2025 L*=57.6 a*=1.9 b*=-2.9"
+  },
+  {
+   "segment_id": 98000007,
+   "old_class": "concrete path",
+   "new_class": "brick path",
+   "width_m": 3.2,
+   "evidence": "Link onto the Riley Ellipse ring; OSM highway=footway; DVRPC 2025 L*=30.6 a*=4.3 b*=-3.3"
+  },
+  {
+   "segment_id": 98000008,
+   "old_class": "concrete path",
+   "new_class": "brick path",
+   "width_m": 3.2,
+   "evidence": "Link onto the Riley Ellipse ring; OSM highway=footway; DVRPC 2025 L*=53.1 a*=6.5 b*=2.3"
+  },
+  {
+   "segment_id": 98000009,
+   "old_class": "concrete path",
+   "new_class": "brick path",
+   "width_m": 3.2,
+   "evidence": "Link onto the Riley Ellipse ring; OSM highway=footway; DVRPC 2025 L*=63.8 a*=1.8 b*=-3.2"
+  },
+  {
+   "segment_id": 98000010,
+   "old_class": "concrete path",
+   "new_class": "brick path",
+   "width_m": 3.2,
+   "evidence": "Link onto the Riley Ellipse ring; OSM highway=footway; DVRPC 2025 L*=60.9 a*=1.8 b*=-5.0"
+  },
+  {
+   "segment_id": 98000011,
+   "old_class": "concrete path",
+   "new_class": "brick path",
+   "width_m": 3.2,
+   "evidence": "Link onto the Riley Ellipse ring; OSM highway=footway; DVRPC 2025 L*=54.8 a*=3.3 b*=-6.7"
+  },
+  {
+   "segment_id": 98000012,
+   "old_class": "concrete path",
+   "new_class": "brick path",
+   "width_m": 3.2,
+   "evidence": "Link onto the Riley Ellipse ring; OSM highway=footway; DVRPC 2025 L*=51.3 a*=3.4 b*=14.3"
+  },
+  {
+   "segment_id": 98000013,
+   "old_class": "concrete path",
+   "new_class": "brick path",
+   "width_m": 3.2,
+   "evidence": "Link onto the Riley Ellipse ring; OSM highway=footway; DVRPC 2025 L*=38.1 a*=3.0 b*=8.6"
+  },
+  {
+   "segment_id": 98000014,
+   "old_class": "concrete path",
+   "new_class": "brick path",
+   "width_m": 3.2,
+   "evidence": "Link onto the Riley Ellipse ring; OSM highway=footway; DVRPC 2025 L*=70.7 a*=4.2 b*=-0.1"
+  },
+  {
+   "segment_id": 705834186,
+   "old_class": "concrete plaza",
+   "new_class": "brick plaza",
+   "width_m": 0,
+   "evidence": "Sullivan courtyard ring is red-purple brick in DVRPC 2025 and Tone's aerial 20"
+  },
+  {
+   "segment_id": 705834190,
+   "old_class": "concrete path",
+   "new_class": "brick path",
+   "width_m": 8.0,
+   "evidence": "Sullivan courtyard axis, brick in the aerial; OSM highway=footway width=16; DVRPC 2025 L*=50.9 a*=3.3 b*=-2.8"
+  },
+  {
+   "segment_id": 705834191,
+   "old_class": "concrete path",
+   "new_class": "brick path",
+   "width_m": 6.0,
+   "evidence": "Sullivan courtyard west walk, brick in the aerial; OSM highway=footway width=16; DVRPC 2025 L*=52.0 a*=3.3 b*=-2.1"
+  },
+  {
+   "segment_id": 705834197,
+   "old_class": "concrete path",
+   "new_class": "brick path",
+   "width_m": 5.0,
+   "evidence": "Link on the Sullivan courtyard walk; OSM highway=footway; DVRPC 2025 L*=60.1 a*=2.5 b*=-3.6"
+  },
+  {
+   "segment_id": 705861949,
+   "old_class": "concrete path",
+   "new_class": "brick path",
+   "width_m": 3.6,
+   "evidence": "Walk west of Sheehan Hall, brick in the aerial; OSM highway=footway; DVRPC 2025 L*=55.8 a*=2.7 b*=0.3"
+  },
+  {
+   "segment_id": 705834188,
+   "old_class": "concrete path",
+   "new_class": "brick path",
+   "width_m": 2.4,
+   "evidence": "Courtyard spur in building shadow, continuous with the brick ring; OSM highway=footway width=8; DVRPC 2025 L*=26.2 a*=1.7 b*=-13.7"
+  },
+  {
+   "segment_id": 23547160,
+   "old_class": "brick path",
+   "new_class": "brick path",
+   "width_m": 1.8,
+   "evidence": "Unchanged; OSM highway=footway surface=paved; DVRPC 2025 L*=61.7 a*=2.5 b*=2.3"
+  },
+  {
+   "segment_id": 23547176,
+   "old_class": "brick path",
+   "new_class": "brick path",
+   "width_m": 1.8,
+   "evidence": "Unchanged; OSM highway=footway surface=paved; DVRPC 2025 L*=69.1 a*=4.5 b*=-1.4"
+  },
+  {
+   "segment_id": 23547425,
+   "old_class": "brick path",
+   "new_class": "brick path",
+   "width_m": 1.8,
+   "evidence": "Unchanged; OSM highway=footway surface=paved; DVRPC 2025 L*=57.0 a*=2.6 b*=0.3"
+  },
+  {
+   "segment_id": 23547437,
+   "old_class": "brick path",
+   "new_class": "brick path",
+   "width_m": 1.8,
+   "evidence": "Unchanged; OSM highway=footway surface=paved; DVRPC 2025 L*=68.9 a*=0.6 b*=5.4"
+  },
+  {
+   "segment_id": 23943398,
+   "old_class": "concrete path",
+   "new_class": "concrete path",
+   "width_m": 1.8,
+   "evidence": "Unchanged; OSM highway=footway; DVRPC 2025 L*=56.0 a*=2.5 b*=8.1"
+  },
+  {
+   "segment_id": 23943400,
+   "old_class": "brick path",
+   "new_class": "brick path",
+   "width_m": 1.8,
+   "evidence": "Unchanged; OSM highway=footway; DVRPC 2025 L*=58.9 a*=4.6 b*=14.9"
+  },
+  {
+   "segment_id": 24007160,
+   "old_class": "brick path",
+   "new_class": "brick path",
+   "width_m": 1.8,
+   "evidence": "Unchanged; OSM highway=footway; DVRPC 2025 L*=78.4 a*=3.0 b*=3.4"
+  },
+  {
+   "segment_id": 24007162,
+   "old_class": "concrete path",
+   "new_class": "concrete path",
+   "width_m": 1.8,
+   "evidence": "Unchanged; OSM highway=footway; DVRPC 2025 L*=68.6 a*=2.3 b*=6.5"
+  },
+  {
+   "segment_id": 24007164,
+   "old_class": "brick path",
+   "new_class": "brick path",
+   "width_m": 1.8,
+   "evidence": "Unchanged; OSM highway=footway; DVRPC 2025 L*=66.9 a*=1.9 b*=5.1"
+  },
+  {
+   "segment_id": 27030855,
+   "old_class": "concrete path",
+   "new_class": "concrete path",
+   "width_m": 1.8,
+   "evidence": "Unchanged; OSM highway=footway surface=paved; DVRPC 2025 L*=65.7 a*=1.7 b*=6.2"
+  },
+  {
+   "segment_id": 27030909,
+   "old_class": "brick path",
+   "new_class": "brick path",
+   "width_m": 1.8,
+   "evidence": "Unchanged; OSM highway=footway surface=paved; DVRPC 2025 L*=56.2 a*=4.5 b*=-1.6"
+  },
+  {
+   "segment_id": 27030958,
+   "old_class": "concrete path",
+   "new_class": "concrete path",
+   "width_m": 1.8,
+   "evidence": "Unchanged; OSM highway=footway; DVRPC 2025 L*=79.8 a*=1.8 b*=6.3"
+  },
+  {
+   "segment_id": 40532671,
+   "old_class": "brick path",
+   "new_class": "brick path",
+   "width_m": 1.8,
+   "evidence": "Unchanged; OSM highway=footway surface=paved; DVRPC 2025 L*=84.3 a*=3.4 b*=8.0"
+  },
+  {
+   "segment_id": 68729677,
+   "old_class": "brick path",
+   "new_class": "brick path",
+   "width_m": 4.0,
+   "evidence": "Widened to the aerial; OSM highway=footway surface=paved; DVRPC 2025 L*=57.1 a*=2.1 b*=5.9"
+  },
+  {
+   "segment_id": 104043654,
+   "old_class": "concrete path",
+   "new_class": "concrete path",
+   "width_m": 1.8,
+   "evidence": "Unchanged; OSM highway=footway; DVRPC 2025 L*=62.5 a*=3.9 b*=-2.2"
+  },
+  {
+   "segment_id": 427879161,
+   "old_class": "concrete path",
+   "new_class": "concrete path",
+   "width_m": 1.8,
+   "evidence": "Unchanged; OSM highway=footway; DVRPC 2025 L*=72.0 a*=2.8 b*=-1.3"
+  },
+  {
+   "segment_id": 427879162,
+   "old_class": "concrete path",
+   "new_class": "concrete path",
+   "width_m": 1.8,
+   "evidence": "Unchanged; OSM highway=footway; DVRPC 2025 L*=69.7 a*=2.9 b*=0.5"
+  },
+  {
+   "segment_id": 443466775,
+   "old_class": "brick path",
+   "new_class": "brick path",
+   "width_m": 1.8,
+   "evidence": "Unchanged; OSM highway=footway surface=paved; DVRPC 2025 L*=58.7 a*=3.9 b*=-1.2"
+  },
+  {
+   "segment_id": 443466776,
+   "old_class": "brick path",
+   "new_class": "brick path",
+   "width_m": 1.8,
+   "evidence": "Unchanged; OSM highway=footway; DVRPC 2025 L*=50.9 a*=3.2 b*=-1.9"
+  },
+  {
+   "segment_id": 443466777,
+   "old_class": "brick path",
+   "new_class": "brick path",
+   "width_m": 1.8,
+   "evidence": "Unchanged; OSM highway=footway; DVRPC 2025 L*=51.7 a*=4.5 b*=-0.6"
+  },
+  {
+   "segment_id": 443466778,
+   "old_class": "brick path",
+   "new_class": "brick path",
+   "width_m": 1.8,
+   "evidence": "Unchanged; OSM highway=footway; DVRPC 2025 L*=61.1 a*=1.5 b*=11.0"
+  },
+  {
+   "segment_id": 443469132,
+   "old_class": "brick path",
+   "new_class": "brick path",
+   "width_m": 1.8,
+   "evidence": "Unchanged; OSM highway=footway surface=paved; DVRPC 2025 L*=44.9 a*=3.2 b*=-3.0"
+  },
+  {
+   "segment_id": 443469133,
+   "old_class": "brick path",
+   "new_class": "brick path",
+   "width_m": 1.8,
+   "evidence": "Unchanged; OSM highway=footway surface=paved; DVRPC 2025 L*=53.0 a*=3.8 b*=-1.9"
+  },
+  {
+   "segment_id": 575589690,
+   "old_class": "concrete path",
+   "new_class": "concrete path",
+   "width_m": 3.6,
+   "evidence": "Unchanged; OSM highway=footway surface=paved; DVRPC 2025 L*=72.2 a*=1.8 b*=1.9"
+  },
+  {
+   "segment_id": 575595868,
+   "old_class": "brick path",
+   "new_class": "brick path",
+   "width_m": 4.0,
+   "evidence": "Widened to the aerial; OSM highway=footway; DVRPC 2025 L*=53.6 a*=5.1 b*=0.6"
+  },
+  {
+   "segment_id": 575595869,
+   "old_class": "brick path",
+   "new_class": "brick path",
+   "width_m": 5.0,
+   "evidence": "Widened to the aerial; OSM highway=footway; DVRPC 2025 L*=53.7 a*=5.4 b*=-1.5"
+  },
+  {
+   "segment_id": 575595871,
+   "old_class": "brick path",
+   "new_class": "brick path",
+   "width_m": 1.6,
+   "evidence": "Unchanged; OSM highway=steps; DVRPC 2025 L*=74.3 a*=3.1 b*=17.6"
+  },
+  {
+   "segment_id": 575595872,
+   "old_class": "concrete path",
+   "new_class": "concrete path",
+   "width_m": 1.6,
+   "evidence": "Unchanged; OSM highway=steps; DVRPC 2025 L*=48.4 a*=4.4 b*=13.9"
+  },
+  {
+   "segment_id": 575595874,
+   "old_class": "concrete path",
+   "new_class": "concrete path",
+   "width_m": 1.8,
+   "evidence": "Unchanged; OSM highway=footway; DVRPC 2025 L*=58.0 a*=7.6 b*=9.2"
+  },
+  {
+   "segment_id": 575595875,
+   "old_class": "brick path",
+   "new_class": "brick path",
+   "width_m": 1.6,
+   "evidence": "Unchanged; OSM highway=steps; DVRPC 2025 L*=55.8 a*=4.8 b*=14.7"
+  },
+  {
+   "segment_id": 575595877,
+   "old_class": "brick path",
+   "new_class": "brick path",
+   "width_m": 3.5,
+   "evidence": "Widened to the aerial; OSM highway=footway; DVRPC 2025 L*=52.3 a*=6.0 b*=18.2"
+  },
+  {
+   "segment_id": 575595878,
+   "old_class": "brick path",
+   "new_class": "brick path",
+   "width_m": 1.8,
+   "evidence": "Unchanged; OSM highway=footway; DVRPC 2025 L*=57.0 a*=3.2 b*=-0.1"
+  },
+  {
+   "segment_id": 575595880,
+   "old_class": "brick path",
+   "new_class": "brick path",
+   "width_m": 1.8,
+   "evidence": "Unchanged; OSM highway=footway; DVRPC 2025 L*=62.2 a*=2.0 b*=12.1"
+  },
+  {
+   "segment_id": 705830050,
+   "old_class": "brick path",
+   "new_class": "brick path",
+   "width_m": 1.8,
+   "evidence": "Unchanged; OSM highway=footway surface=paved; DVRPC 2025 L*=69.5 a*=2.0 b*=4.8"
+  },
+  {
+   "segment_id": 705830051,
+   "old_class": "brick path",
+   "new_class": "brick path",
+   "width_m": 1.8,
+   "evidence": "Unchanged; OSM access=permissive highway=footway; DVRPC 2025 L*=65.2 a*=0.9 b*=3.9"
+  },
+  {
+   "segment_id": 705834178,
+   "old_class": "brick path",
+   "new_class": "brick path",
+   "width_m": 1.8,
+   "evidence": "Unchanged; OSM highway=footway; DVRPC 2025 L*=60.8 a*=0.5 b*=-2.5"
+  },
+  {
+   "segment_id": 705834179,
+   "old_class": "brick path",
+   "new_class": "brick path",
+   "width_m": 1.8,
+   "evidence": "Unchanged; OSM highway=footway; DVRPC 2025 L*=53.3 a*=1.1 b*=-2.3"
+  },
+  {
+   "segment_id": 705834180,
+   "old_class": "brick path",
+   "new_class": "brick path",
+   "width_m": 1.8,
+   "evidence": "Unchanged; OSM highway=footway; DVRPC 2025 L*=27.2 a*=1.8 b*=-12.5"
+  },
+  {
+   "segment_id": 705834181,
+   "old_class": "brick path",
+   "new_class": "brick path",
+   "width_m": 1.8,
+   "evidence": "Unchanged; OSM highway=footway; DVRPC 2025 L*=31.6 a*=1.2 b*=-12.9"
+  },
+  {
+   "segment_id": 705834182,
+   "old_class": "concrete path",
+   "new_class": "concrete path",
+   "width_m": 1.8,
+   "evidence": "Unchanged; OSM highway=footway; DVRPC 2025 L*=26.6 a*=1.7 b*=-4.2"
+  },
+  {
+   "segment_id": 705834183,
+   "old_class": "concrete path",
+   "new_class": "concrete path",
+   "width_m": 1.8,
+   "evidence": "Unchanged; OSM highway=footway; DVRPC 2025 L*=71.2 a*=2.0 b*=-1.9"
+  },
+  {
+   "segment_id": 705834184,
+   "old_class": "concrete path",
+   "new_class": "concrete path",
+   "width_m": 1.8,
+   "evidence": "Unchanged; OSM highway=footway surface=paved; DVRPC 2025 L*=73.7 a*=1.2 b*=-0.1"
+  },
+  {
+   "segment_id": 705834185,
+   "old_class": "brick path",
+   "new_class": "brick path",
+   "width_m": 1.6,
+   "evidence": "Unchanged; OSM highway=steps; DVRPC 2025 L*=66.6 a*=1.9 b*=2.2"
+  },
+  {
+   "segment_id": 705834187,
+   "old_class": "brick path",
+   "new_class": "brick path",
+   "width_m": 6.0,
+   "evidence": "Widened to the aerial; OSM highway=footway width=16; DVRPC 2025 L*=44.3 a*=3.4 b*=-3.0"
+  },
+  {
+   "segment_id": 705834189,
+   "old_class": "concrete path",
+   "new_class": "concrete path",
+   "width_m": 1.8,
+   "evidence": "Unchanged; OSM highway=footway width=8; DVRPC 2025 L*=72.7 a*=0.2 b*=-1.3"
+  },
+  {
+   "segment_id": 705834192,
+   "old_class": "brick path",
+   "new_class": "brick path",
+   "width_m": 1.6,
+   "evidence": "Unchanged; OSM highway=steps width=24; DVRPC 2025 L*=75.9 a*=0.9 b*=-2.5"
+  },
+  {
+   "segment_id": 705834193,
+   "old_class": "concrete path",
+   "new_class": "concrete path",
+   "width_m": 1.6,
+   "evidence": "Unchanged; OSM highway=steps width=24; DVRPC 2025 L*=78.9 a*=-0.2 b*=-3.8"
+  },
+  {
+   "segment_id": 705834194,
+   "old_class": "brick path",
+   "new_class": "brick path",
+   "width_m": 1.6,
+   "evidence": "Unchanged; OSM highway=steps width=24; DVRPC 2025 L*=74.0 a*=0.6 b*=-2.7"
+  },
+  {
+   "segment_id": 705834195,
+   "old_class": "brick path",
+   "new_class": "brick path",
+   "width_m": 1.8,
+   "evidence": "Unchanged; OSM highway=footway width=24; DVRPC 2025 L*=54.5 a*=2.9 b*=-3.3"
+  },
+  {
+   "segment_id": 705834196,
+   "old_class": "brick path",
+   "new_class": "brick path",
+   "width_m": 1.8,
+   "evidence": "Unchanged; OSM highway=footway width=24; DVRPC 2025 L*=49.4 a*=2.8 b*=-3.2"
+  },
+  {
+   "segment_id": 705834198,
+   "old_class": "brick path",
+   "new_class": "brick path",
+   "width_m": 1.5,
+   "evidence": "Unchanged; OSM access=permissive highway=path surface=paving_stones; DVRPC 2025 L*=54.1 a*=3.6 b*=-3.0"
+  },
+  {
+   "segment_id": 705834199,
+   "old_class": "brick path",
+   "new_class": "brick path",
+   "width_m": 6.0,
+   "evidence": "Widened to the aerial; OSM highway=footway surface=paving_stones width=24; DVRPC 2025 L*=47.8 a*=5.4 b*=-6.2"
+  },
+  {
+   "segment_id": 705834200,
+   "old_class": "brick path",
+   "new_class": "brick path",
+   "width_m": 1.5,
+   "evidence": "Unchanged; OSM access=permissive highway=path; DVRPC 2025 L*=13.0 a*=0.6 b*=-2.9"
+  },
+  {
+   "segment_id": 705834202,
+   "old_class": "brick path",
+   "new_class": "brick path",
+   "width_m": 1.8,
+   "evidence": "Unchanged; OSM highway=footway; DVRPC 2025 L*=57.6 a*=3.1 b*=-2.7"
+  },
+  {
+   "segment_id": 705834203,
+   "old_class": "brick path",
+   "new_class": "brick path",
+   "width_m": 1.6,
+   "evidence": "Unchanged; OSM highway=steps; DVRPC 2025 L*=58.9 a*=3.3 b*=-2.7"
+  },
+  {
+   "segment_id": 705834204,
+   "old_class": "brick path",
+   "new_class": "brick path",
+   "width_m": 1.8,
+   "evidence": "Unchanged; OSM highway=footway; DVRPC 2025 L*=12.5 a*=2.4 b*=-4.2"
+  },
+  {
+   "segment_id": 705834205,
+   "old_class": "brick path",
+   "new_class": "brick path",
+   "width_m": 1.8,
+   "evidence": "Unchanged; OSM highway=footway; DVRPC 2025 L*=48.0 a*=2.6 b*=0.4"
+  },
+  {
+   "segment_id": 705834206,
+   "old_class": "brick path",
+   "new_class": "brick path",
+   "width_m": 1.8,
+   "evidence": "Unchanged; OSM highway=footway; DVRPC 2025 L*=42.2 a*=4.1 b*=-1.7"
+  },
+  {
+   "segment_id": 724631166,
+   "old_class": "concrete path",
+   "new_class": "concrete path",
+   "width_m": 1.8,
+   "evidence": "Unchanged; OSM highway=footway; DVRPC 2025 L*=70.0 a*=1.4 b*=-2.1"
+  },
+  {
+   "segment_id": 864843283,
+   "old_class": "brick path",
+   "new_class": "brick path",
+   "width_m": 1.8,
+   "evidence": "Unchanged; OSM highway=footway surface=paving_stones; DVRPC 2025 L*=54.8 a*=6.2 b*=-2.9"
+  },
+  {
+   "segment_id": 864843284,
+   "old_class": "brick path",
+   "new_class": "brick path",
+   "width_m": 1.8,
+   "evidence": "Unchanged; OSM highway=footway surface=paving_stones; DVRPC 2025 L*=63.6 a*=6.4 b*=-5.7"
+  },
+  {
+   "segment_id": 864843285,
+   "old_class": "brick path",
+   "new_class": "brick path",
+   "width_m": 1.8,
+   "evidence": "Unchanged; OSM highway=footway surface=paving_stones; DVRPC 2025 L*=59.5 a*=6.3 b*=-4.5"
+  },
+  {
+   "segment_id": 864844346,
+   "old_class": "brick path",
+   "new_class": "brick path",
+   "width_m": 1.8,
+   "evidence": "Unchanged; OSM highway=footway surface=paved; DVRPC 2025 L*=75.7 a*=2.9 b*=7.7"
+  },
+  {
+   "segment_id": 864844348,
+   "old_class": "brick path",
+   "new_class": "brick path",
+   "width_m": 1.8,
+   "evidence": "Unchanged; OSM highway=footway surface=paved; DVRPC 2025 L*=45.9 a*=6.2 b*=-1.0"
+  },
+  {
+   "segment_id": 864844352,
+   "old_class": "brick path",
+   "new_class": "brick path",
+   "width_m": 1.8,
+   "evidence": "Unchanged; OSM highway=footway; DVRPC 2025 L*=56.3 a*=4.3 b*=-3.3"
+  },
+  {
+   "segment_id": 864844353,
+   "old_class": "brick path",
+   "new_class": "brick path",
+   "width_m": 1.8,
+   "evidence": "Unchanged; OSM highway=footway; DVRPC 2025 L*=54.7 a*=6.0 b*=-5.3"
+  },
+  {
+   "segment_id": 963870413,
+   "old_class": "concrete path",
+   "new_class": "concrete path",
+   "width_m": 1.8,
+   "evidence": "Unchanged; OSM highway=footway; DVRPC 2025 L*=73.1 a*=2.5 b*=1.9"
+  },
+  {
+   "segment_id": 963880263,
+   "old_class": "concrete path",
+   "new_class": "concrete path",
+   "width_m": 1.8,
+   "evidence": "Unchanged; OSM highway=footway; DVRPC 2025 L*=65.1 a*=2.1 b*=0.1"
+  },
+  {
+   "segment_id": 963880264,
+   "old_class": "concrete path",
+   "new_class": "concrete path",
+   "width_m": 1.8,
+   "evidence": "Unchanged; OSM highway=footway; DVRPC 2025 L*=76.0 a*=2.5 b*=1.6"
+  },
+  {
+   "segment_id": 963880268,
+   "old_class": "concrete path",
+   "new_class": "concrete path",
+   "width_m": 1.8,
+   "evidence": "Unchanged; OSM highway=footway; DVRPC 2025 L*=32.3 a*=2.8 b*=-3.2"
+  },
+  {
+   "segment_id": 963880269,
+   "old_class": "concrete path",
+   "new_class": "concrete path",
+   "width_m": 1.8,
+   "evidence": "Unchanged; OSM highway=footway; DVRPC 2025 L*=54.9 a*=1.8 b*=2.4"
+  },
+  {
+   "segment_id": 963880270,
+   "old_class": "concrete path",
+   "new_class": "concrete path",
+   "width_m": 1.8,
+   "evidence": "Unchanged; OSM highway=footway; DVRPC 2025 L*=41.0 a*=1.4 b*=2.4"
+  },
+  {
+   "segment_id": 963880271,
+   "old_class": "concrete path",
+   "new_class": "concrete path",
+   "width_m": 1.8,
+   "evidence": "Unchanged; OSM highway=footway; DVRPC 2025 L*=57.6 a*=3.1 b*=0.4"
+  },
+  {
+   "segment_id": 963880272,
+   "old_class": "concrete path",
+   "new_class": "concrete path",
+   "width_m": 1.8,
+   "evidence": "Unchanged; OSM highway=footway; DVRPC 2025 L*=49.9 a*=1.9 b*=5.2"
+  },
+  {
+   "segment_id": 1059369115,
+   "old_class": "brick path",
+   "new_class": "brick path",
+   "width_m": 1.8,
+   "evidence": "Unchanged; OSM highway=footway; DVRPC 2025 L*=63.0 a*=2.3 b*=-0.9"
+  },
+  {
+   "segment_id": 1059369116,
+   "old_class": "brick path",
+   "new_class": "brick path",
+   "width_m": 1.8,
+   "evidence": "Unchanged; OSM highway=footway; DVRPC 2025 L*=27.1 a*=2.5 b*=-12.0"
+  },
+  {
+   "segment_id": 1059369117,
+   "old_class": "brick path",
+   "new_class": "brick path",
+   "width_m": 1.8,
+   "evidence": "Unchanged; OSM highway=footway; DVRPC 2025 L*=28.1 a*=1.5 b*=-12.0"
+  },
+  {
+   "segment_id": 1059369118,
+   "old_class": "brick path",
+   "new_class": "brick path",
+   "width_m": 1.8,
+   "evidence": "Unchanged; OSM highway=footway; DVRPC 2025 L*=45.3 a*=1.9 b*=1.0"
+  },
+  {
+   "segment_id": 1491275141,
+   "old_class": "concrete path",
+   "new_class": "concrete path",
+   "width_m": 1.8,
+   "evidence": "Unchanged; OSM highway=footway; DVRPC 2025 L*=75.6 a*=0.3 b*=-1.0"
+  },
+  {
+   "segment_id": 1521246493,
+   "old_class": "concrete path",
+   "new_class": "concrete path",
+   "width_m": 1.8,
+   "evidence": "Unchanged; OSM highway=footway; DVRPC 2025 L*=78.1 a*=2.0 b*=-3.2"
+  },
+  {
+   "segment_id": 1521246494,
+   "old_class": "concrete path",
+   "new_class": "concrete path",
+   "width_m": 1.8,
+   "evidence": "Unchanged; OSM highway=footway; DVRPC 2025 L*=85.4 a*=2.7 b*=3.3"
+  },
+  {
+   "segment_id": 1521246495,
+   "old_class": "brick path",
+   "new_class": "brick path",
+   "width_m": 1.8,
+   "evidence": "Unchanged; OSM highway=footway; DVRPC 2025 L*=76.9 a*=2.2 b*=0.8"
+  },
+  {
+   "segment_id": 98000002,
+   "old_class": "concrete path",
+   "new_class": "concrete path",
+   "width_m": 2.2,
+   "evidence": "Unchanged; OSM highway=footway; DVRPC 2025 L*=80.1 a*=1.9 b*=5.8"
+  },
+  {
+   "segment_id": 98000004,
+   "old_class": "concrete path",
+   "new_class": "concrete path",
+   "width_m": 2.2,
+   "evidence": "Unchanged; OSM highway=footway; DVRPC 2025 L*=45.0 a*=2.3 b*=-2.1"
+  }
+ ]
+}

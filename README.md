@@ -69,7 +69,8 @@ python3 scripts/bake_geometry.py   # roofs, base heights, lots and fields
 python3 scripts/bake_sites.py      # traced fronts, bridge graph, aliases
 (cd scripts && python3 bake_intersection.py)  # only the Lancaster & Ithan site
 python3 scripts/bake_st_marys.py   # per-wing St. Mary's Hall and its parking
-python3 scripts/bake_crossings.py  # crossings and the walk graph (run last)
+python3 scripts/bake_crossings.py  # crossings and the walk graph
+python3 scripts/bake_tone_areas.py # Tone areas A-M and campus-wide stall rows (run last; --undo before rerunning other bakers)
 ./scripts/build_site.sh
 ```
 
@@ -96,6 +97,12 @@ node scripts/drawer_test.mjs
 python3 scripts/test_planting_beds.py
 python3 scripts/test_site_integrity.py
 python3 scripts/test_crossings.py
+python3 scripts/test_lot_stripes.py
+python3 scripts/test_tone_areas.py
+node scripts/test_core_surfaces.mjs
+node scripts/test_ped_bridge.mjs
+node scripts/test_ithan_bridge.mjs
+node scripts/test_dougherty_sign.mjs
 # scripts/cross_device_test.mjs still targets the removed category and From/To menus
 ```
 
@@ -123,6 +130,7 @@ scripts/bake_sites.py  Traced Drosdick and church fronts
 scripts/bake_intersection.py  Lancaster & Ithan intersection
 scripts/bake_st_marys.py  St. Mary's Hall wings and parking
 scripts/bake_crossings.py  Road crossings and walk graph
+scripts/bake_tone_areas.py Tone areas A-M (sources in docs/refs/tone_areas_ledger.md)
 scripts/aerial_compare.py  Model vs DVRPC 2025 orthophoto
 refs/                  Reference sources and observation notes
 scripts/build_site.sh  WASM + docs staging

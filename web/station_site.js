@@ -298,11 +298,11 @@ export function stationClears(x, z) {
 
 // ---- ground clipping -------------------------------------------------------
 /** Convex clip region in a frame: inside where every f(p) >= 0. */
-function region(F, fs, corners) {
+export function region(F, fs, corners) {
   const W = corners.map((p) => F.w(...p));
   return { F, fs, box: [Math.min(...W.map((p) => p[0])), Math.min(...W.map((p) => p[1])), Math.max(...W.map((p) => p[0])), Math.max(...W.map((p) => p[1]))] };
 }
-const rectRegion = (F, [a0, a1, b0, b1]) => region(F, [(p) => p[0] - a0, (p) => a1 - p[0], (p) => p[1] - b0, (p) => b1 - p[1]], [[a0, b0], [a1, b0], [a1, b1], [a0, b1]]);
+export const rectRegion = (F, [a0, a1, b0, b1]) => region(F, [(p) => p[0] - a0, (p) => a1 - p[0], (p) => p[1] - b0, (p) => b1 - p[1]], [[a0, b0], [a1, b0], [a1, b1], [a0, b1]]);
 
 const mixV = (a, b, t) => a.map((x, k) => x + (b[k] - x) * t);
 function split(poly, f) {
@@ -314,7 +314,7 @@ function split(poly, f) {
   }
   return [ins, out];
 }
-function subtract(poly, R) {
+export function subtract(poly, R) {
   const kept = [];
   let rest = poly;
   for (const f of R.fs) {
@@ -402,7 +402,7 @@ export function clipGround(ground, grid, detail) {
 // ---- geometry --------------------------------------------------------------
 
 /** Builder bound to one frame that writes into shared arrays. */
-function kit(B, F) {
+export function kit(B, F) {
   const use = (fn) => (...a) => { B.F = F; return B[fn](...a); };
   const k = { F, quad: use("quad"), hexa: use("hexa"), box: use("box"), post: use("post"), beam: use("beam"), cyl: use("cyl") };
   /** Prism over four plan corners with per-corner bottom and top heights. */
@@ -419,7 +419,7 @@ function kit(B, F) {
   return k;
 }
 
-const steps = (a, b, d) => { const n = Math.max(1, Math.ceil(Math.abs(b - a) / d)); return Array.from({ length: n + 1 }, (_, i) => lerp(a, b, i / n)); };
+export const steps = (a, b, d) => { const n = Math.max(1, Math.ceil(Math.abs(b - a) / d)); return Array.from({ length: n + 1 }, (_, i) => lerp(a, b, i / n)); };
 const mix2 = (a, b, t) => [lerp(a[0], b[0], t), lerp(a[1], b[1], t)];
 const len2 = (a, b) => Math.hypot(b[0] - a[0], b[1] - a[1]);
 

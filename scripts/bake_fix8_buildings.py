@@ -40,7 +40,7 @@ MAT = {
     "sedum": 33, "hvac": 34, "stained": 35, "louver": 36, "navy": 37, "pale": 39,
     "lime": 40, "granite": 41, "copper": 42, "recess": 43, "lightflat": 54,
     "fieldstone": 55, "hedge": 56, "grass": 57, "lamp": 60, "precast": 62,
-    "buff": 63,
+    "buff": 63, "tanstone": 64,
     "plaza": 9, "pavers": 52, "bluestone": 49, "brickpave": 21, "asphalt": 7,
     "yellow": 82, "ochre": 95, "blue": 86, "paint": 87, "iron": 88, "none": -1,
 }
@@ -78,6 +78,7 @@ class Terrain:
         self.T = json.loads((ROOT / "data/terrain.json").read_text())
         self.cache = {}
         self.pads = []
+        self.levels = [(Frame(*b["wing_frame"]), b["level"], b["ground"][0]) for b in buildings if b.get("level") and b.get("wing_frame")]
         for b in buildings:
             if b.get("ground") and PADS.search(b.get("name", "")):
                 g = Polygon([(p["x"], p["z"]) for p in b["footprint"]])
@@ -99,6 +100,14 @@ class Terrain:
         return h
 
     def __call__(self, x, z):
+        h = self.raw(x, z)
+        for F, (u0, v0, u1, v1, flat, fade), y in self.levels:
+            u, v = F.l(x, z)
+            t = max(0.0, min(1.0, (math.hypot(max(u0 - u, u - u1, 0), max(v0 - v, v - v1, 0)) - flat) / fade))
+            h += (y - h) * (1 - t * t * (3 - 2 * t))
+        return h
+
+    def raw(self, x, z):
         T = self.T
         fx, fz = (x - T["minX"]) / T["step"], (z - T["minZ"]) / T["step"]
         i, j = int(fx), int(fz)
@@ -781,6 +790,8 @@ def apply(C, spec, M):
     b["ground"] = [spec["base"], spec.get("skirt", 2.5)]
     fr = spec["frame"]
     b["wing_frame"] = [fr["ox"], fr["oz"], fr["deg"]]
+    if "level" in spec:
+        b["level"] = spec["level"]
     wings = []
     for w in M.wings:
         if w["frame"] != "main":
@@ -822,6 +833,8 @@ def main(argv):
         b = next(b for b in C["buildings"] if b["id"] == s["id"])
         b["footprint"] = s["footprint"] if s.get("keep_footprint") else M.F.ring(M.outline().exterior.coords)
         b["ground"] = [s["base"], s.get("skirt", 2.5)]
+        if "level" in s:
+            b["level"], b["wing_frame"] = s["level"], [s["frame"][k] for k in ("ox", "oz", "deg")]
     T = Terrain(C["buildings"])
     for s in specs:
         M = build(s, T, review)

@@ -597,15 +597,6 @@ pub fn emit_oreo(mut m: Mesh, cx: f32, cz: f32) {
     oreo_slab(mut m, f, back, 0.0, 1.9, 1.45, 0.0, 0.6, 0.4, 1.9, 0.0, 0.36, MAT_TRAVERTINE)
 }
 
-/// Flagpole in front of John Barry Hall.
-pub fn emit_flagpole(mut m: Mesh, x: f32, z: f32) {
-    let f = frame(x, z, 0.0, 0.0)
-    fcone(mut m, f, 0.0, 0.0, 0.12, 0.07, -2.0, 14.0, 6, MAT_METAL)
-    fcone(mut m, f, 0.0, 0.0, 0.6, 0.5, -2.0, 0.5, 8, MAT_LIME)
-    let w = face(0.1, 0.0, 0)
-    frect(mut m, f, w, 0.0, 3.0, 11.9, 13.8, 0.0, MAT_FLAG)
-}
-
 /// Fountain mapped as OSM way/443469131.
 pub fn emit_fountain(mut m: Mesh, x: f32, z: f32) {
     let f = frame(x, z, 0.0, 0.0)

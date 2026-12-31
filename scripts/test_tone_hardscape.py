@@ -170,6 +170,11 @@ def main():
             if i not in added:
                 fail(f"{zone} path {i} missing from tone_brick_added")
 
+    # The Riley Ellipse (Oreo) ring and its spurs, bricked by scripts/tone_areas/area_m.py.
+    for i in [575595865, *range(98000007, 98000015)]:
+        if i not in path_ids or i not in brick:
+            fail(f"Oreo path {i} missing from brick_paths")
+
     # Commons courtyard ribbons must NOT be force-bricked (concrete + brick inlay).
     commons_ids = [
         864840016, 864840017, 864840018, 864840019, 864840020, 864840021,

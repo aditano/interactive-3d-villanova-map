@@ -130,8 +130,8 @@ export function prepareTerrain(grid, buildings = []) {
 
 const GROUND = new Set([0, 6, 7, 8, 9, 10, 14, 21, 22, 23, 24, 25, 26, 27, 28, 29, 33, 44, 48, 49, 50, 51, 81]);
 export const MESH_STRIDE = 12;
-// Oreo, flagpole and fountain centres from geom.blood.
-const LANDMARKS = [[200.09, 17.0], [-47.6, -203.7], [61.8, -90.6]];
+// Oreo and fountain centres from geom.blood.
+const LANDMARKS = [[200.09, 17.0], [61.8, -90.6]];
 
 export function normalAt(grid, x, z) {
   const e = patchAt(grid, x, z) ? 3 : 8;

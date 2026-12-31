@@ -331,22 +331,6 @@ def build(M):
         # Exhaust stack on the north wing.
         nr = M.by_id["north"]["eave"]
         M.box(20.9, 8.3, 22.1, 9.7, nr - 0.1, nr + 1.2, "hvac")
-        # Walled flower bed on the south lawn.
-        a, b, c_, d = S["bed"]
-        cu = (a + c_) / 2
-        lo, hi = M.G(cu, b) + 0.45, M.G(cu, d) + 0.2
-        M.quad([(a, b, lo), (c_, b, lo), (c_, d, hi), (a, d, hi)], "wood", (cu, (b + d) / 2, lo - 5))
-        M.box(a - 0.35, b - 0.35, c_ + 0.35, b, lo - 2, lo + 0.1, W, L)
-        M.box(a - 0.35, d, c_ + 0.35, d + 0.35, lo - 2, hi + 0.1, W, L)
-        for e in (a - 0.35, c_):
-            for i in range(4):
-                p0, p1 = b + (d - b) * i / 4, b + (d - b) * (i + 1) / 4
-                M.box(e, p0, e + 0.35, p1, lo - 2, lo + (hi - lo) * (i + 1) / 4 + 0.1, W, L)
-        Y = lambda q: lo + (hi - lo) * (q - b) / (d - b) + 0.12
-        for i in range(9):
-            q = a + 0.7 + i * 1.65
-            p0, p1 = b + 1.0, d - 1.0
-            M.quad([(q, p0, Y(p0)), (q + 1.3, p0, Y(p0)), (q + 1.3, p1, Y(p1)), (q, p1, Y(p1))], 59, (q + 0.6, (b + d) / 2, lo - 5))
-            M.quad([(q, p0, Y(p0) - 0.2), (q + 1.3, p0, Y(p0) - 0.2), (q + 1.3, p0, Y(p0)), (q, p0, Y(p0))], "hedge", (q + 0.6, p1, lo))
+        # The flower bed and monument sign on the south lawn are built by scripts/tone_areas/area_l.py.
 
     return {"south.0": south, "south": end, "north": north, "pav": pav, "hall": hall_face, "after": after}

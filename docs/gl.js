@@ -2,9 +2,9 @@
  * WebGL2 renderer for the Textured 3D campus map.
  * Scene is drawn in linear HDR into the post chain in cinematic.js.
  */
-import { QUAD_VS, createPost, invert4, loadHdr, makeProgram } from "./cinematic.js?v=b64f73c-20261231022002";
-import { buildTerrainMesh, meshHeight, sampleTerrain } from "./terrain.js?v=b64f73c-20261231022002";
-import { ACTOR_STRIDE } from "./sim.js?v=b64f73c-20261231022002";
+import { QUAD_VS, createPost, invert4, loadHdr, makeProgram } from "./cinematic.js?v=767ce1b-20261231044003";
+import { buildTerrainMesh, meshHeight, sampleTerrain } from "./terrain.js?v=767ce1b-20261231044003";
+import { ACTOR_STRIDE } from "./sim.js?v=767ce1b-20261231044003";
 
 // Warm practicals (linear-ish blackbody tints) shared by every tier.
 const WARM = `
@@ -547,6 +547,27 @@ void main(){
       alb *= 1.0 - 0.45 * ink;
     }
     else if (m == 62) { d = det(4.0, uv, 6.0); alb = lin(vec3(0.72, 0.70, 0.66)) * (1.0 + d.z * 0.25); }
+    else if (m == 64) {
+      // Tan coursed ashlar of John Barry Hall: buff and ochre blocks in pale mortar.
+      d = det(0.0, uv, 4.0);
+      vec2 q = uv + (vec2(vn(uv * 3.0), vn(uv * 3.0 + 9.0)) - 0.5) * 0.05;
+      float row = floor(q.y / 0.26);
+      float wdt = 0.45 + 0.45 * h21(vec2(row, 5.0));
+      vec2 b = blocks(q + vec2(h21(vec2(row, 2.0)) * 7.0, 0.0), vec2(wdt, 0.26), 0.0, aa);
+      float mac = vn(uv * 0.6) - 0.5;
+      alb = lin(mix(vec3(0.60, 0.53, 0.43), vec3(0.76, 0.66, 0.51), clamp(b.x * 1.5 + 0.5 + mac * 0.5, 0.0, 1.0))) * (1.0 + d.z * 0.45 + b.x * 0.35);
+      alb = mix(alb, lin(vec3(0.74, 0.71, 0.64)), b.y * 0.65);
+      bump = d.xy; rough = 0.88;
+    }
+    else if (m == 65 || m == 66) {
+      // Monument sign: 65 pale cast stone, 66 navy letters. uv.y is height above
+      // the ground uplights, whose wash fades up the face.
+      d = det(4.0, uv, 3.0);
+      alb = m == 65 ? lin(vec3(0.84, 0.81, 0.74)) * (1.0 + d.z * 0.15) : lin(vec3(0.05, 0.11, 0.28));
+      rough = m == 65 ? 0.7 : 0.35;
+      float wash = exp(-max(uv.y - 0.3, 0.0) * 0.75) * (0.75 + 0.25 * cos(uv.x * 2.6));
+      emit = alb * K2700 * uNight * wash * 2.2;
+    }
     // Traffic hardware at Lancaster & Ithan.
     else if (m == 82) { alb = lin(vec3(0.93, 0.68, 0.10)); rough = 0.45; }
     else if (m == 83) { alb = lin(vec3(0.9, 0.1, 0.05)); emit = vec3(4.0, 0.25, 0.1); }
@@ -704,6 +725,9 @@ void main(){
   else if (m == 8.0 || m == 9.0 || m == 29.0 || m == 47.0 || (m >= 52.0 && m <= 54.0) || m == 62.0) alb = vec3(0.38, 0.36, 0.32);
   else if (m == 2.0 || m == 21.0 || m == 48.0) alb = vec3(0.28, 0.11, 0.07);
   else if (m == 63.0) alb = vec3(0.42, 0.32, 0.22);
+  else if (m == 64.0) alb = vec3(0.42, 0.32, 0.19);
+  else if (m == 65.0) alb = vec3(0.67, 0.62, 0.51);
+  else if (m == 66.0) alb = vec3(0.01, 0.02, 0.07);
   else if (m == 49.0) alb = vec3(0.15, 0.18, 0.21);
   else if (m == 50.0) alb = vec3(0.08, 0.05, 0.03);
   else if (m == 51.0 || m == 61.0) alb = vec3(0.7);
@@ -738,6 +762,7 @@ void main(){
   float lit = w * step(lr, litShare(vRes, vEx.w, 0.5));
   if (m == 12.0 || m == 35.0) lit = 0.6;
   if (m == 60.0) lit = 4.0;
+  if (m == 65.0) lit = 1.2;
   c += K2700 * lit * uNight * 0.8;
   if (m >= 90.0 && m <= 94.0) { vec4 l = signalLens(m, vUv, vEx.z); c += l.rgb * l.a * 1.5; }
   float sel = step(0.5, uSel) * step(abs(vEx.y - uSel), 0.5);
@@ -1603,7 +1628,7 @@ export function createRenderer(canvas, options = {}) {
       if (canvas.width !== width || canvas.height !== height) { canvas.width = width; canvas.height = height; }
     },
     async loadTextures(base) {
-      const imgs = await Promise.all([...DET, "ground"].map((n) => loadImage(`${base}${n}.jpg?v=b64f73c-20261231022002`).catch(() => null)));
+      const imgs = await Promise.all([...DET, "ground"].map((n) => loadImage(`${base}${n}.jpg?v=767ce1b-20261231044003`).catch(() => null)));
       gl.bindTexture(gl.TEXTURE_2D_ARRAY, detTex);
       DET.forEach((_, i) => { if (imgs[i]) gl.texSubImage3D(gl.TEXTURE_2D_ARRAY, 0, 0, 0, i, 512, 512, 1, gl.RGBA, gl.UNSIGNED_BYTE, imgs[i]); });
       gl.generateMipmap(gl.TEXTURE_2D_ARRAY);
@@ -1617,7 +1642,7 @@ export function createRenderer(canvas, options = {}) {
     },
     async loadSkies(base) {
       await Promise.all(["dawn", "day", "golden", "dusk", "night"].map(async (n) => {
-        try { skies[n] = prepareSky(gl, await loadHdr(`${base}${n}_1k.hdr?v=b64f73c-20261231022002`), n === "golden" || n === "dawn" || n === "dusk"); } catch (err) { console.warn("HDRI", n, err); }
+        try { skies[n] = prepareSky(gl, await loadHdr(`${base}${n}_1k.hdr?v=767ce1b-20261231044003`), n === "golden" || n === "dawn" || n === "dusk"); } catch (err) { console.warn("HDRI", n, err); }
       }));
     },
     setTerrain(g) {

@@ -1,0 +1,35 @@
+{
+ "slug": "john_barry",
+ "id": 26314863,
+ "name": "John Barry Hall",
+ "frame": {"ox": -57.0, "oz": -220.0, "deg": -30.3},
+ "base": -2.2,
+ "level": [-30.0, -30.0, 22.0, 13.0, 4.0, 12.0],
+ "lidar": {"source": "USGS 3DEP lidar (USGS_LPC_DE_DelawareValley_HD_2015), flown 2015-04-15", "abs_minus_model": 142.0, "ground": 139.8, "eave": 148.6, "ridge": 151.9, "core": 148.1, "entry_top": 150.7, "stack_top": 155.0},
+ "height": 12.1,
+ "family": "stone",
+ "styles": {
+  "win": {"wall": "tanstone", "frame": "white", "trim": "lime", "reveal": "lime", "depth": 0.22, "lift": 0.0, "mull": 3, "trans": 0, "sill": 0.12, "bar": 0.12, "sash": 0.09},
+  "lancet": {"like": "win", "wall": "lime", "mull": 0, "trans": 1, "head": 0.45, "sill": 0.0, "bar": 0.07, "depth": 0.2},
+  "door": {"like": "win", "wall": "lime", "glass": "white", "frame": "pale", "mull": 1, "trans": 0, "head": 0.4, "sill": 0.0, "depth": 0.3, "bar": 0.06},
+  "sdoor": {"like": "win", "glass": "recess", "frame": "panel", "mull": 1, "sill": 0.0, "lintel": 0.3}
+ },
+ "defaults": {"roof": "none", "wall": "tanstone", "style": "barry", "floor": 0.0, "eave_abs": 148.6, "ridge_abs": 151.9},
+ "wings": [
+  {"id": "front", "rect": [-28.8, -11.5, 27.0, -1.7], "axis": "u"},
+  {"id": "west", "rect": [-22.3, -1.7, -12.6, 12.3], "axis": "v"},
+  {"id": "east", "rect": [10.8, -1.7, 20.4, 12.3], "axis": "v"},
+  {"id": "core", "rect": [-12.6, -1.7, 10.8, 12.0], "axis": "u", "eave_abs": 148.1, "ridge_abs": 148.1},
+  {"id": "entry_w", "rect": [-12.7, -13.0, -7.5, -11.5], "axis": "v", "eave_abs": 149.0, "ridge_abs": 150.9},
+  {"id": "entry_e", "rect": [6.1, -13.0, 11.3, -11.5], "axis": "v", "eave_abs": 149.0, "ridge_abs": 150.9}
+ ],
+ "scale_figures": [[-8.0, -16.0], [12.5, -14.0], [-31.0, -6.0]],
+ "top": [-52, -214, 38],
+ "views": {
+  "front": {"eye": [-0.7, -72, 9.0], "at": [-0.7, -11, 5.5], "fov": 0.75},
+  "rear": {"eye": [-30, 42, 16.0], "at": [-1, 4, 6.0], "fov": 0.95},
+  "walkup": {"eye": [-0.7, -36, "g"], "at": [-0.7, -12, 4.5], "fov": 1.0},
+  "closeup": {"eye": [-4.5, -25, "g"], "at": [-10.1, -13, 5.2], "fov": 1.0}
+ },
+ "record_sources": ["USGS 3DEP lidar 2015-04-15 (footprint, eave 148.6 m, ridge 151.9 m, core 148.1 m)", "DVRPC 2025 orthophoto", "https://villanovan.com/25762/news/villanova-celebrates-admitted-students-day/", "https://www.hrcg.com/projects/villanova-university-campus-landscape-transformation-phase-4/", "Tone area G rebuild: docs/refs/tone_areas_ledger.md"]
+}
