@@ -384,9 +384,23 @@ void main(){
       alb = lin(vec3(0.58, 0.57, 0.55)) * (1.0 + b.x * 0.5 + d.z * 0.5) * (1.0 - 0.4 * b.y);
       bump = d.xy; wetK = 0.6;
     } else if (m == 21) {
+      // Herringbone brick pavers for main-campus walks (MAT_BRICKPATH).
+      // Same pattern as m==48; slightly warmer mortar so ribbons read as brick, not asphalt.
       vec3 d = det(1.0, wuv, 3.0);
-      alb = lin(vec3(0.56, 0.39, 0.33)) * (1.0 + d.z * 0.5 + (macro - 0.5) * 0.25);
-      bump = d.xy; bs = 0.8; wetK = 0.8;
+      vec2 p = mat2(0.7071, 0.7071, -0.7071, 0.7071) * uv / 0.16;
+      vec2 c = floor(p);
+      float k = mod(c.x + c.y, 4.0);
+      vec2 o = k < 2.0 ? vec2(k, 0.0) : vec2(0.0, k - 2.0);
+      vec2 sz = k < 2.0 ? vec2(2.0, 1.0) : vec2(1.0, 2.0);
+      vec2 f = (fract(p) + o) / sz, e = min(f, 1.0 - f) * sz * 0.16;
+      float fade = 1.0 - smoothstep(0.03, 0.14, aa);
+      float r = h21(c - o) - 0.5;
+      alb = lin(vec3(0.52, 0.30, 0.26)) * (1.0 + r * 0.45 * fade + d.z * 0.35 + (macro - 0.5) * 0.2);
+      alb *= 1.0 - 0.35 * line(min(e.x, e.y), 0.006, aa) * fade;
+      // Pale soldier-course edge: outer ~18 cm of a typical ~1.1 m half-width ribbon.
+      float side = smoothstep(0.88, 1.02, abs(uv.x));
+      alb = mix(alb, lin(vec3(0.62, 0.60, 0.56)), side * 0.9 * fade);
+      bump = d.xy; bs = 0.65; wetK = 0.8;
     } else if (m == 22) {
       vec3 d = det(5.0, wuv, 3.0);
       alb = lin(vec3(0.45, 0.42, 0.39)) * (1.0 + d.z * 0.9);
