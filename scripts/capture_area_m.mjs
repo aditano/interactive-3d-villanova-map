@@ -46,8 +46,8 @@ await shot(page, P(`area_m_${tag}_aerial_core`));
 await pose(220, 40, Math.atan2(-80, -40), 0.72, 280);
 await shot(page, P(`area_m_${tag}_aerial_oblique`));
 
-// Street level near Oreo ring (~270, -20).
-await freeLook([255, 5], 1.7, [280, -25], 0.4, 52);
+// Street level on the west side of the Oreo ring (cx≈199, cz≈−20).
+await freeLook([172, 0], 1.75, [210, -30], 0.2, 55);
 await shot(page, P(`area_m_${tag}_oreo_street`));
 
 // Church plaza / Tolentine brick loops from street height.
