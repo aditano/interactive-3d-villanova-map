@@ -326,7 +326,7 @@ simLogic();
 function siteLogic() {
   const load = (n) => JSON.parse(fs.readFileSync(new URL(`../data/${n}`, import.meta.url), "utf8"));
   const campus = load("campus.min.json"), props = load("props.json"), sites = load("sites.json");
-  const grid = gradeSites(prepareTerrain(load("terrain.json"), campus.buildings), campus.buildings);
+  const grid = gradeSites(prepareTerrain(load("terrain.json"), campus.buildings), campus.buildings, sites);
   const heightAt = (x, z) => sampleTerrain(grid, x, z);
   const levels = createSiteLevels(grid, campus.buildings);
 

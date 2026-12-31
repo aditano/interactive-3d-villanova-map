@@ -88,7 +88,7 @@ def build(cx):
     # ---- paving
     G.paint(CONCRETE, band(west, 2.2).difference(cx.roads_geom(zone)))
     G.paint(CONCRETE, unary_union([brick.buffer(0.45, quad_segs=3), plaza.buffer(0.5, join_style=2)]).difference(bld))
-    G.paint(BLUESTONE, unary_union([brick.buffer(0.15, join_style=2), terrace, plaza]))
+    G.paint(BLUESTONE, unary_union([brick.buffer(0.15, join_style=2), terrace, plaza]).difference(bed))
     G.paint(BRICK, unary_union([brick, terrace.buffer(-0.2, join_style=2), plaza.buffer(-0.2, join_style=2)]).difference(bed))
     inner = R(AX - 3.6, 21.4, AX + 3.6, 28.2)
     grid = unary_union([R(AX - 5.4, 21.2, AX + 5.4, 21.4), R(AX - 5.4, 28.2, AX + 5.4, 28.4),

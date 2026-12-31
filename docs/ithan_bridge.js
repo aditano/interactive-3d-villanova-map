@@ -7,8 +7,8 @@
  * Rail frame: t along the tracks toward the SE, o toward the SW.
  * Road frame: u along the road toward the NE, s across it toward the SE.
  */
-import { addTerrainPatch, meshHeight, normalAt } from "./terrain.js";
-import { kit, rectRegion, steps, subtract } from "./station_site.js";
+import { addTerrainPatch, meshHeight, normalAt } from "./terrain.js?v=767ce1b-20261231044003";
+import { kit, rectRegion, steps, subtract } from "./station_site.js?v=767ce1b-20261231044003";
 
 const M = {
   concrete: 4, roof: 13, glass: 12, metal: 13, wood: 19, rail: 22, iron: 32,
@@ -69,10 +69,10 @@ function roadProfile(L, base) {
 function bedProfile(L, base) {
   const { K, F, sw, ne, railY, tEnd } = L;
   const at = (t) => meshHeight(base, ...F.w(t, (sw(t) + ne(t)) / 2));
-  const a = at(K.t0), b = at(tEnd);
+  const a = at(K.t0 + 10), b = at(tEnd - 10);
   return (t) => {
-    if (t < -50) return lerp(railY(-50), a, smooth((-50 - t) / (-50 - K.t0)));
-    if (t > 80) return lerp(railY(80), b, smooth((t - 80) / (tEnd - 80)));
+    if (t < -40) return lerp(railY(-40), a, smooth((-40 - t) / (-50 - K.t0)));
+    if (t > 70) return lerp(railY(70), b, smooth((t - 70) / (tEnd - 80)));
     return railY(t);
   };
 }
@@ -86,7 +86,7 @@ function grade(L, x, z, h) {
   let g = h;
 
   // Embankment under the tracks, wider beneath the platforms.
-  const reach = smooth((t - K.t0) / 15) * (1 - smooth((t - L.tEnd + 15) / 15));
+  const reach = smooth((t - K.t0) / 12) * (1 - smooth((t - L.tEnd + 12) / 12));
   const station = smooth((t - p0 + 4) / 6) * (1 - smooth((t - p1) / 8));
   const crest = lerp(2.4, GAP + WIDE - 1.2, station);
   // Sink the terrain beneath the solid bed so it cannot show through.
@@ -103,13 +103,11 @@ function grade(L, x, z, h) {
   if (s < 0) {
     // Hold the embankment up behind each wing wall.
     const run = clamp(out - EDGE, 0, WING[0]), face = 0.4 + (WING[1] - 0.4) * (run / WING[0]);
-    const crestY = lerp(bed(t), h, run / WING[0]);
     const hold = (1 - smooth((out - EDGE - WING[0]) / 6)) * (1 - smooth((behind - 14) / 10)) * smooth((out - EDGE + 1) / 1);
     if (hold > 0) {
-      const back = smooth((behind - face - 0.2) / 1.2);
-      const y = lerp(road(u), Math.max(crestY, road(u)), back);
-      g = lerp(g, y, hold);
-      w *= 1 - hold;
+      const back = smooth((behind - face - 0.3) / 1.0);
+      const y = lerp(road(u), Math.max(lerp(bed(t), h, run / WING[0]), road(u)), back);
+      return lerp(lerp(g, road(u), w * ends), y, hold * ends);
     }
   } else {
     // Keep the ground low around both stairs up to the platform ends.

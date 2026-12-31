@@ -199,6 +199,7 @@ def check_g():
     check(fp.area < 0.9 * fp.minimum_rotated_rectangle.area and len(fp.exterior.coords) > 12, "G: stepped footprint with projecting entrances")
     plaza = poly(pairs(INFO["g"]["plaza"]))
     check(site.at(plaza.centroid.coords[0]) in (PAVERS, BLUESTONE) and site.of(PAVERS).intersection(plaza).area > 40, "G: V plaza in front of the hall")
+    check(site.at(F.w(area_g.AX, 14)) == BED, "G: the planted bed shows inside the terrace")
     brick = site.of(BRICK).buffer(0.4)
     chem = poly(xy(BLD[574627789]["footprint"]))
     check(any(p.distance(plaza) < 1 and p.distance(chem) < 2 for p in parts(brick)), "G: brick runs unbroken from the plaza to Chemical Engineering")
