@@ -1,8 +1,9 @@
 /** Review-reshoot cameras for Tone PR #17 follow-up.
  *
- * Prefer __vuCameraPose over look(): targeting world origin (0,0) or steep
- * look()-derived pitches can flip the WebGL view (sky at bottom). Poses below
- * were binary-searched for upright sky-at-top frames that show the intended subject.
+ * Bartley plaza walkup uses __vuFreeCamera (absolute eye/target, FOV in radians).
+ * CameraPose clamps distance ≥16 m / pitch ≥0.12 and always targets y=0; setting
+ * __vuFov to degrees-as-radians (e.g. 40) also breaks close facade framing.
+ * Church / aerial shots keep CameraPose (longer range, upright).
  */
 import { launch, open, shot, OUT } from "./capture_lib.mjs";
 import fs from "node:fs";
@@ -14,39 +15,81 @@ const browser = await launch();
 const page = await open(browser, { w: 1280, h: 720, quality: "full" });
 const P = (n) => path.join(OUT, `${n}.png`);
 
-async function pose(tx, tz, yaw, pitch, dist, fov = 40) {
+async function pose(tx, tz, yaw, pitch, dist, fovDeg = 40) {
   await page.evaluate(
-    ([tx, tz, yaw, pitch, dist, fov]) => {
-      window.__vuFov = fov;
+    ([tx, tz, yaw, pitch, dist, fovDeg]) => {
+      window.__vuFreeCamera = null;
+      // Blood orbit path uses areaLens FOV when __vuFov is 0/falsy; don't pass degrees.
+      window.__vuFov = 0;
       window.__vuCameraPose(tx, tz, yaw, pitch, dist);
     },
-    [tx, tz, yaw, pitch, dist, fov],
+    [tx, tz, yaw, pitch, dist, fovDeg],
   );
 }
 
-// --- Church: default SE 3/4 (avoid target 0,0 — flips the view) ---
-await pose(15, 5, Math.atan2(25, 50), 0.28, 65, 40);
+/** Absolute eye/target; FOV in radians. Heights are metres above terrain. */
+async function freeLook(eyeXZ, eyeH, atXZ, atH, fovDeg = 42) {
+  await page.evaluate(
+    ([eyeXZ, eyeH, atXZ, atH, fovDeg]) => {
+      const hE = window.__vuHeightAt(eyeXZ[0], eyeXZ[1]);
+      const hT = window.__vuHeightAt(atXZ[0], atXZ[1]);
+      const eye = [eyeXZ[0], hE + eyeH, eyeXZ[1]];
+      const at = [atXZ[0], hT + atH, atXZ[1]];
+      window.__vuFreeCamera = [eye, at, (fovDeg * Math.PI) / 180];
+    },
+    [eyeXZ, eyeH, atXZ, atH, fovDeg],
+  );
+}
+
+// --- Church: default SE 3/4 ---
+await pose(15, 5, Math.atan2(25, 50), 0.28, 65);
 await shot(page, P(`tone_${tag}_church_se34`));
 
 // --- Joint ~30 m up: church SE / tombstone field meeting ---
-await pose(42, 26, Math.atan2(40, 35), 0.48, 42, 38);
+await pose(42, 26, Math.atan2(40, 35), 0.48, 42);
 await shot(page, P(`tone_${tag}_church_cem_joint`));
 
-// --- Closer wall / hedge readout along cemetery west edge ---
-await pose(40, 30, Math.atan2(12, 22), 0.22, 28, 40);
+// --- Closer fence readout along cemetery west edge (eye-height along walk) ---
+await freeLook([36.5, 34.0], 1.7, [48.0, 24.0], 1.1, 40);
 await shot(page, P(`tone_${tag}_church_cem_wall`));
 
-// --- Bartley matched walkup (Villanovan 2025 head-on, closer) ---
+// --- Bartley matched walkup (Villanovan 2025: on plaza, facing door) ---
 const dx = 409.23, dz = 142.12;
-const out = [-0.815, -0.58];
-const yawB = Math.atan2(out[0], out[1]);
-const distB = Math.hypot(out[0] * 16, out[1] * 16);
-await pose(dx, dz, yawB, 0.12, distB, 40);
+const out = [-0.799, -0.601]; // matches bake bartley_frame out
+const eyeDist = 13.0;
+await freeLook(
+  [dx + out[0] * eyeDist, dz + out[1] * eyeDist],
+  1.7,
+  [dx, dz],
+  3.4,
+  42,
+);
 await shot(page, P(`tone_${tag}_bartley_walkup`));
 
-// Slightly off-axis so cheek walls + full stair width read
-await pose(dx, dz, yawB + 0.05, 0.06, distB * 1.05, 40);
+// Slightly off-axis so cheek walls + stair width read
+await freeLook(
+  [dx + out[0] * 12.5 + 3.0, dz + out[1] * 12.5 + 2.0],
+  1.75,
+  [dx, dz],
+  3.1,
+  42,
+);
 await shot(page, P(`tone_${tag}_bartley_walkup_oblique`));
+
+// Visibility check from ~25 m
+await freeLook(
+  [dx + out[0] * 25, dz + out[1] * 25],
+  1.7,
+  [dx, dz],
+  2.8,
+  40,
+);
+await shot(page, P(`tone_${tag}_bartley_walkup_25m`));
+
+// Clear free camera before aerials
+await page.evaluate(() => {
+  window.__vuFreeCamera = null;
+});
 
 // --- Closer aerials: main quad / church walks + Commons ---
 await page.evaluate(() => {

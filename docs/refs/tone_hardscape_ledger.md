@@ -20,7 +20,9 @@ Coordinates are campus metres (+x east, +z south). Prefer newest dated sources; 
 | Finding | Location | Change | Source |
 |---|---|---|---|
 | Facade read as gray rubble | Bartley shell walls | `wall_mat_for` → `MAT_STUCCO` (cream) for “Bartley Hall” | Villanovan 2025 |
-| Missing / narrow steep stairs | door ~ (409.2, 142.1), out (−0.815, −0.580) | Additive shell: 3 upper + 1.35 m landing + 7 lower; rise 0.145 / run 0.42; **~14.4 m wide**; 4 iron rail lanes; fieldstone cheek planters | Villanovan 2025 (+ Wikimedia for tread count) |
+| Hard fold kinks on curved SW facade | OSM footprint edges near door | Densify SW curve (~1.6 m segs + slight outward bow); backup in `tone_bartley_footprint` | Villanovan 2025 |
+| Missing / narrow steep stairs | door ~ (409.2, 142.1), out (−0.815, −0.580) | Additive shell: 3 upper + landing + 7 lower; rise 0.165 / run 0.40; **~14.8 m wide**; 4 iron rail lanes; fieldstone cheek planters | Villanovan 2025 (+ Wikimedia for tread count) |
+| Plain extrusion entry | central bay | Projecting arched frame + glass doors/mullions, columned glass flanks, gold cross, fieldstone water table | Villanovan 2025 |
 | Brick approach plaza | oval ~14 m out from door | `brickpad` ellipse with island + concrete edging; approach path `705834185` trimmed to stair foot | DVRPC 2025 |
 | SE approach walks were concrete | `tone_brick_zones.bartley` | Moved into `brick_paths` | DVRPC 2025 |
 
@@ -32,12 +34,13 @@ Coordinates are campus metres (+x east, +z south). Prefer newest dated sources; 
 |---|---|---|---|
 | Undefined SE foundation band | church SE buffer ∩ box (5,−5)–(42,28) | Mulch foundation bed (not brick apron into cemetery) | sacred-spaces + DVRPC 2025 |
 | Brick plaza + island | (35, −18) | Keep / add `island` only; existing brick plaza paths remain | DVRPC 2025 |
-| Cemetery west edge | LineString (34.8,38.1)→(55.3,16.2) | Concrete curb pad + **raised ~1.15 m fieldstone retaining wall** + lime hedge volume + iron posts (shell id 0) | sacred-spaces |
+| Tall cream “retaining wall” (wrong) | west edge shell | **Removed.** Prior bake used raised STONE + `MAT_LIME` (cream) volumes that read as a concrete barrier | findagrave + sacred-spaces walk |
+| Cemetery west edge | LineString (34.8,38.1)→(55.3,16.2) | Low gray fieldstone curb (~0.22 m) + **black iron picket fence** (posts ~2.5 m, pickets ~0.14 m, rails) + green hedge volume (mat **56**, not LIME) | findagrave + sacred-spaces |
 | Long E–W walk still concrete | path `23547160` | Added to `brick_paths` | DVRPC 2025 |
 
-**Do not** pave the grass strip between plaza and graves with brick.
+**Do not** pave the grass strip between plaza and graves with brick. **Do not** invent a tall wall without a 2023+ confirming photo.
 
-**UNVERIFIED:** Exact fence post count/style; hedge species.
+**UNVERIFIED:** Exact fence post count/finial style; hedge species.
 
 ## Main-campus brick walks
 
@@ -52,10 +55,12 @@ DVRPC 2025 shows red brick on large stretches of the academic core. Allow-list o
 
 ## Review pairs (PR #17 follow-up)
 
-Cameras in `scripts/capture_tone_review.mjs` (CameraPose; avoid look-at origin which can flip the view).
+Cameras in `scripts/capture_tone_review.mjs`:
+- Church / aerials: `CameraPose` (longer range).
+- Cemetery fence + Bartley walkup: `__vuFreeCamera` with FOV in **radians** and heights above `__vuHeightAt` (plaza framing matching Villanovan 2025). Do not pass degree values into `__vuFov` on close shots.
 
-Before: `/opt/cursor/artifacts/tone_before_review/` · After: `/opt/cursor/artifacts/final/` · Pairs: `/opt/cursor/artifacts/final/tone_pair_*.jpg`
+Before: `/opt/cursor/artifacts/tone_before_review/` · After: `/opt/cursor/artifacts/final/` · Pairs: `/opt/cursor/artifacts/tone_pair_*.jpg`
 
-- Church SE 3/4 + joint + wall — before vs after vs sacred-spaces / DVRPC crop
-- Bartley walkup — before vs after vs Villanovan 2025
-- Aerial quad / church walk / Commons — before vs after (Commons stays concrete)
+- Church SE joint + fence walkalong — before vs after vs findagrave / sacred-spaces
+- Bartley plaza walkup (+ 25 m check) — before vs after vs Villanovan 2025
+- Aerial quad / Commons — before vs after (Commons stays concrete)

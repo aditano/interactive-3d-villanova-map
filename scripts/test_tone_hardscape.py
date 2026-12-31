@@ -58,14 +58,31 @@ def main():
     if "Church southeast foundation bed" not in names:
         fail("missing church SE mulch bed")
     if "cemetery west" not in names.lower():
-        fail("missing cemetery west curb/retaining")
+        fail("missing cemetery west curb/hedge")
 
-    # Raised retaining wall + hedge shell (site id 0) must be present and chunky.
+    # Iron picket fence + hedge shell (site id 0) — pickets make many faces.
     cem_shells = [s for s in C.get("shells", []) if s.get("_fix") == TAG and s.get("id") == 0]
     if len(cem_shells) != 1:
         fail(f"expected 1 church–cemetery tone shell, got {len(cem_shells)}")
-    if len(cem_shells[0].get("faces") or []) < 13 * 8:
-        fail(f"cemetery retaining/hedge shell too small: {len(cem_shells[0]['faces'])//13} faces")
+    cem_faces = cem_shells[0].get("faces") or []
+    if len(cem_faces) < 13 * 40:
+        fail(f"cemetery picket/hedge shell too small: {len(cem_faces)//13} faces")
+    # Must be black iron pickets, not a tall cream/stone slab wall.
+    mats = {cem_faces[i + 12] for i in range(0, len(cem_faces), 13)}
+    if 88 not in mats:  # IRON
+        fail(f"cemetery shell missing IRON pickets, mats={sorted(mats)}")
+    if 56 not in mats:  # HEDGE green
+        fail(f"cemetery shell missing HEDGE green volume, mats={sorted(mats)}")
+    # No cream-slab look: reject tall STUCCO/LIME wall volumes as the joint.
+    if 3 in mats or 40 in mats:
+        fail(f"cemetery shell must not use STUCCO/LIME slab mats, mats={sorted(mats)}")
+
+    # Bartley SW facade densified (smoother curve).
+    bartley = next(x for x in C["buildings"] if x["id"] == BARTLEY_ID)
+    if len(bartley.get("footprint") or []) < 35:
+        fail(f"Bartley footprint not densified: {len(bartley.get('footprint') or [])} pts")
+    if not C.get("tone_bartley_footprint"):
+        fail("missing tone_bartley_footprint backup")
 
     brick = set(C.get("brick_paths") or [])
     path_ids = {p["id"] for p in C["paths"]}

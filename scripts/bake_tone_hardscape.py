@@ -26,6 +26,9 @@ TAG = "tone_hardscape"
 
 # Material codes matching bake_fix8_aerial / geom.blood
 CONCRETE, METAL, PANEL, IRON, LIME = 4, 13, 32, 88, 40
+STONE, STUCCO, GLASS, TRIM, GOLD = 1, 3, 12, 15, 18
+# Leaf hedge volume (web/gl.js mats 56–59). MAT_LIME (40) is cream — do NOT use for hedges.
+HEDGE = 56
 BRICKPATH_MAT = 21  # unused in shell faces; surfaces use kind=brickpad
 
 BARTLEY_ID = 23529504
@@ -159,22 +162,74 @@ def bartley_frame(C):
     return ox, oz, ux, uz, nx, nz, b
 
 
+def densify_bartley_curve(C):
+    """Subdivide the concave SW facade so extrusion no longer shows hard fold kinks.
+
+    Villanovan 2025 + aerials show a smooth curve across the entrance bay; OSM
+    approximates it with ~10 m straight edges that read as folded planes.
+    Idempotent via `tone_bartley_footprint` backup of the pre-densify ring.
+    """
+    b = next(x for x in C["buildings"] if x["id"] == BARTLEY_ID)
+    door = (409.2, 142.1)
+    # Restore prior densify before re-applying.
+    backup = C.get("tone_bartley_footprint")
+    if backup:
+        b["footprint"] = [dict(p) for p in backup]
+    else:
+        C["tone_bartley_footprint"] = [dict(p) for p in b["footprint"]]
+    ring = xy(b["footprint"])
+    if len(ring) < 4:
+        return 0
+    # Drop closing duplicate.
+    if ring[0] == ring[-1]:
+        ring = ring[:-1]
+    out = []
+    added = 0
+    for i in range(len(ring)):
+        a = ring[i]
+        c = ring[(i + 1) % len(ring)]
+        mid = ((a[0] + c[0]) * 0.5, (a[1] + c[1]) * 0.5)
+        L = math.hypot(c[0] - a[0], c[1] - a[1])
+        d = math.hypot(mid[0] - door[0], mid[1] - door[1])
+        out.append(a)
+        # Densify only the front curve near the entrance (not rear courtyard jogs).
+        if d < 32.0 and L > 1.4:
+            n = max(2, int(math.ceil(L / 0.85)))
+            for k in range(1, n):
+                t = k / n
+                # Outward bow so subdivided segments follow a smooth arc, not a polyline.
+                bow = 0.28 * math.sin(math.pi * t)
+                px, pz = unit(c[0] - a[0], c[1] - a[1])
+                px, pz = pz, -px  # perpendicular
+                cen = (b["cx"], b["cz"])
+                mx, mz = a[0] + (c[0] - a[0]) * t, a[1] + (c[1] - a[1]) * t
+                if (mx + px - cen[0]) ** 2 + (mz + pz - cen[1]) ** 2 < (mx - px - cen[0]) ** 2 + (mz - pz - cen[1]) ** 2:
+                    px, pz = -px, -pz
+                out.append((mx + px * bow, mz + pz * bow))
+                added += 1
+    out.append(out[0])
+    b["footprint"] = pts(out, close=True)
+    b["_tone_curve"] = "bartley_sw_densify"
+    return added
+
+
 def emit_bartley_stairs(C, shells):
     ox, oz, ux, uz, nx, nz, b = bartley_frame(C)
     S = Shell()
-    # y above building base; door sill ~1.65 m (7*0.165 + landing + 3*0.165).
     # Villanovan 2025 walkup: wide shallow flight spanning the entrance bay,
     # fieldstone cheek walls, four rail lanes, brick plaza in front.
+    # Rise kept readable from ~25 m eye-height (slightly prouder than prior bake).
     lower_n, upper_n = 7, 3
-    rise, run = 0.145, 0.42  # shallower than a typical stair
+    rise, run = 0.165, 0.40
     lower_h = lower_n * rise
     upper_h = upper_n * rise
-    land = 1.35
-    half_w = 7.2  # ~14.4 m wide — full central bay, not a narrow run
+    land = 1.2
+    half_w = 7.4  # ~14.8 m wide — full central bay
     y0 = 0.04
     y_land = y0 + lower_h
     y_door = y_land + upper_h
-    STONE = 1  # MAT_STONE — fieldstone cheeks match the base, not cream walls
+    h_bldg = float(b.get("height") or 16.0)
+    base_h = 1.35  # fieldstone water table
 
     def W(x, z):
         return (ox + ux * x + nx * z, oz + uz * x + nz * z)
@@ -185,17 +240,17 @@ def emit_bartley_stairs(C, shells):
         # Outer riser (at o1) faces the approach so each tread reads when looking at the door.
         y_prev = max(y0 - 0.05, y_top - rise)
         S.face([(d[0], y_prev, d[1]), (c[0], y_prev, c[1]), (c[0], y_top, c[1]), (d[0], y_top, d[1])], mat, (nx, 0, nz))
-        # cheeks
+        # Side cheeks of each tread
         for s, sgn in ((s0, -1), (s1, 1)):
             p0 = W(s, o0); p1 = W(s, o1)
             S.face([(p0[0], y0 - 0.05, p0[1]), (p1[0], y0 - 0.05, p1[1]), (p1[0], y_top, p1[1]), (p0[0], y_top, p0[1])],
                    mat, (sgn * ux, 0, sgn * uz))
 
     # Door sill slab just outside the wall.
-    sill = 0.28
+    sill = 0.35
     step_slab(-half_w * 0.92, half_w * 0.92, y_door, 0.0, sill)
 
-    # Upper flight: 3 risers door→landing → 2 intermediate treads (landing is the 3rd level).
+    # Upper flight: 3 risers door→landing → 2 intermediate treads.
     for i in range(upper_n - 1):
         top = y_door - (i + 1) * rise
         o0 = sill + i * run
@@ -207,38 +262,125 @@ def emit_bartley_stairs(C, shells):
     land1 = land0 + land
     step_slab(-half_w, half_w, y_land, land0, land1)
 
-    # Lower flight: 7 risers landing→grade → 7 treads below the landing.
+    # Lower flight: 7 risers landing→grade.
     for i in range(lower_n):
         top = y_land - (i + 1) * rise
         o0 = land1 + i * run
         o1 = land1 + (i + 1) * run
         if top <= y0 + 1e-6:
-            top = y0 + 0.04
+            top = y0 + 0.05
         step_slab(-half_w, half_w, top, o0, o1)
 
     o_end = land1 + lower_n * run
 
     # Four handrail lanes (Villanovan 2025: side rails + two centre pairs).
-    rail_s = [-half_w + 0.25, -half_w * 0.28, half_w * 0.28, half_w - 0.25]
+    rail_s = [-half_w + 0.3, -half_w * 0.28, half_w * 0.28, half_w - 0.3]
     for s in rail_s:
         o_start = 0.12
         for o in (o_start, (land0 + land1) * 0.5, o_end - 0.12):
             p = W(s, o)
             S.face([(p[0] - 0.03, y0, p[1] - 0.03), (p[0] + 0.03, y0, p[1] - 0.03),
-                    (p[0] + 0.03, y_door + 0.92, p[1] + 0.03), (p[0] - 0.03, y_door + 0.92, p[1] + 0.03)], IRON, (nx, 0, nz))
-        a = W(s, o_start); b = W(s, o_end)
-        yh = y_door + 0.88
-        S.face([(a[0], yh, a[1]), (b[0], yh, b[1]), (b[0], yh + 0.04, b[1]), (a[0], yh + 0.04, a[1])], IRON, (0, 1, 0))
-        ym = y_door + 0.42
-        S.face([(a[0], ym, a[1]), (b[0], ym, b[1]), (b[0], ym + 0.03, b[1]), (a[0], ym + 0.03, a[1])], IRON, (0, 1, 0))
+                    (p[0] + 0.03, y_door + 0.95, p[1] + 0.03), (p[0] - 0.03, y_door + 0.95, p[1] + 0.03)], IRON, (nx, 0, nz))
+        a = W(s, o_start); bpt = W(s, o_end)
+        yh = y_door + 0.90
+        S.face([(a[0], yh, a[1]), (bpt[0], yh, bpt[1]), (bpt[0], yh + 0.04, bpt[1]), (a[0], yh + 0.04, a[1])], IRON, (0, 1, 0))
+        ym = y_door + 0.45
+        S.face([(a[0], ym, a[1]), (bpt[0], ym, bpt[1]), (bpt[0], ym + 0.03, bpt[1]), (a[0], ym + 0.03, a[1])], IRON, (0, 1, 0))
 
-    # Fieldstone cheek / planter walls on both sides (matches Villanovan 2025 base).
-    cheek_h = y_land * 0.7
-    for s0, s1 in ((-half_w - 1.5, -half_w - 0.15), (half_w + 0.15, half_w + 1.5)):
-        a = W(s0, 0.15); b = W(s1, 0.15); c = W(s1, o_end); d = W(s0, o_end)
-        S.face([(a[0], cheek_h, a[1]), (b[0], cheek_h, b[1]), (c[0], cheek_h, c[1]), (d[0], cheek_h, d[1])], STONE, (0, 1, 0))
-        # Outer cheek face
-        S.face([(a[0], y0 - 0.1, a[1]), (d[0], y0 - 0.1, d[1]), (d[0], cheek_h, d[1]), (a[0], cheek_h, a[1])], STONE, (-ux if s0 < 0 else ux, 0, -uz if s0 < 0 else uz))
+    # Fieldstone cheek / planter walls on both sides (Villanovan 2025 base).
+    # Chunky enough to read from ~25 m: ~1.1 m tall, 1.5 m wide.
+    cheek_h = max(1.05, y_land + 0.05)
+    for s0, s1 in ((-half_w - 1.7, -half_w - 0.08), (half_w + 0.08, half_w + 1.7)):
+        a = W(s0, 0.05); bpt = W(s1, 0.05); c = W(s1, o_end + 0.15); d = W(s0, o_end + 0.15)
+        S.face([(a[0], cheek_h, a[1]), (bpt[0], cheek_h, bpt[1]), (c[0], cheek_h, c[1]), (d[0], cheek_h, d[1])], STONE, (0, 1, 0))
+        S.face([(a[0], y0 - 0.1, a[1]), (d[0], y0 - 0.1, d[1]), (d[0], cheek_h, d[1]), (a[0], cheek_h, a[1])],
+               STONE, (-ux if s0 < 0 else ux, 0, -uz if s0 < 0 else uz))
+        # Inner cheek face (toward stairs)
+        S.face([(bpt[0], y0 - 0.1, bpt[1]), (bpt[0], cheek_h, bpt[1]), (c[0], cheek_h, c[1]), (c[0], y0 - 0.1, c[1])],
+               STONE, (ux if s0 < 0 else -ux, 0, uz if s0 < 0 else -uz))
+        # Front cheek face (toward plaza)
+        S.face([(d[0], y0 - 0.1, d[1]), (c[0], y0 - 0.1, c[1]), (c[0], cheek_h, c[1]), (d[0], cheek_h, d[1])], STONE, (nx, 0, nz))
+
+    # --- Entrance bay (Villanovan 2025): projecting arched frame, glass doors,
+    # columned glass flanks, cross at the peak. Additive so generic extrusion
+    # still provides the cream curved shell behind.
+    bay = half_w * 0.55  # central arched bay half-width
+    proj = 0.55  # projection past the wall plane
+    # Fieldstone base strip along the front curve (±18 m).
+    for s0, s1 in ((-18.0, -bay - 0.4), (bay + 0.4, 18.0)):
+        a = W(s0, 0.02); bpt = W(s1, 0.02); c = W(s1, 0.35); d = W(s0, 0.35)
+        S.face([(a[0], base_h, a[1]), (bpt[0], base_h, bpt[1]), (c[0], base_h, c[1]), (d[0], base_h, d[1])], STONE, (0, 1, 0))
+        S.face([(d[0], 0.0, d[1]), (c[0], 0.0, c[1]), (c[0], base_h, c[1]), (d[0], base_h, d[1])], STONE, (nx, 0, nz))
+
+    # Projecting side pilasters of the central bay.
+    for s0, s1 in ((-bay - 0.55, -bay), (bay, bay + 0.55)):
+        a = W(s0, 0.0); bpt = W(s1, 0.0); c = W(s1, proj); d = W(s0, proj)
+        y1 = h_bldg * 0.72
+        S.face([(d[0], base_h, d[1]), (c[0], base_h, c[1]), (c[0], y1, c[1]), (d[0], y1, d[1])], STUCCO, (nx, 0, nz))
+        S.face([(a[0], base_h, a[1]), (d[0], base_h, d[1]), (d[0], y1, d[1]), (a[0], y1, a[1])],
+               STUCCO, (-ux if s0 < 0 else ux, 0, -uz if s0 < 0 else uz))
+
+    # Central glass entry (doors + sidelights) in the projecting plane.
+    a = W(-bay * 0.92, proj * 0.92); bpt = W(bay * 0.92, proj * 0.92)
+    door_top = y_door + 3.2
+    S.face([(a[0], y_door, a[1]), (bpt[0], y_door, bpt[1]), (bpt[0], door_top, bpt[1]), (a[0], door_top, a[1])], GLASS, (nx, 0, nz))
+    # Mullion columns on the glass.
+    for s in (-bay * 0.46, 0.0, bay * 0.46):
+        p = W(s, proj * 0.95)
+        S.face([(p[0] - 0.06, y_door, p[1] - 0.04), (p[0] + 0.06, y_door, p[1] - 0.04),
+                (p[0] + 0.06, door_top, p[1] + 0.04), (p[0] - 0.06, door_top, p[1] + 0.04)], TRIM, (nx, 0, nz))
+
+    # Pointed arch / gable head above the glass (segmented).
+    arch_y0 = door_top
+    arch_peak = h_bldg * 0.78
+    n_arch = 8
+    for i in range(n_arch):
+        t0, t1 = i / n_arch, (i + 1) / n_arch
+        # Parametric pointed arch: |s| from -bay..bay, height rises to peak at centre.
+        def arch_pt(t):
+            s = -bay + 2 * bay * t
+            # Equilateral-ish rise
+            rise_a = arch_peak - arch_y0
+            h = arch_y0 + rise_a * (1.0 - abs(2 * t - 1.0) ** 1.35)
+            return W(s, proj * 0.85), h
+        p0, y_a = arch_pt(t0)
+        p1, y_b = arch_pt(t1)
+        # Outer stucco face of the arch panel
+        S.face([(p0[0], arch_y0, p0[1]), (p1[0], arch_y0, p1[1]), (p1[0], y_b, p1[1]), (p0[0], y_a, p0[1])], STUCCO, (nx, 0, nz))
+        # Glass arched window inset
+        if 0.12 < t0 and t1 < 0.88:
+            q0 = W((-bay + 2 * bay * t0) * 0.78, proj * 0.98)
+            q1 = W((-bay + 2 * bay * t1) * 0.78, proj * 0.98)
+            S.face([(q0[0], arch_y0 + 0.15, q0[1]), (q1[0], arch_y0 + 0.15, q1[1]),
+                    (q1[0], y_b - 0.2, q1[1]), (q0[0], y_a - 0.2, q0[1])], GLASS, (nx, 0, nz))
+
+    # Cross at the peak (larger so it reads from plaza / 25 m).
+    peak = W(0.0, proj * 0.85)
+    cy = arch_peak + 0.05
+    S.face([(peak[0] - 0.06, cy, peak[1] - 0.06), (peak[0] + 0.06, cy, peak[1] - 0.06),
+            (peak[0] + 0.06, cy + 1.7, peak[1] + 0.06), (peak[0] - 0.06, cy + 1.7, peak[1] + 0.06)], GOLD, (nx, 0, nz))
+    S.face([(peak[0] - 0.45, cy + 1.15, peak[1] - 0.06), (peak[0] + 0.45, cy + 1.15, peak[1] - 0.06),
+            (peak[0] + 0.45, cy + 1.3, peak[1] + 0.06), (peak[0] - 0.45, cy + 1.3, peak[1] + 0.06)], GOLD, (nx, 0, nz))
+
+    # Columned glass bays flanking the central entry (both sides, proud of wall).
+    for side in (-1, 1):
+        s0 = side * (bay + 0.65)
+        s1 = side * (bay + 5.5)
+        a = W(min(s0, s1), 0.35); bpt = W(max(s0, s1), 0.35)
+        y_g0, y_g1 = base_h + 0.1, h_bldg * 0.65
+        S.face([(a[0], y_g0, a[1]), (bpt[0], y_g0, bpt[1]), (bpt[0], y_g1, bpt[1]), (a[0], y_g1, a[1])], GLASS, (nx, 0, nz))
+        # Vertical mullion/column rhythm
+        n_col = 5
+        for k in range(n_col + 1):
+            t = k / n_col
+            s = min(s0, s1) + (max(s0, s1) - min(s0, s1)) * t
+            p = W(s, 0.42)
+            S.face([(p[0] - 0.09, y_g0, p[1] - 0.06), (p[0] + 0.09, y_g0, p[1] - 0.06),
+                    (p[0] + 0.09, y_g1, p[1] + 0.06), (p[0] - 0.09, y_g1, p[1] + 0.06)], TRIM, (nx, 0, nz))
+        # Horizontal transoms
+        for y_t in (y_g0 + (y_g1 - y_g0) * 0.33, y_g0 + (y_g1 - y_g0) * 0.66):
+            S.face([(a[0], y_t, a[1]), (bpt[0], y_t, bpt[1]),
+                    (bpt[0], y_t + 0.08, bpt[1]), (a[0], y_t + 0.08, a[1])], TRIM, (0, 1, 0))
 
     shells.append({"id": BARTLEY_ID, "replace": False, "faces": S.f, "_fix": TAG})
     return {
@@ -247,6 +389,8 @@ def emit_bartley_stairs(C, shells):
         "lower_n": lower_n,
         "upper_n": upper_n,
         "width_m": half_w * 2,
+        "o_end": round(o_end, 2),
+        "y_door": round(y_door, 2),
     }
 
 
@@ -274,18 +418,16 @@ def bartley_brick_plaza(C, surfaces):
 
 
 def church_cemetery_patch(C, surfaces, shells):
-    """SE church → cemetery joint (Villanova sacred-spaces photo + DVRPC 2025).
+    """SE church → cemetery joint (findagrave + sacred-spaces walk photos).
 
-    Real condition: brick plaza east of the church ends cleanly; a low stone
-    retaining wall + hedge buffer meets the tombstone field. Do NOT pave the
-    grass strip between plaza and graves with brick.
+    Confirmed condition: black iron picket fence with posts ~2.5 m, optional low
+    gray fieldstone curb, hedge strip, tombstones at grade. Do NOT build a tall
+    retaining / cream slab wall — MAT_LIME hedge volumes previously read as one.
+    Do NOT pave the grass strip between plaza and graves with brick.
     """
     cem = Polygon([(34.84, 38.12), (47.28, 27.87), (55.32, 16.17), (102.16, 25.08), (97.77, 49.95), (34.84, 38.12)])
     church = next(b for b in C["buildings"] if b["name"] == "St. Thomas of Villanova Church")
     ch = Polygon(xy(church["footprint"])).buffer(0)
-    STONE = 1
-    # Leaf / shrub green (MAT_TREE-ish via lime panel used for soft site props).
-    HEDGE = LIME
 
     # Existing east plaza / X-junction is already brick in paths; only add the
     # small lawn island east of the nave if missing (DVRPC ~35, −18).
@@ -298,25 +440,26 @@ def church_cemetery_patch(C, surfaces, shells):
     if bed.area > 3:
         add_surf(surfaces, "mulch", "Church southeast foundation bed", bed)
 
-    # West cemetery edge (sacred-spaces: wall + hedge between plaza and graves).
+    # West cemetery edge along the walk (church-facing half).
     west_pts = [(34.84, 38.12), (47.28, 27.87), (55.32, 16.17)]
     west = LineString(west_pts)
-    # Flat curb footprint under the raised wall (reads in aerials).
-    wall_pad = west.buffer(0.65, cap_style=2, join_style=2).intersection(box(28, 12, 56, 42))
-    add_surf(surfaces, "concrete", "Augustinian cemetery west retaining curb", wall_pad)
+    # Low gray curb pad only (not a raised wall footprint).
+    curb_pad = west.buffer(0.35, cap_style=2, join_style=2).intersection(box(28, 12, 56, 42))
+    add_surf(surfaces, "concrete", "Augustinian cemetery west curb", curb_pad)
 
-    # Hedge bed on the cemetery side of the wall.
-    hedge = west.buffer(1.8, cap_style=2).difference(west.buffer(0.7)).intersection(cem.buffer(0.4))
+    # Hedge bed on the cemetery side of the fence line.
+    hedge = west.buffer(1.6, cap_style=2).difference(west.buffer(0.45)).intersection(cem.buffer(0.5))
     hedge = hedge.intersection(box(30, 14, 58, 44))
     if hedge.area > 2:
         add_surf(surfaces, "mulch", "Cemetery west hedge strip", hedge)
 
-    # Raised 3D fieldstone retaining wall + hedge volumes + iron posts so the
-    # joint reads in walkalong / ~30 m review cameras (flat pads alone vanish).
+    # 3D: low fieldstone curb + black iron picket fence + green hedge volume.
     S = Shell()
-    wall_h = 1.15
-    hedge_h = 0.95
-    # Limit to the church-facing half of the west edge.
+    curb_h = 0.22
+    fence_h = 1.35
+    hedge_h = 0.90
+    post_spacing = 2.5
+    picket_spacing = 0.14
     segs = []
     for i in range(len(west_pts) - 1):
         a, b = west_pts[i], west_pts[i + 1]
@@ -325,36 +468,64 @@ def church_cemetery_patch(C, surfaces, shells):
         segs.append((a, b))
     for a, b in segs:
         ux, uz = unit(b[0] - a[0], b[1] - a[1])
-        # Outward (toward cemetery interior ≈ NE of the edge).
         px, pz = -uz, ux
-        # Flip so +p points into the cemetery.
         mid = ((a[0] + b[0]) * 0.5, (a[1] + b[1]) * 0.5)
         if not cem.buffer(0.5).contains(Point(mid[0] + px * 0.8, mid[1] + pz * 0.8)):
             px, pz = -px, -pz
-        # Wall prism: 0.55 m thick, ~1.15 m tall.
-        half = 0.28
+
         def P(s, n, y):
             return (a[0] + ux * s + px * n, y, a[1] + uz * s + pz * n)
-        length = math.hypot(b[0] - a[0], b[1] - a[1])
-        # Cap length to the joint half.
-        length = min(length, 18.0)
-        # Top
-        S.face([P(0, -half, wall_h), P(length, -half, wall_h), P(length, half, wall_h), P(0, half, wall_h)], STONE, (0, 1, 0))
-        # Cemetery-facing side
-        S.face([P(0, half, -0.15), P(length, half, -0.15), P(length, half, wall_h), P(0, half, wall_h)], STONE, (px, 0, pz))
-        # Plaza-facing side
-        S.face([P(0, -half, -0.15), P(0, -half, wall_h), P(length, -half, wall_h), P(length, -half, -0.15)], STONE, (-px, 0, -pz))
-        # Hedge volume just inside the wall (cemetery side).
-        h0, h1 = half + 0.15, half + 1.1
-        S.face([P(0.2, h0, hedge_h), P(length - 0.2, h0, hedge_h), P(length - 0.2, h1, hedge_h), P(0.2, h1, hedge_h)], HEDGE, (0, 1, 0))
-        S.face([P(0.2, h1, 0.05), P(length - 0.2, h1, 0.05), P(length - 0.2, h1, hedge_h), P(0.2, h1, hedge_h)], HEDGE, (px, 0, pz))
-        # Iron posts along the wall top.
-        n_posts = max(4, int(length / 2.2))
+
+        length = min(math.hypot(b[0] - a[0], b[1] - a[1]), 18.0)
+        # Low gray fieldstone curb (~0.22 m), plaza side of the fence.
+        half_c = 0.18
+        S.face([P(0, -half_c, curb_h), P(length, -half_c, curb_h), P(length, half_c * 0.4, curb_h), P(0, half_c * 0.4, curb_h)], STONE, (0, 1, 0))
+        S.face([P(0, -half_c, -0.05), P(0, -half_c, curb_h), P(length, -half_c, curb_h), P(length, -half_c, -0.05)], STONE, (-px, 0, -pz))
+
+        # Hedge volume just inside the fence (cemetery side) — mat 56 green.
+        h0, h1 = 0.35, 1.25
+        S.face([P(0.15, h0, hedge_h), P(length - 0.15, h0, hedge_h), P(length - 0.15, h1, hedge_h), P(0.15, h1, hedge_h)], HEDGE, (0, 1, 0))
+        S.face([P(0.15, h1, 0.05), P(length - 0.15, h1, 0.05), P(length - 0.15, h1, hedge_h), P(0.15, h1, hedge_h)], HEDGE, (px, 0, pz))
+        S.face([P(0.15, h0, 0.05), P(0.15, h0, hedge_h), P(length - 0.15, h0, hedge_h), P(length - 0.15, h0, 0.05)], HEDGE, (-px, 0, -pz))
+
+        # Iron posts every ~2.5 m.
+        n_posts = max(2, int(round(length / post_spacing)) + 1)
         for i in range(n_posts):
-            t = (i + 0.5) / n_posts * length
+            t = 0.0 if n_posts == 1 else i / (n_posts - 1) * length
             x, _, z = P(t, 0.0, 0.0)
-            S.face([(x - 0.04, wall_h - 0.05, z - 0.04), (x + 0.04, wall_h - 0.05, z - 0.04),
-                    (x + 0.04, wall_h + 0.85, z + 0.04), (x - 0.04, wall_h + 0.85, z + 0.04)], IRON, (px, 0, pz))
+            # Square post
+            S.face([(x - 0.05, curb_h - 0.02, z - 0.05), (x + 0.05, curb_h - 0.02, z - 0.05),
+                    (x + 0.05, fence_h, z + 0.05), (x - 0.05, fence_h, z + 0.05)], IRON, (px, 0, pz))
+            # Post cap / finial nub
+            S.face([(x - 0.04, fence_h, z - 0.04), (x + 0.04, fence_h, z - 0.04),
+                    (x + 0.04, fence_h + 0.12, z + 0.04), (x - 0.04, fence_h + 0.12, z + 0.04)], IRON, (0, 1, 0))
+
+        # Top + mid rails between posts.
+        for y_rail in (fence_h - 0.08, fence_h * 0.55):
+            p0 = P(0.05, 0.0, y_rail)
+            p1 = P(length - 0.05, 0.0, y_rail)
+            S.face([(p0[0], y_rail, p0[2]), (p1[0], y_rail, p1[2]),
+                    (p1[0], y_rail + 0.04, p1[2]), (p0[0], y_rail + 0.04, p0[2])], IRON, (0, 1, 0))
+
+        # Vertical pickets (~0.14 m spacing) with pointed tops.
+        n_pick = max(4, int(length / picket_spacing))
+        for i in range(n_pick):
+            t = (i + 0.5) / n_pick * length
+            # Skip exactly on posts.
+            near_post = False
+            for j in range(n_posts):
+                pt = 0.0 if n_posts == 1 else j / (n_posts - 1) * length
+                if abs(t - pt) < 0.08:
+                    near_post = True
+                    break
+            if near_post:
+                continue
+            x, _, z = P(t, 0.0, 0.0)
+            S.face([(x - 0.012, curb_h, z - 0.012), (x + 0.012, curb_h, z - 0.012),
+                    (x + 0.012, fence_h - 0.02, z + 0.012), (x - 0.012, fence_h - 0.02, z + 0.012)], IRON, (px, 0, pz))
+            # Pointed finial
+            S.face([(x - 0.012, fence_h - 0.02, z - 0.012), (x + 0.012, fence_h - 0.02, z - 0.012),
+                    (x, fence_h + 0.10, z), (x, fence_h + 0.10, z)], IRON, (px, 0, pz))
     if S.f:
         shells.append({"id": 0, "replace": False, "faces": S.f, "_fix": TAG})
 
@@ -363,8 +534,7 @@ def trim_bartley_approach(C, meta):
     """Pull the SW approach path back to the stair foot so ribbons don't bury treads."""
     ox, oz = meta["door"]
     nx, nz = meta["out"]
-    # Match emit_bartley_stairs run lengths (sill + upper intermediates + land + lower).
-    o_end = 0.28 + 2 * 0.42 + 1.35 + 7 * 0.42
+    o_end = meta.get("o_end") or (0.35 + 2 * 0.40 + 1.2 + 7 * 0.40)
     foot = (ox + nx * o_end, oz + nz * o_end)
     for p in C["paths"]:
         if p["id"] != 705834185:
@@ -414,12 +584,20 @@ def strip_prior(C):
     if prev:
         C["brick_paths"] = [i for i in C.get("brick_paths", []) if i not in prev]
     C.pop("tone_brick_zones", None)
+    # Restore Bartley footprint if a prior densify left a backup.
+    backup = C.get("tone_bartley_footprint")
+    if backup:
+        b = next((x for x in C["buildings"] if x["id"] == BARTLEY_ID), None)
+        if b:
+            b["footprint"] = [dict(p) for p in backup]
+            b.pop("_tone_curve", None)
 
 
 def main():
     C = json.loads(CAMPUS.read_text())
     strip_prior(C)
     surfaces, shells = [], []
+    n_curve = densify_bartley_curve(C)
     meta = emit_bartley_stairs(C, shells)
     trim_bartley_approach(C, meta)
     bartley_brick_plaza(C, surfaces)
@@ -434,9 +612,10 @@ def main():
     docs = ROOT / "docs" / "data" / "campus.min.json"
     if docs.parent.exists():
         docs.write_text(CAMPUS.read_text())
-    print("bartley stairs", meta)
+    print("bartley stairs", meta, "curve_pts_added", n_curve)
     print("brick added", len(added), added[:12], "..." if len(added) > 12 else "")
-    print("surfaces", len(surfaces), "shells", len(shells))
+    print("surfaces", len(surfaces), "shells", len(shells),
+          "cem_faces", len(shells[1]["faces"]) // 13 if len(shells) > 1 else 0)
     print("brick_paths total", len(C["brick_paths"]))
 
 
