@@ -108,10 +108,10 @@ function grade(L, x, z, h) {
     const y = lerp(road(u), Math.max(lerp(bed(t), h, run / WING[0]), road(u)), back);
     return lerp(lerp(g, road(u), w * ends), y, hold * ends);
   }
-  // Soften the lot-entrance apron on the southwest approach (+s = campus side).
+  // Soften the lot-entrance apron on the southwest approach (−s = campus side).
   const half = (K.half || 4.2) + 0.5;
-  if (u < -8 && s > half) {
-    const apron = (1 - smooth((-8 - u) / 20)) * smooth((s - (K.half || 4)) / 2) * (1 - smooth((s - 14) / 8));
+  if (u < -8 && s < -half) {
+    const apron = (1 - smooth((-8 - u) / 20)) * smooth((-s - (K.half || 4)) / 2) * (1 - smooth((-s - 14) / 8));
     w = Math.max(w, apron * 0.85);
   }
   return lerp(g, road(u), w * ends);

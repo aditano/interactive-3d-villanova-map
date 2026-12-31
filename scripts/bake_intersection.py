@@ -343,8 +343,8 @@ def build(C):
         {"p": (10.6, -11.0), "t": (10.6, -0.8), "f": W_, "fit": lanc_fit, "lit": "g", "name": "Ithan Ave", "mast": 1},
         # Westbound Lancaster: pole on the campus corner, arm south.
         {"p": (-12.2, 8.5), "t": (-12.2, -1.8), "f": E_, "fit": lanc_fit, "lit": "g", "name": "Ithan Ave", "border": 1},
-        # Northbound Ithan: pole on the northeast corner (east of the recentered curb).
-        {"p": I(6.8, 19.5), "t": I(0.0, 21.5), "f": S_, "fit": ith_fit, "lit": "r", "name": "Lancaster Ave"},
+        # Northbound Ithan: pole on the northeast corner, east of the recentered curb.
+        {"p": I(8.9, 19.5), "t": I(0.0, 21.5), "f": S_, "fit": ith_fit, "lit": "r", "name": "Lancaster Ave"},
         # Southbound Ithan: pole on the Commons corner.
         {"p": I(-9.6, -22.0), "t": I(0.6, -23.5), "f": N_, "fit": ith_fit, "lit": "r", "name": "Lancaster Ave"},
     ]

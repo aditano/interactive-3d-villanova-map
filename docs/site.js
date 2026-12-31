@@ -5,10 +5,10 @@
  * Lancaster Avenue & Ithan Avenue intersection.
  * Output is merged into the mesh prepared by terrain.js.
  */
-import { MESH_STRIDE, meshHeight, normalAt } from "./terrain.js?v=6b73027-20261231141120";
-import * as station from "./station_site.js?v=6b73027-20261231141120";
-import * as ithan from "./ithan_bridge.js?v=6b73027-20261231141120";
-import * as keystone from "./keystone_underpass.js?v=6b73027-20261231141120";
+import { MESH_STRIDE, meshHeight, normalAt } from "./terrain.js?v=bd0ee55-20261231141924";
+import * as station from "./station_site.js?v=bd0ee55-20261231141924";
+import * as ithan from "./ithan_bridge.js?v=bd0ee55-20261231141924";
+import * as keystone from "./keystone_underpass.js?v=bd0ee55-20261231141924";
 
 // Material ids shared with gl.js and bake_sites.py.
 const M = {

@@ -36,8 +36,9 @@ ORIGIN = (605.67, 74.195)
 RAIL_C, RAIL_S = 0.800981, 0.598690
 # Road travel toward the northeast (continuation of North Ithan).
 ROAD_U = (0.447722, -0.894173)
-# Across-road toward the northwest (campus / Lower Bartley side). Chosen so the
-# rail-frame s·t component stays positive, matching web/ithan_bridge.js.
+# Across-road toward the southeast. The sidewalk tunnel and Lower Bartley Lot
+# sit on the northwest side, so walk offsets are negative. +s keeps the
+# rail-frame s·t component positive, matching web/ithan_bridge.js.
 ROAD_S = (0.894173, 0.447722)
 
 # Lidar rail bed, relative to terrain.json (abs − 140.85).
@@ -50,7 +51,7 @@ ROAD_Y = [(-40, -15.58), (-30, -15.58), (-20, -16.09), (-10, -16.57), (-5, -16.8
 DEPTH = 0.90          # rail bed to girder underside
 POSTED = 3.15         # OSM maxheight 10'4"
 HALF = 4.2            # asphalt half-width under the span
-WALK = 5.5            # sidewalk centre on the campus / lot side (+s)
+WALK = -5.5           # sidewalk centre on the campus / lot side (northwest, −s)
 SPAN = (-8.2, 8.2)    # abutment faces across the road (s), covering four tracks
 TRACKS = (5.53, 1.66, -2.21, -5.87)  # o of the four Keystone tracks
 REACH = (-50.0, 55.0)
@@ -157,12 +158,17 @@ def main():
     def nearest(p):
         return min(live, key=lambda i: math.dist(nodes[i], p))
 
-    # Snap sidewalk-tunnel nodes onto the graded walk centreline. Only add a
-    # under-deck chain when the two approaches are not already linked.
+    # Snap sidewalk-tunnel nodes onto the graded walk centreline. Stay on the
+    # campus side of the road so the path never crosses the North Ithan
+    # centreline. Only add an under-deck chain when the approaches are not
+    # already linked.
     tunnel_path = next(p for p in C["paths"] if p["id"] == 963880267)
     for p in tunnel_path["pts"]:
         i = nearest((p["x"], p["z"]))
         u = (p["x"] - ox) * uw + (p["z"] - oz) * us
+        s = (nodes[i][0] - ox) * swx + (nodes[i][1] - oz) * swz
+        if s * WALK < 0:
+            continue
         G["nodes"][2 * i] = round(RW(u, WALK)[0], 2)
         G["nodes"][2 * i + 1] = round(RW(u, WALK)[1], 2)
     nodes = [(G["nodes"][i], G["nodes"][i + 1]) for i in range(0, len(G["nodes"]), 2)]

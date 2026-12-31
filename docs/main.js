@@ -11,16 +11,16 @@ import {
   readRouteInfo,
   readSunPosition,
   asI32,
-} from "./glue.js?v=6b73027-20261231140547";
-import { createRenderer } from "./gl.js?v=6b73027-20261231140547";
-import { createCampusLife } from "./sim.js?v=6b73027-20261231140547";
-import { prepareMesh, prepareTerrain, sampleTerrain } from "./terrain.js?v=6b73027-20261231140547";
-import { addSites, createSiteLevels, gradeSites, settleActors, siteTrees, stationDeckAt } from "./site.js?v=6b73027-20261231140547";
-import { addCrossings, signalPlan } from "./crossings.js?v=6b73027-20261231140547";
-import { createTapTracker, formatRoute, geoToWorld, groundHit, isOnCampus, routeRibbon } from "./nav.js?v=6b73027-20261231140547";
-import { kindFromParam, startWeather, weatherIcon } from "./weather.js?v=6b73027-20261231140547";
-import { areaLens, initAreas } from "./areas.js?v=6b73027-20261231140547";
-import { createIosScaleController, detectRenderProfile } from "./render_scale.js?v=6b73027-20261231140547";
+} from "./glue.js?v=bd0ee55-20261231141924";
+import { createRenderer } from "./gl.js?v=bd0ee55-20261231141924";
+import { createCampusLife } from "./sim.js?v=bd0ee55-20261231141924";
+import { prepareMesh, prepareTerrain, sampleTerrain } from "./terrain.js?v=bd0ee55-20261231141924";
+import { addSites, createSiteLevels, gradeSites, settleActors, siteTrees, stationDeckAt } from "./site.js?v=bd0ee55-20261231141924";
+import { addCrossings, signalPlan } from "./crossings.js?v=bd0ee55-20261231141924";
+import { createTapTracker, formatRoute, geoToWorld, groundHit, isOnCampus, routeRibbon } from "./nav.js?v=bd0ee55-20261231141924";
+import { kindFromParam, startWeather, weatherIcon } from "./weather.js?v=bd0ee55-20261231141924";
+import { areaLens, initAreas } from "./areas.js?v=bd0ee55-20261231141924";
+import { createIosScaleController, detectRenderProfile } from "./render_scale.js?v=bd0ee55-20261231141924";
 
 const NY_TZ = "America/New_York";
 
@@ -208,8 +208,8 @@ function labelBudget(camDist) {
 
 async function main() {
   status("");
-  const exp = await loadBlood(new URL("villanova_map.wasm?v=6b73027-20261231140547", import.meta.url).href);
-  const campusRes = await fetch(new URL("data/campus.min.json?v=6b73027-20261231140547", import.meta.url).href);
+  const exp = await loadBlood(new URL("villanova_map.wasm?v=bd0ee55-20261231141924", import.meta.url).href);
+  const campusRes = await fetch(new URL("data/campus.min.json?v=bd0ee55-20261231141924", import.meta.url).href);
   const campusText = await campusRes.text();
   const handle = callLoad(exp, campusText);
   if (!handle || handle === 0n) {
@@ -258,7 +258,7 @@ async function main() {
   const footprints = campusData.buildings || [];
   const loadJson = async (name) => {
     try {
-      const res = await fetch(new URL(`data/${name}?v=6b73027-20261231140547`, import.meta.url).href);
+      const res = await fetch(new URL(`data/${name}?v=bd0ee55-20261231141924`, import.meta.url).href);
       return res.ok ? await res.json() : null;
     } catch (err) {
       console.warn(`${name} skipped`, err);

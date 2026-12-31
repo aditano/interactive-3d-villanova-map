@@ -8,8 +8,8 @@
  * Rail frame: t along the tracks toward the SE, o toward Lower Bartley.
  * Road frame: u along North Ithan toward the NE, s across it toward the SE.
  */
-import { addTerrainPatch, meshHeight, normalAt } from "./terrain.js?v=6b73027-20261231141120";
-import { kit, rectRegion, steps, subtract } from "./station_site.js?v=6b73027-20261231141120";
+import { addTerrainPatch, meshHeight, normalAt } from "./terrain.js?v=bd0ee55-20261231141924";
+import { kit, rectRegion, steps, subtract } from "./station_site.js?v=bd0ee55-20261231141924";
 
 const M = {
   concrete: 4, metal: 13, rail: 22, iron: 32, lime: 40, steel: 41, rust: 42,
@@ -108,10 +108,10 @@ function grade(L, x, z, h) {
     const y = lerp(road(u), Math.max(lerp(bed(t), h, run / WING[0]), road(u)), back);
     return lerp(lerp(g, road(u), w * ends), y, hold * ends);
   }
-  // Soften the lot-entrance apron on the southwest approach (+s = campus side).
+  // Soften the lot-entrance apron on the southwest approach (−s = campus side).
   const half = (K.half || 4.2) + 0.5;
-  if (u < -8 && s > half) {
-    const apron = (1 - smooth((-8 - u) / 20)) * smooth((s - (K.half || 4)) / 2) * (1 - smooth((s - 14) / 8));
+  if (u < -8 && s < -half) {
+    const apron = (1 - smooth((-8 - u) / 20)) * smooth((-s - (K.half || 4)) / 2) * (1 - smooth((-s - 14) / 8));
     w = Math.max(w, apron * 0.85);
   }
   return lerp(g, road(u), w * ends);
