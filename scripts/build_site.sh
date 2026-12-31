@@ -5,6 +5,11 @@ ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 export PATH="${HOME}/.blood/bin:${PATH}"
 cd "$ROOT"
 
+# A syntax error in any module stops the map from loading.
+for f in web/*.js; do
+  node --input-type=module --check < "$f" || { echo "Syntax error in $f" >&2; exit 1; }
+done
+
 echo "Building Blood wasm (0.0.26)…"
 blood build villanova_map --target wasm32-unknown-unknown --emit cdylib -o /tmp/villanova_map.wasm --release
 
