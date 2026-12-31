@@ -84,22 +84,33 @@ def main():
     if not C.get("tone_bartley_footprint"):
         fail("missing tone_bartley_footprint backup")
     sw = bartley.get("tone_sw") or []
-    if len(sw) < 3:
-        fail("missing bartley tone_sw [arc, lo, hi]")
-    arc, lo, hi = float(sw[0]), int(sw[1]), int(sw[2])
+    if len(sw) < 1:
+        fail("missing bartley tone_sw [arc]")
+    arc = float(sw[0])
     if abs(float(bartley.get("tone_sw_arc") or 0) - arc) > 0.05:
         fail("tone_sw_arc mismatch with tone_sw[0]")
-    if hi <= lo:
-        fail(f"tone_sw range invalid: lo={lo} hi={hi}")
+    ends = bartley.get("tone_sw_ends") or []
+    if len(ends) < 4:
+        fail("missing bartley tone_sw_ends [ax,az,bx,bz]")
     ring = [(p["x"], p["z"]) for p in bartley["footprint"]]
     if ring[0] == ring[-1]:
         ring = ring[:-1]
-    if hi >= len(ring):
-        fail(f"tone_sw hi={hi} past footprint ({len(ring)} pts)")
+    # Resolve endpoints the same way Blood does (after possible winding flip).
+    area = sum(ring[i][0] * ring[(i + 1) % len(ring)][1] - ring[(i + 1) % len(ring)][0] * ring[i][1] for i in range(len(ring))) / 2
+    cleaned = list(reversed(ring)) if area < 0 else list(ring)
+
+    def nearest(tx, tz):
+        return min(range(len(cleaned)), key=lambda i: math.hypot(cleaned[i][0] - tx, cleaned[i][1] - tz))
+
+    lo, hi = nearest(float(ends[0]), float(ends[1])), nearest(float(ends[2]), float(ends[3]))
+    if hi < lo:
+        lo, hi = hi, lo
+    if hi <= lo:
+        fail(f"tone_sw_ends resolve to invalid span lo={lo} hi={hi}")
     # Max angle between adjacent facade segments on the continuous curve < 6°.
     max_turn = 0.0
     for i in range(lo + 1, hi):
-        a, bpt, c = ring[i - 1], ring[i], ring[i + 1]
+        a, bpt, c = cleaned[i - 1], cleaned[i], cleaned[i + 1]
         v1 = (bpt[0] - a[0], bpt[1] - a[1])
         v2 = (c[0] - bpt[0], c[1] - bpt[1])
         n1 = math.hypot(*v1)
@@ -112,7 +123,7 @@ def main():
         fail(f"Bartley SW max adjacent segment angle {max_turn:.2f}° (want < 6°)")
 
     # SW window count ≥ pre-#17 (56): continuous arc uses L=arc once; other SW
-    # edges keep per-segment L>1.8 layout.
+    # edges keep per-segment L>1.8 layout. Full mesh check is test_bartley_curve_mesh.mjs.
     PRE17 = int(C.get("tone_sw_pre17_windows") or 56)
     door = (409.2, 142.1)
     out_dir = (-0.799, -0.601)
@@ -128,10 +139,10 @@ def main():
         return int(nb * nf)
 
     sw_wins = wins_for(arc)  # continuous chain counted once
-    for i in range(len(ring)):
+    for i in range(len(cleaned)):
         if lo <= i < hi:
             continue  # inside continuous chain
-        a, c = ring[i], ring[(i + 1) % len(ring)]
+        a, c = cleaned[i], cleaned[(i + 1) % len(cleaned)]
         L = math.hypot(c[0] - a[0], c[1] - a[1])
         mid = ((a[0] + c[0]) * 0.5, (a[1] + c[1]) * 0.5)
         d = math.hypot(mid[0] - door[0], mid[1] - door[1])

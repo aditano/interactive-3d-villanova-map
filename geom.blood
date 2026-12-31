@@ -182,6 +182,48 @@ priv fn emit_walls_range(mut m: Mesh, ring: [Pt2], y0: f32, y1: f32, mat: f32, p
     }
 }
 
+/// Locate soft-SW curve endpoints in a cleaned ring. Returns `(lo, hi)` with
+/// `lo <= hi` along the open ring, or `(0, 0)` when the ends cannot be found.
+/// Endpoint coordinates survive `clean_ring` winding flips; stored indices do not.
+priv fn bartley_sw_span(cleaned: [Pt2], ends: [f32]) -> (u64, u64) {
+    if cleaned.len() < 3 || ends.len() < 4 {
+        return (0, 0)
+    }
+    let ax = ends[0]
+    let az = ends[1]
+    let bx = ends[2]
+    let bz = ends[3]
+    let ia: u64 = 0
+    let ib: u64 = 0
+    let best_a: f32 = 1.0e30
+    let best_b: f32 = 1.0e30
+    loop (i: u64 = 0) {
+        if i >= cleaned.len() {
+            break
+        }
+        let p = cleaned[i]
+        let da = (p.x - ax) * (p.x - ax) + (p.z - az) * (p.z - az)
+        let db = (p.x - bx) * (p.x - bx) + (p.z - bz) * (p.z - bz)
+        if da < best_a {
+            best_a = da
+            ia = i
+        }
+        if db < best_b {
+            best_b = db
+            ib = i
+        }
+        continue(i + 1)
+    }
+    // Must land within ~1 m of the baked endpoints.
+    if best_a > 1.0 || best_b > 1.0 {
+        return (0, 0)
+    }
+    if ia <= ib {
+        return (ia, ib)
+    }
+    (ib, ia)
+}
+
 /// Smooth-normal wall strip along footprint `[lo, hi]` with arc-length UVs.
 /// UV.u starts at 0.001 so prepareMesh can tell continuous faces from 0..L walls
 /// and substitute L = total arc (tone_sw_arc) — bypassing the per-segment 1.8 m gate.
@@ -600,10 +642,12 @@ pub fn extrude_building(mut m: Mesh, b: Building, building_index: u64) {
     let drop = if b.ground.len() > 1 { std.num.max(b.ground[1], 0.6) } else { 0.6 }
     let walls = if b.category == "Parking" { wall + WIN_GARAGE } else if wall == MAT_GLASS { wall } else { wall + WIN }
     // Bartley SW entrance bay: continuous curve with smooth normals + arc-length windows.
-    let sw = b.tone_sw.view_of()
-    if sw.len() >= 3 && name_contains_ci(b.name, "Bartley Hall") {
-        let lo = sw[1].to_u64()
-        let hi = sw[2].to_u64()
+    // Resolve endpoints after clean_ring — stored indices break when winding flips.
+    let ends = b.tone_sw_ends.view_of()
+    let cleaned_for_span = clean_ring(ring)
+    let (lo, hi) = bartley_sw_span(cleaned_for_span.view_of(), ends)
+    let sw_ok = hi > lo && name_contains_ci(b.name, "Bartley Hall")
+    if sw_ok {
         emit_walls_range(mut m, ring, -drop, 0.0, wall, pick, lo, hi, true)
         emit_smooth_arc_walls(mut m, ring, -drop, 0.0, wall, pick, lo, hi)
         emit_walls_range(mut m, ring, 0.0, eave - 0.45, walls, pick, lo, hi, true)
@@ -633,9 +677,7 @@ pub fn extrude_building(mut m: Mesh, b: Building, building_index: u64) {
         }
     } else {
         if h > 7.0 && roof_matches_footprint(ring, 0.1) {
-            if sw.len() >= 3 && name_contains_ci(b.name, "Bartley Hall") {
-                let lo = sw[1].to_u64()
-                let hi = sw[2].to_u64()
+            if sw_ok {
                 emit_walls_range(mut m, ring, eave, eave + 0.7, MAT_TRIM, pick, lo, hi, true)
                 emit_smooth_arc_walls(mut m, ring, eave, eave + 0.7, MAT_TRIM, pick, lo, hi)
             } else {

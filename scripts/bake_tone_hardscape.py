@@ -262,12 +262,40 @@ def _sample_cr_curve(ctrl, max_turn_deg=5.5, min_seg=0.22):
     return out
 
 
+def _laplacian_smooth(pts_list, passes=2):
+    """Kill cm-scale rounding zigzag; keep endpoints fixed."""
+    out = [tuple(p) for p in pts_list]
+    for _ in range(passes):
+        nxt = [out[0]]
+        for i in range(1, len(out) - 1):
+            nxt.append((
+                (out[i - 1][0] + out[i][0] + out[i + 1][0]) / 3.0,
+                (out[i - 1][1] + out[i][1] + out[i + 1][1]) / 3.0,
+            ))
+        nxt.append(out[-1])
+        out = nxt
+    return out
+
+
+def _pts_hi(seq, close=True):
+    """Like pts() but 3-decimal rounding so short curve segs do not zigzag."""
+    out = []
+    for x, z in seq:
+        p = {"x": round(float(x), 3), "z": round(float(z), 3)}
+        if not out or out[-1] != p:
+            out.append(p)
+    if close and out and out[0] != out[-1]:
+        out.append(dict(out[0]))
+    return out
+
+
 def densify_bartley_curve(C):
     """Fit one continuous Catmull-Rom through the original SW facade control points.
 
     Replaces the soft entrance-bay chain (not courtyard jogs) so adjacent segment
-    turns stay under 6°. Stores `tone_sw_arc` / `tone_sw` for arc-length windows
-    and smooth-normal emission. Idempotent via `tone_bartley_footprint`.
+    turns stay under 6°. Stores endpoint coordinates (`tone_sw_ends`) so Blood can
+    locate the chain after `clean_ring` may reverse winding. Idempotent via
+    `tone_bartley_footprint`.
     """
     b = next(x for x in C["buildings"] if x["id"] == BARTLEY_ID)
     door = (409.2, 142.1)
@@ -287,44 +315,46 @@ def densify_bartley_curve(C):
     if len(idxs) < 3:
         return 0
     ctrl = [ring[i] for i in idxs]
-    # Phantom pads for Catmull-Rom endpoints.
-    before = ring[(idxs[0] - 1) % len(ring)]
-    after = ring[(idxs[-1] + 1) % len(ring)]
+    # Reflected phantom pads keep end tangents along the first/last control
+    # segment — neighbor-wall pads pulled the curve into inward hooks.
+    before = (2 * ctrl[0][0] - ctrl[1][0], 2 * ctrl[0][1] - ctrl[1][1])
+    after = (2 * ctrl[-1][0] - ctrl[-2][0], 2 * ctrl[-1][1] - ctrl[-2][1])
     curve = _sample_cr_curve([before] + ctrl + [after], max_turn_deg=5.0, min_seg=0.2)
-    # Force endpoints onto original control points.
     curve[0] = ctrl[0]
     curve[-1] = ctrl[-1]
-    # Splice into ring (idxs are contiguous on Bartley's SW bay).
+    curve = _laplacian_smooth(curve, passes=2)
+    curve[0] = ctrl[0]
+    curve[-1] = ctrl[-1]
     lo0, hi0 = idxs[0], idxs[-1]
     if lo0 <= hi0:
         new_ring = ring[:lo0] + curve + ring[hi0 + 1:]
     else:
         new_ring = curve
-    # Round/dedupe first, then locate the curve endpoints in the final ring so
-    # tone_sw indices match what geom.blood / the angle test walk.
-    fp = pts(new_ring, close=True)
+    # High-precision curve points; coarser pts() on the rest of the ring.
+    head = pts(new_ring[:lo0], close=False) if lo0 > 0 else []
+    mid = _pts_hi(curve, close=False)
+    tail = pts(new_ring[lo0 + len(curve):], close=False) if lo0 <= hi0 else []
+    body = head + mid + tail
+    fp = pts([(p["x"], p["z"]) for p in body], close=True)
+    # Re-apply hi-precision on the curve span after final close/dedupe.
     final = xy(fp)
     if final[0] == final[-1]:
         final = final[:-1]
-    # Endpoints are original control points (forced onto curve[0]/curve[-1]).
+
     def nearest(target):
         return min(range(len(final)), key=lambda i: math.hypot(final[i][0] - target[0], final[i][1] - target[1]))
+
     sw_lo = nearest(ctrl[0])
     sw_hi = nearest(ctrl[-1])
-    if sw_hi <= sw_lo:
-        # Fallback: search forward from lo for the end control.
-        sw_hi = sw_lo
-        best = 1e9
-        for i in range(sw_lo, len(final)):
-            d = math.hypot(final[i][0] - ctrl[-1][0], final[i][1] - ctrl[-1][1])
-            if d < best:
-                best, sw_hi = d, i
-    chain = final[sw_lo : sw_hi + 1]
-    arc = sum(
-        math.hypot(chain[i + 1][0] - chain[i][0], chain[i + 1][1] - chain[i][1])
-        for i in range(len(chain) - 1)
-    )
-    # Tighten any remaining >5.5° joints after rounding.
+    if sw_hi < sw_lo:
+        sw_lo, sw_hi = sw_hi, sw_lo
+    # Smooth any residual zigzag on the spliced span, then snap ends.
+    span = _laplacian_smooth(final[sw_lo : sw_hi + 1], passes=1)
+    span[0] = ctrl[0]
+    span[-1] = ctrl[-1]
+    final = final[:sw_lo] + span + final[sw_hi + 1 :]
+    # Keep max turn under 5.5° after smoothing.
+    sw_hi = sw_lo + len(span) - 1
     guard = 0
     while guard < 6:
         guard += 1
@@ -340,29 +370,51 @@ def densify_bartley_curve(C):
         m2 = ((final[i][0] + final[i + 1][0]) * 0.5, (final[i][1] + final[i + 1][1]) * 0.5)
         final = final[:i] + [m1, m2] + final[i + 1 :]
         sw_hi += 1
-        chain = final[sw_lo : sw_hi + 1]
-        arc = sum(
-            math.hypot(chain[j + 1][0] - chain[j][0], chain[j + 1][1] - chain[j][1])
-            for j in range(len(chain) - 1)
-        )
-    fp = pts(final, close=True)
-    # Re-resolve indices after optional inserts + pts().
+    fp = _pts_hi(final, close=True)
+    # Coarser rounding on non-curve verts for file size / stability.
     final = xy(fp)
     if final[0] == final[-1]:
         final = final[:-1]
     sw_lo = nearest(ctrl[0])
     sw_hi = nearest(ctrl[-1])
     if sw_hi < sw_lo:
-        sw_hi = sw_lo
+        sw_lo, sw_hi = sw_hi, sw_lo
+    rebuilt = []
+    for i, p in enumerate(final):
+        if sw_lo <= i <= sw_hi:
+            rebuilt.append({"x": round(p[0], 3), "z": round(p[1], 3)})
+        else:
+            rebuilt.append({"x": round(p[0], 2), "z": round(p[1], 2)})
+    if rebuilt[0] != rebuilt[-1]:
+        rebuilt.append(dict(rebuilt[0]))
+    # Drop accidental dupes from mixed rounding.
+    cleaned = []
+    for p in rebuilt:
+        if not cleaned or cleaned[-1] != p:
+            cleaned.append(p)
+    if cleaned[0] != cleaned[-1]:
+        cleaned.append(dict(cleaned[0]))
+    final = xy(cleaned)
+    if final[0] == final[-1]:
+        final = final[:-1]
+    sw_lo = nearest(ctrl[0])
+    sw_hi = nearest(ctrl[-1])
+    if sw_hi < sw_lo:
+        sw_lo, sw_hi = sw_hi, sw_lo
     chain = final[sw_lo : sw_hi + 1]
     arc = sum(
         math.hypot(chain[i + 1][0] - chain[i][0], chain[i + 1][1] - chain[i][1])
         for i in range(max(0, len(chain) - 1))
     )
-    b["footprint"] = fp
+    b["footprint"] = cleaned
     b["_tone_curve"] = "bartley_sw_catmull"
     b["tone_sw_arc"] = round(arc, 3)
-    b["tone_sw"] = [round(arc, 3), float(sw_lo), float(sw_hi)]
+    b["tone_sw"] = [round(arc, 3)]
+    # Endpoint coordinates — Blood resolves indices after clean_ring.
+    b["tone_sw_ends"] = [
+        round(ctrl[0][0], 3), round(ctrl[0][1], 3),
+        round(ctrl[-1][0], 3), round(ctrl[-1][1], 3),
+    ]
     C["tone_sw_pre17_windows"] = 56  # per-segment SW count before #17 densify
     return max(0, (sw_hi - sw_lo + 1) - len(ctrl))
 
@@ -747,6 +799,7 @@ def strip_prior(C):
             b.pop("_tone_curve", None)
             b.pop("tone_sw_arc", None)
             b.pop("tone_sw", None)
+            b.pop("tone_sw_ends", None)
     C.pop("tone_sw_pre17_windows", None)
 
 

@@ -71,6 +71,7 @@ Before: `/opt/cursor/artifacts/tone_before_review/` · After: `/opt/cursor/artif
 Per-segment bow densify in #17 sharpened the two main entrance-bay kinks (~18°/14° → ~27°/24°) and dropped shader windows (segments &lt; 1.8 m). Follow-up:
 
 - Catmull-Rom through the original soft SW control points; adjacent segment turns &lt; 6°.
-- `tone_sw = [arc, lo, hi]` on the building; `emit_smooth_arc_walls` in `geom.blood` (smooth normals + arc-length UV starting at 0.001).
-- `prepareMesh` sets `L = tone_sw_arc` for those faces so the window shader is not gated per short segment.
-- Guards in `scripts/test_tone_hardscape.py`: max turn &lt; 6°; SW window count ≥ pre-#17 (56).
+- `tone_sw_ends = [ax, az, bx, bz]` endpoint coordinates; Blood resolves indices **after** `clean_ring` (winding flips invalidate stored lo/hi).
+- Reflected Catmull pads + Laplacian smooth: no inward end hooks, no cm-scale rounding zigzag.
+- `emit_smooth_arc_walls` (smooth normals + arc-length UV starting at 0.001); `prepareMesh` sets `L = tone_sw_arc`.
+- Guards: `scripts/test_tone_hardscape.py` (max turn &lt; 6°) and `scripts/test_bartley_curve_mesh.mjs` (real mesh: outside walls match ccc88bb, curve ≥33 with no clipped column, SW ≥56, no smooth across &gt;30° corners).
