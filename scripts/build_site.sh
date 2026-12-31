@@ -15,7 +15,7 @@ blood build villanova_map --target wasm32-unknown-unknown --emit cdylib -o /tmp/
 
 mkdir -p docs/data docs/tex
 cp /tmp/villanova_map.wasm docs/villanova_map.wasm
-cp web/index.html web/style.css web/main.js web/glue.js web/gl.js web/sim.js web/cinematic.js web/terrain.js web/nav.js web/site.js web/weather.js web/crossings.js web/manifest.webmanifest docs/
+cp web/index.html web/style.css web/main.js web/glue.js web/gl.js web/sim.js web/cinematic.js web/terrain.js web/nav.js web/site.js web/weather.js web/crossings.js web/render_scale.js web/manifest.webmanifest docs/
 for f in areas station_site ithan_bridge; do if [ -f "web/$f.js" ]; then cp "web/$f.js" docs/; fi; done
 if [ -f data/areas.json ]; then cp data/areas.json docs/data/areas.json; fi
 mkdir -p docs/hdri
