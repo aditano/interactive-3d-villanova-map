@@ -143,6 +143,12 @@ priv fn quad(mut m: Mesh, a: u32, b: u32, c: u32, d: u32) {
 }
 
 priv fn emit_walls(mut m: Mesh, ring: [Pt2], y0: f32, y1: f32, mat: f32, pick: f32) {
+    emit_walls_range(mut m, ring, y0, y1, mat, pick, 0, 0, false)
+}
+
+/// Emit vertical wall quads. When `skip_chain` is set, edges whose start index
+/// lies in `[lo, hi)` (non-wrapping) are omitted so a smooth arc chain can own them.
+priv fn emit_walls_range(mut m: Mesh, ring: [Pt2], y0: f32, y1: f32, mat: f32, pick: f32, lo: u64, hi: u64, skip_chain: bool) {
     let cleaned = clean_ring(ring)
     if cleaned.len() < 3 {
         return
@@ -151,6 +157,9 @@ priv fn emit_walls(mut m: Mesh, ring: [Pt2], y0: f32, y1: f32, mat: f32, pick: f
     loop (i: u64 = 0) {
         if i >= n {
             break
+        }
+        if skip_chain && i >= lo && i < hi {
+            continue(i + 1)
         }
         let a = cleaned[i]
         let b = cleaned[(i + 1) % n]
@@ -168,6 +177,93 @@ priv fn emit_walls(mut m: Mesh, ring: [Pt2], y0: f32, y1: f32, mat: f32, pick: f
         let i1 = push_v(mut m, vtx(b.x, y0, b.z, nnx, 0.0, nnz, u1, y0, mat, pick))
         let i2 = push_v(mut m, vtx(b.x, y1, b.z, nnx, 0.0, nnz, u1, y1, mat, pick))
         let i3 = push_v(mut m, vtx(a.x, y1, a.z, nnx, 0.0, nnz, u0, y1, mat, pick))
+        quad(mut m, i0, i1, i2, i3)
+        continue(i + 1)
+    }
+}
+
+/// Smooth-normal wall strip along footprint `[lo, hi]` with arc-length UVs.
+/// UV.u starts at 0.001 so prepareMesh can tell continuous faces from 0..L walls
+/// and substitute L = total arc (tone_sw_arc) — bypassing the per-segment 1.8 m gate.
+priv fn emit_smooth_arc_walls(mut m: Mesh, ring: [Pt2], y0: f32, y1: f32, mat: f32, pick: f32, lo: u64, hi: u64) {
+    let cleaned = clean_ring(ring)
+    if cleaned.len() < 3 || hi <= lo {
+        return
+    }
+    let n_vert = hi - lo + 1
+    if n_vert < 2 {
+        return
+    }
+    // Per-edge outward normals along the chain.
+    let enx: Vec<f32> = []
+    let enz: Vec<f32> = []
+    let elen: Vec<f32> = []
+    loop (i: u64 = 0) {
+        if i + 1 >= n_vert {
+            break
+        }
+        let a = cleaned[lo + i]
+        let b = cleaned[lo + i + 1]
+        let ex = b.x - a.x
+        let ez = b.z - a.z
+        let edge_len = std.f32.sqrt(ex * ex + ez * ez)
+        let nx = ez
+        let nz = -ex
+        let len = std.f32.sqrt(nx * nx + nz * nz)
+        let nnx: f32 = if len > 1.0e-5 { nx / len } else { 0.0 }
+        let nnz: f32 = if len > 1.0e-5 { nz / len } else { 1.0 }
+        enx.push(nnx)
+        enz.push(nnz)
+        elen.push(edge_len)
+        continue(i + 1)
+    }
+    // Averaged vertex normals (smooth across the curve).
+    let vnx: Vec<f32> = []
+    let vnz: Vec<f32> = []
+    loop (i: u64 = 0) {
+        if i >= n_vert {
+            break
+        }
+        let nx: f32 = if i == 0 {
+            enx[0]
+        } else if i + 1 == n_vert {
+            enx[i - 1]
+        } else {
+            enx[i - 1] + enx[i]
+        }
+        let nz: f32 = if i == 0 {
+            enz[0]
+        } else if i + 1 == n_vert {
+            enz[i - 1]
+        } else {
+            enz[i - 1] + enz[i]
+        }
+        let len = std.f32.sqrt(nx * nx + nz * nz)
+        vnx.push(if len > 1.0e-5 { nx / len } else { 0.0 })
+        vnz.push(if len > 1.0e-5 { nz / len } else { 1.0 })
+        continue(i + 1)
+    }
+    let u_at: Vec<f32> = []
+    u_at.push(0.001)
+    loop (i: u64 = 0) {
+        if i >= elen.len() {
+            break
+        }
+        u_at.push(u_at[i] + elen[i])
+        continue(i + 1)
+    }
+    loop (i: u64 = 0) {
+        if i + 1 >= n_vert {
+            break
+        }
+        let a = cleaned[lo + i]
+        let b = cleaned[lo + i + 1]
+        let u0 = u_at[i]
+        let u1 = u_at[i + 1]
+        let i0 = push_v(mut m, vtx(a.x, y0, a.z, vnx[i], 0.0, vnz[i], u0, y0, mat, pick))
+        let i1 = push_v(mut m, vtx(b.x, y0, b.z, vnx[i + 1], 0.0, vnz[i + 1], u1, y0, mat, pick))
+        let i2 = push_v(mut m, vtx(b.x, y1, b.z, vnx[i + 1], 0.0, vnz[i + 1], u1, y1, mat, pick))
+        let i3 = push_v(mut m, vtx(a.x, y1, a.z, vnx[i], 0.0, vnz[i], u0, y1, mat, pick))
         quad(mut m, i0, i1, i2, i3)
         continue(i + 1)
     }
@@ -503,9 +599,22 @@ pub fn extrude_building(mut m: Mesh, b: Building, building_index: u64) {
     let eave = if pitched { h - 1.2 } else { h }
     let drop = if b.ground.len() > 1 { std.num.max(b.ground[1], 0.6) } else { 0.6 }
     let walls = if b.category == "Parking" { wall + WIN_GARAGE } else if wall == MAT_GLASS { wall } else { wall + WIN }
-    emit_walls(mut m, ring, -drop, 0.0, wall, pick)
-    emit_walls(mut m, ring, 0.0, eave - 0.45, walls, pick)
-    emit_walls(mut m, ring, eave - 0.45, eave, MAT_TRIM, pick)
+    // Bartley SW entrance bay: continuous curve with smooth normals + arc-length windows.
+    let sw = b.tone_sw.view_of()
+    if sw.len() >= 3 && name_contains_ci(b.name, "Bartley Hall") {
+        let lo = sw[1].to_u64()
+        let hi = sw[2].to_u64()
+        emit_walls_range(mut m, ring, -drop, 0.0, wall, pick, lo, hi, true)
+        emit_smooth_arc_walls(mut m, ring, -drop, 0.0, wall, pick, lo, hi)
+        emit_walls_range(mut m, ring, 0.0, eave - 0.45, walls, pick, lo, hi, true)
+        emit_smooth_arc_walls(mut m, ring, 0.0, eave - 0.45, walls, pick, lo, hi)
+        emit_walls_range(mut m, ring, eave - 0.45, eave, MAT_TRIM, pick, lo, hi, true)
+        emit_smooth_arc_walls(mut m, ring, eave - 0.45, eave, MAT_TRIM, pick, lo, hi)
+    } else {
+        emit_walls(mut m, ring, -drop, 0.0, wall, pick)
+        emit_walls(mut m, ring, 0.0, eave - 0.45, walls, pick)
+        emit_walls(mut m, ring, eave - 0.45, eave, MAT_TRIM, pick)
+    }
     let roof = if name_contains_ci(b.name, "Alumni Hall") { MAT_TERRACOTTA } else { MAT_SLATE }
     let deck = if pitched { roof } else { if b.family == "arena" { MAT_METAL } else if wall == MAT_GLASS { MAT_GLASS } else { MAT_FLAT } }
     let _ = emit_capped_poly(mut m, ring, eave, deck, pick)
@@ -524,7 +633,14 @@ pub fn extrude_building(mut m: Mesh, b: Building, building_index: u64) {
         }
     } else {
         if h > 7.0 && roof_matches_footprint(ring, 0.1) {
-            emit_walls(mut m, ring, eave, eave + 0.7, MAT_TRIM, pick)
+            if sw.len() >= 3 && name_contains_ci(b.name, "Bartley Hall") {
+                let lo = sw[1].to_u64()
+                let hi = sw[2].to_u64()
+                emit_walls_range(mut m, ring, eave, eave + 0.7, MAT_TRIM, pick, lo, hi, true)
+                emit_smooth_arc_walls(mut m, ring, eave, eave + 0.7, MAT_TRIM, pick, lo, hi)
+            } else {
+                emit_walls(mut m, ring, eave, eave + 0.7, MAT_TRIM, pick)
+            }
         }
         let i: u64 = 0
         while i + 5 < b.units.len() {

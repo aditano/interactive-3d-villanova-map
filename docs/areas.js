@@ -381,7 +381,7 @@ function el(tag, props = {}, ...kids) {
 export async function initAreas(app) {
   let doc;
   try {
-    const res = await fetch(new URL("data/areas.json?v=hotfixgl-20261230223532", import.meta.url).href);
+    const res = await fetch(new URL("data/areas.json?v=ccc88bb-20261231021039", import.meta.url).href);
     doc = res.ok ? await res.json() : null;
   } catch { doc = null; }
   const entries = buildEntries(doc, app.buildings);

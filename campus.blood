@@ -75,6 +75,10 @@ pub struct Building {
     /// Walls and facade parts, 12 floats each (see emit_wings).
     @std.Json(omit_empty)
     pub wing_parts: Vec<f32> = []
+    /// Continuous SW facade bake: `[arc_length_m, lo_index, hi_index]` into footprint.
+    /// Used by `emit_bartley` for smooth normals + arc-length window UVs.
+    @std.Json(omit_empty)
+    pub tone_sw: Vec<f32> = []
 }
 
 /// Ground surface baked by scripts/bake_geometry.py.

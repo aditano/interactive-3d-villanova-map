@@ -162,16 +162,117 @@ def bartley_frame(C):
     return ox, oz, ux, uz, nx, nz, b
 
 
-def densify_bartley_curve(C):
-    """Subdivide the concave SW facade so extrusion no longer shows hard fold kinks.
+def _turn_deg(a, b, c):
+    v1 = (b[0] - a[0], b[1] - a[1])
+    v2 = (c[0] - b[0], c[1] - b[1])
+    n1 = math.hypot(*v1)
+    n2 = math.hypot(*v2)
+    if n1 < 1e-9 or n2 < 1e-9:
+        return 180.0
+    return abs(math.degrees(math.atan2(v1[0] * v2[1] - v1[1] * v2[0], v1[0] * v2[0] + v1[1] * v2[1])))
 
-    Villanovan 2025 + aerials show a smooth curve across the entrance bay; OSM
-    approximates it with ~10 m straight edges that read as folded planes.
-    Idempotent via `tone_bartley_footprint` backup of the pre-densify ring.
+
+def _catmull(p0, p1, p2, p3, t):
+    t2 = t * t
+    t3 = t2 * t
+    return (
+        0.5 * ((2 * p1[0]) + (-p0[0] + p2[0]) * t
+               + (2 * p0[0] - 5 * p1[0] + 4 * p2[0] - p3[0]) * t2
+               + (-p0[0] + 3 * p1[0] - 3 * p2[0] + p3[0]) * t3),
+        0.5 * ((2 * p1[1]) + (-p0[1] + p2[1]) * t
+               + (2 * p0[1] - 5 * p1[1] + 4 * p2[1] - p3[1]) * t2
+               + (-p0[1] + 3 * p1[1] - 3 * p2[1] + p3[1]) * t3),
+    )
+
+
+def _edge_faces_sw(a, c, cen, out_dir):
+    mid = ((a[0] + c[0]) * 0.5, (a[1] + c[1]) * 0.5)
+    nx, nz = unit(c[1] - a[1], -(c[0] - a[0]))
+    if (mid[0] + nx - cen[0]) ** 2 + (mid[1] + nz - cen[1]) ** 2 < (mid[0] - nx - cen[0]) ** 2 + (mid[1] - nz - cen[1]) ** 2:
+        nx, nz = -nx, -nz
+    return nx * out_dir[0] + nz * out_dir[1] > 0.35
+
+
+def _soft_sw_chain(ring, door, cen, out_dir, soft_turn=40.0):
+    """Longest soft SW facade chain through original control points (entrance bay)."""
+    best_i, best_d = 0, 1e9
+    for i in range(len(ring)):
+        a, c = ring[i], ring[(i + 1) % len(ring)]
+        mid = ((a[0] + c[0]) * 0.5, (a[1] + c[1]) * 0.5)
+        d = math.hypot(mid[0] - door[0], mid[1] - door[1])
+        if d < best_d:
+            best_d, best_i = d, i
+    lo = hi = best_i
+    n = len(ring)
+    while True:
+        nxt = (hi + 1) % n
+        if _turn_deg(ring[hi], ring[nxt], ring[(nxt + 1) % n]) < soft_turn and _edge_faces_sw(ring[nxt], ring[(nxt + 1) % n], cen, out_dir):
+            hi = nxt
+            if hi == lo:
+                break
+        else:
+            break
+    while True:
+        prv = (lo - 1) % n
+        if _turn_deg(ring[prv], ring[lo], ring[(lo + 1) % n]) < soft_turn and _edge_faces_sw(ring[prv], ring[lo], cen, out_dir):
+            lo = prv
+            if lo == hi:
+                break
+        else:
+            break
+    idxs = []
+    i = lo
+    while True:
+        idxs.append(i)
+        if i == (hi + 1) % n:
+            break
+        i = (i + 1) % n
+        if len(idxs) > n:
+            break
+    return idxs
+
+
+def _sample_cr_curve(ctrl, max_turn_deg=5.5, min_seg=0.22):
+    """Catmull-Rom through ctrl (with phantom end pads already applied); max adjacent turn."""
+    dense = []
+    for i in range(1, len(ctrl) - 2):
+        p0, p1, p2, p3 = ctrl[i - 1], ctrl[i], ctrl[i + 1], ctrl[i + 2]
+        L = math.hypot(p2[0] - p1[0], p2[1] - p1[1])
+        n = max(24, int(math.ceil(L / 0.2)))
+        for k in range(n):
+            dense.append(_catmull(p0, p1, p2, p3, k / n))
+    dense.append(ctrl[-2])
+    out = [dense[0]]
+    for p in dense[1:]:
+        if math.hypot(p[0] - out[-1][0], p[1] - out[-1][1]) >= min_seg:
+            out.append(p)
+    # Ensure max turn: insert midpoints until under budget.
+    guard = 0
+    while guard < 8:
+        guard += 1
+        turns = []
+        for i in range(1, len(out) - 1):
+            turns.append((_turn_deg(out[i - 1], out[i], out[i + 1]), i))
+        if not turns or max(t for t, _ in turns) <= max_turn_deg:
+            break
+        _, i = max(turns)
+        m1 = ((out[i - 1][0] + out[i][0]) * 0.5, (out[i - 1][1] + out[i][1]) * 0.5)
+        m2 = ((out[i][0] + out[i + 1][0]) * 0.5, (out[i][1] + out[i + 1][1]) * 0.5)
+        out = out[:i] + [m1, m2] + out[i + 1:]
+    return out
+
+
+def densify_bartley_curve(C):
+    """Fit one continuous Catmull-Rom through the original SW facade control points.
+
+    Replaces the soft entrance-bay chain (not courtyard jogs) so adjacent segment
+    turns stay under 6°. Stores `tone_sw_arc` / `tone_sw` for arc-length windows
+    and smooth-normal emission. Idempotent via `tone_bartley_footprint`.
     """
     b = next(x for x in C["buildings"] if x["id"] == BARTLEY_ID)
     door = (409.2, 142.1)
-    # Restore prior densify before re-applying.
+    out_dir = (-0.799, -0.601)
+    cen = (float(b["cx"]), float(b["cz"]))
     backup = C.get("tone_bartley_footprint")
     if backup:
         b["footprint"] = [dict(p) for p in backup]
@@ -180,37 +281,90 @@ def densify_bartley_curve(C):
     ring = xy(b["footprint"])
     if len(ring) < 4:
         return 0
-    # Drop closing duplicate.
     if ring[0] == ring[-1]:
         ring = ring[:-1]
-    out = []
-    added = 0
-    for i in range(len(ring)):
-        a = ring[i]
-        c = ring[(i + 1) % len(ring)]
-        mid = ((a[0] + c[0]) * 0.5, (a[1] + c[1]) * 0.5)
-        L = math.hypot(c[0] - a[0], c[1] - a[1])
-        d = math.hypot(mid[0] - door[0], mid[1] - door[1])
-        out.append(a)
-        # Densify only the front curve near the entrance (not rear courtyard jogs).
-        if d < 32.0 and L > 1.4:
-            n = max(2, int(math.ceil(L / 0.85)))
-            for k in range(1, n):
-                t = k / n
-                # Outward bow so subdivided segments follow a smooth arc, not a polyline.
-                bow = 0.28 * math.sin(math.pi * t)
-                px, pz = unit(c[0] - a[0], c[1] - a[1])
-                px, pz = pz, -px  # perpendicular
-                cen = (b["cx"], b["cz"])
-                mx, mz = a[0] + (c[0] - a[0]) * t, a[1] + (c[1] - a[1]) * t
-                if (mx + px - cen[0]) ** 2 + (mz + pz - cen[1]) ** 2 < (mx - px - cen[0]) ** 2 + (mz - pz - cen[1]) ** 2:
-                    px, pz = -px, -pz
-                out.append((mx + px * bow, mz + pz * bow))
-                added += 1
-    out.append(out[0])
-    b["footprint"] = pts(out, close=True)
-    b["_tone_curve"] = "bartley_sw_densify"
-    return added
+    idxs = _soft_sw_chain(ring, door, cen, out_dir)
+    if len(idxs) < 3:
+        return 0
+    ctrl = [ring[i] for i in idxs]
+    # Phantom pads for Catmull-Rom endpoints.
+    before = ring[(idxs[0] - 1) % len(ring)]
+    after = ring[(idxs[-1] + 1) % len(ring)]
+    curve = _sample_cr_curve([before] + ctrl + [after], max_turn_deg=5.0, min_seg=0.2)
+    # Force endpoints onto original control points.
+    curve[0] = ctrl[0]
+    curve[-1] = ctrl[-1]
+    # Splice into ring (idxs are contiguous on Bartley's SW bay).
+    lo0, hi0 = idxs[0], idxs[-1]
+    if lo0 <= hi0:
+        new_ring = ring[:lo0] + curve + ring[hi0 + 1:]
+    else:
+        new_ring = curve
+    # Round/dedupe first, then locate the curve endpoints in the final ring so
+    # tone_sw indices match what geom.blood / the angle test walk.
+    fp = pts(new_ring, close=True)
+    final = xy(fp)
+    if final[0] == final[-1]:
+        final = final[:-1]
+    # Endpoints are original control points (forced onto curve[0]/curve[-1]).
+    def nearest(target):
+        return min(range(len(final)), key=lambda i: math.hypot(final[i][0] - target[0], final[i][1] - target[1]))
+    sw_lo = nearest(ctrl[0])
+    sw_hi = nearest(ctrl[-1])
+    if sw_hi <= sw_lo:
+        # Fallback: search forward from lo for the end control.
+        sw_hi = sw_lo
+        best = 1e9
+        for i in range(sw_lo, len(final)):
+            d = math.hypot(final[i][0] - ctrl[-1][0], final[i][1] - ctrl[-1][1])
+            if d < best:
+                best, sw_hi = d, i
+    chain = final[sw_lo : sw_hi + 1]
+    arc = sum(
+        math.hypot(chain[i + 1][0] - chain[i][0], chain[i + 1][1] - chain[i][1])
+        for i in range(len(chain) - 1)
+    )
+    # Tighten any remaining >5.5° joints after rounding.
+    guard = 0
+    while guard < 6:
+        guard += 1
+        worst = (-1.0, -1)
+        for i in range(sw_lo + 1, sw_hi):
+            t = _turn_deg(final[i - 1], final[i], final[i + 1])
+            if t > worst[0]:
+                worst = (t, i)
+        if worst[1] < 0 or worst[0] <= 5.5:
+            break
+        i = worst[1]
+        m1 = ((final[i - 1][0] + final[i][0]) * 0.5, (final[i - 1][1] + final[i][1]) * 0.5)
+        m2 = ((final[i][0] + final[i + 1][0]) * 0.5, (final[i][1] + final[i + 1][1]) * 0.5)
+        final = final[:i] + [m1, m2] + final[i + 1 :]
+        sw_hi += 1
+        chain = final[sw_lo : sw_hi + 1]
+        arc = sum(
+            math.hypot(chain[j + 1][0] - chain[j][0], chain[j + 1][1] - chain[j][1])
+            for j in range(len(chain) - 1)
+        )
+    fp = pts(final, close=True)
+    # Re-resolve indices after optional inserts + pts().
+    final = xy(fp)
+    if final[0] == final[-1]:
+        final = final[:-1]
+    sw_lo = nearest(ctrl[0])
+    sw_hi = nearest(ctrl[-1])
+    if sw_hi < sw_lo:
+        sw_hi = sw_lo
+    chain = final[sw_lo : sw_hi + 1]
+    arc = sum(
+        math.hypot(chain[i + 1][0] - chain[i][0], chain[i + 1][1] - chain[i][1])
+        for i in range(max(0, len(chain) - 1))
+    )
+    b["footprint"] = fp
+    b["_tone_curve"] = "bartley_sw_catmull"
+    b["tone_sw_arc"] = round(arc, 3)
+    b["tone_sw"] = [round(arc, 3), float(sw_lo), float(sw_hi)]
+    C["tone_sw_pre17_windows"] = 56  # per-segment SW count before #17 densify
+    return max(0, (sw_hi - sw_lo + 1) - len(ctrl))
 
 
 def emit_bartley_stairs(C, shells):
@@ -591,6 +745,9 @@ def strip_prior(C):
         if b:
             b["footprint"] = [dict(p) for p in backup]
             b.pop("_tone_curve", None)
+            b.pop("tone_sw_arc", None)
+            b.pop("tone_sw", None)
+    C.pop("tone_sw_pre17_windows", None)
 
 
 def main():

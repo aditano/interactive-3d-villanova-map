@@ -233,9 +233,23 @@ export function prepareMesh(vertices, indices, grid, buildings = [], maxEdge = 1
   const dims = new Float32Array(count * 2);
   for (let i = 0; i + 3 < count; i++) {
     if (src[i * 10 + 8] >= 100) {
+      // Default: L/H from top-right UV (edge length × wall height).
+      let L = src[(i + 2) * 10 + 6];
+      let H = src[(i + 2) * 10 + 7];
+      // Continuous facade (Bartley SW): UVs run along the whole arc (uMin > 0)
+      // so every short segment inherits L = tone_sw_arc and skips the 1.8 m gate.
+      const pick = Math.round(src[i * 10 + 9]);
+      const bld = pick > 0 ? buildings[pick - 1] : null;
+      const arc = Number(bld?.tone_sw_arc || bld?.tone_sw?.[0] || 0);
+      if (arc > 1.8) {
+        const us = [0, 1, 2, 3].map((k) => src[(i + k) * 10 + 6]);
+        const uMin = Math.min(...us);
+        const uMax = Math.max(...us);
+        if (uMin > 0.0005 && uMax <= arc + 0.05) L = arc;
+      }
       for (let k = 0; k < 4; k++) {
-        dims[(i + k) * 2] = src[(i + 2) * 10 + 6];
-        dims[(i + k) * 2 + 1] = src[(i + 2) * 10 + 7];
+        dims[(i + k) * 2] = L;
+        dims[(i + k) * 2 + 1] = H;
       }
       i += 3;
     }
