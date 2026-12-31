@@ -2,8 +2,8 @@
  * Crosswalk markings and traffic signals from data/crossings.json, plus the
  * signal timing shared with sim.js. Output is merged into the mesh from addSites.
  */
-import { MESH_STRIDE, meshHeight, normalAt } from "./terrain.js?v=767ce1b-20261231044003";
-import { stationDeckAt } from "./site.js?v=767ce1b-20261231044003";
+import { MESH_STRIDE, meshHeight, normalAt } from "./terrain.js?v=36e12cb-20261231133258";
+import { stationDeckAt } from "./site.js?v=36e12cb-20261231133258";
 
 // Material ids shared with gl.js (90-95 are the signal materials).
 const M = {

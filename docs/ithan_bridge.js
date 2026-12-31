@@ -7,8 +7,8 @@
  * Rail frame: t along the tracks toward the SE, o toward the SW.
  * Road frame: u along the road toward the NE, s across it toward the SE.
  */
-import { addTerrainPatch, meshHeight, normalAt } from "./terrain.js?v=767ce1b-20261231044003";
-import { kit, rectRegion, steps, subtract } from "./station_site.js?v=767ce1b-20261231044003";
+import { addTerrainPatch, meshHeight, normalAt } from "./terrain.js?v=36e12cb-20261231133258";
+import { kit, rectRegion, steps, subtract } from "./station_site.js?v=36e12cb-20261231133258";
 
 const M = {
   concrete: 4, roof: 13, glass: 12, metal: 13, wood: 19, rail: 22, iron: 32,
