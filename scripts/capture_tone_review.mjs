@@ -96,6 +96,10 @@ await freeLook(
 );
 await shot(page, P(`tone_${tag}_bartley_facade_34`));
 
+// --- Bartley NE long wall + SW curve together (outside-wall window guard) ---
+await freeLook([470, 190], 32, [410, 145], 5, 50);
+await shot(page, P(`tone_${tag}_bartley_ne_curve_34`));
+
 // Clear free camera before top aerials
 await page.evaluate(() => {
   window.__vuFreeCamera = null;
