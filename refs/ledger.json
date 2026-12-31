@@ -2103,5 +2103,16 @@
     "status": "used",
     "why": "Distinct red brick crossing band across the drive south of the North Campus Parking Garage; DVRPC in shadow.",
     "notes": "id=aer-law-garage-s; source=aerial; type=marked; pattern=pavers; centre x=288.23 z=-312.48; in walk graph=True. Markings seen in: Google z20 only. Google capture date unknown."
+  },
+  {
+    "building": "Crossing aer-ithan-garage-court over service road (way 770603607)",
+    "image": "DVRPC 2025 ortho crop (PASDA)",
+    "date_taken": "2025",
+    "date_source": "aerial_year",
+    "url": "https://www.pasda.psu.edu/uci/DataSummary.aspx?dataset=3224",
+    "local_path": "",
+    "status": "used",
+    "why": "Unmarked walk across the turnaround court at the southeast corner of Ithan Garage.",
+    "notes": "id=aer-ithan-garage-court; source=aerial; type=unmarked; pattern=none; centre x=353.22 z=369.90; tone_areas"
   }
 ]

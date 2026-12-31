@@ -74,7 +74,6 @@ pub const MAT_HVAC: f32 = 34.0
 pub const MAT_STAINED: f32 = 35.0
 pub const MAT_LOUVER: f32 = 36.0
 pub const MAT_SEATS: f32 = 37.0
-pub const MAT_FLAG: f32 = 38.0
 pub const MAT_PALE: f32 = 39.0
 pub const MAT_LIME: f32 = 40.0
 pub const MAT_GRANITE: f32 = 41.0
@@ -907,7 +906,7 @@ pub fn build_campus_mesh(c: Campus) -> Mesh {
     }
 
     emit_oreo(mut m, 200.09, 17.0)
-    emit_flagpole(mut m, -47.6, -203.7)
+    // The twin flagpoles in front of John Barry Hall belong to its rebuild (fix8_details/john_barry.py).
     emit_fountain(mut m, 61.8, -90.6)
 
     for i in 0..c.buildings.len() {

@@ -52,43 +52,6 @@ DVRPC 2025 shows red brick on large stretches of the academic core. Allow-list o
 | Connelly / Sullivan–Sheehan / east quad | 13 ids | brick | DVRPC 2025 |
 | Church east walk | `23547160` | brick | DVRPC 2025 |
 | Commons courtyard footways | — | **REVERTED** — keep fix8 concrete paving + brickpad inlays; RAMSA photos confirm pale concrete walks, not full brick ribbons | RAMSA 2019 + DVRPC 2025 |
-| Oreo / Riley Ellipse ring + spurs | `575595865` + `98000007`–`14` + Connelly spurs | brick (was gray MAT_PATH; fix8 unbrick reversed) + pale `over_pave` inner band on Connelly side; inner lawn kept | Tone Google 3D `14_oreo_loop_brick_google3d.jpg` + DVRPC 2025 |
-
-## Area M — core roads vs red brick (Tone 19/20)
-
-Zone: Lancaster Ave → rail, Tolentine/Monastery/church east to Vasey/Connelly/tennis/Lower Bartley. Supersedes Oreo-only Area J for car-graph cleanup.
-
-| Finding | Change | Source |
-|---|---|---|
-| Internal OSM `service` ways drawn as asphalt with lane lines (esp. `23557323` Maggitti/Connelly spine; church/Tolentine loops; Bartley court feeds) | Converted roads→`footway` paths + `brick_paths` (`MAT_BRICKPATH` 21); removed from car graph | Tone Google aerial `20_core_roads_vs_brick_google_aerial.jpg` + DVRPC 2025 + model night `19_…` |
-| Oreo ring still gray path | Force-brick `575595865` + Riley links (also in tone oreo zone) | Tone 14 + 20 |
-| Real vehicle roads | Keep asphalt: Lancaster trunks, Commons entrance `578765779`, Ithan/lot approaches, Lower Bartley lot feeds | OSM highway=trunk/primary + aerial asphalt lots |
-| Audit table | `docs/audits/core_roads_vs_brick.{json,csv}` — segment_id, old/new class, evidence | bake: `scripts/bake_core_surfaces.py` |
-| Regression | `scripts/test_core_surfaces.py` — brick audit rows off car graph + on `brick_paths` | — |
-
-**UNVERIFIED:** Exact OSM surface tags (extract already processed); some edge service stubs near lot mouths may need a later pass if aerial shows mixed asphalt apron.
-
-## Area B — Church → Tolentine corridor (2026-12-31)
-
-| Finding | Location | Change | Source |
-|---|---|---|---|
-| Phantom brick across monastery lot | OSM `1059369115`–`18` | **Removed** from `paths`; asphalt `drive` surfaces paint the lot interior | Tone model `2_model_church_to_tolentine_night.jpg` vs Google 3D `3_church_to_tolentine_google3d.jpg` |
-| Narrow Mendel / church brick legs | `443469132`, `27030909`, `443466776`, … | Wider `w` (3.0–3.4 m); allow-list `church_tolentine` in `brick_paths` | DVRPC 2025 + Tone 3 |
-| Tolentine apron vs brick ring | (−15, −72)–(40, −42) | Asphalt apron strip (not brick) along monastery / Tolentine drive edge | DVRPC 2025 |
-
-## Area C — Connelly–Maggitti–tennis roundabout (2026-12-31)
-
-| Finding | Location | Change | Source |
-|---|---|---|---|
-| Missing rear turnaround | ~(265, −81) behind Connelly / Maggitti | Circular asphalt loop + planted island + concrete curb + brick walk ribbon on Maggitti side | Tone `4_model_behind_connelly_circle_night.jpg` + `5_behind_connelly_circle_google3d.jpg` + DVRPC 2025 |
-
-## Area E — Lancaster / SEPTA pedestrian bridge (2026-12-31)
-
-| Finding | Location | Change | Source |
-|---|---|---|---|
-| Deck segment gaps | `web/site.js` `buildBridge` south spans | Overlapping spans on `L.deckAt`; rails use `deckAt` profile | Tone `7_model_church_to_south_bridge_over_tracks_night.jpg` |
-| Rail clearance | Over Keystone south of Lancaster | Deck raised to `road + 7.9` m (≥ 7 m over rail bed) | DVRPC 2025 + SEPTA corridor |
-| Regression guard | `scripts/test_lancaster_ped_bridge.mjs` | Deck step &lt; 0.3 m; rail clearance ≥ 7 m | — |
 
 ## Review pairs (PR #17 follow-up)
 

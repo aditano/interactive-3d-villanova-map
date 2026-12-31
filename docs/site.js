@@ -1,14 +1,12 @@
 /**
  * Hand-traced site work: the Drosdick and church fronts (data/sites.json from
  * scripts/bake_sites.py), the Lancaster Avenue pedestrian bridge, and the
- * North Spring Mill Road bridge over the tracks at Villanova Station, the
- * South Ithan Avenue bridge over the Norristown High Speed Line, and the
+ * North Spring Mill Road bridge over the tracks at Villanova Station, and the
  * Lancaster Avenue & Ithan Avenue intersection.
  * Output is merged into the mesh prepared by terrain.js.
  */
 import { MESH_STRIDE, meshHeight, normalAt } from "./terrain.js";
 import * as station from "./station_site.js";
-import * as ithan from "./ithan_bridge.js";
 
 // Material ids shared with gl.js and bake_sites.py.
 const M = {
@@ -57,6 +55,25 @@ export function inRing(x, z, ring) {
 
 const churchBase = (buildings) => buildings.find((b) => /Villanova Church/.test(b.name || ""))?.ground?.[0] ?? 0;
 
+/**
+ * Level the ground under a rebuilt hall that a neighbour's wide pad tilts.
+ * `b.level` = [u0, v0, u1, v1, flat, fade] in its wing frame. Mirrored in bake_fix8_buildings.py.
+ */
+function levelPads(grid, buildings) {
+  for (const b of buildings) {
+    if (!b.level || !b.wing_frame || !b.ground) continue;
+    const [ox, oz, d] = b.wing_frame, F = frame([ox, oz, ...deg(d).slice(2)]);
+    const [u0, v0, u1, v1, flat, fade] = b.level;
+    for (const G of [grid, ...(grid.patches || [])]) {
+      for (let r = 0; r < G.rows; r++) for (let c = 0; c < G.cols; c++) {
+        const [u, v] = F.l(G.minX + c * G.step, G.minZ + r * G.step);
+        const w = 1 - smooth((Math.hypot(Math.max(u0 - u, u - u1, 0), Math.max(v0 - v, v - v1, 0)) - flat) / fade);
+        if (w > 0) G.heights[r * G.cols + c] = lerp(G.heights[r * G.cols + c], b.ground[0], w);
+      }
+    }
+  }
+}
+
 /** Lower the lawn below the church plaza and ease the slope up to the bridge ramp. */
 export function gradeSites(grid, buildings) {
   if (!grid?.heights) return grid;
@@ -75,22 +92,17 @@ export function gradeSites(grid, buildings) {
     }
   }
   station.gradeStation(grid);
-  return ithan.gradeIthan(grid);
+  levelPads(grid, buildings);
+  return grid;
 }
 
 /** Deck height on the Spring Mill span, or null off the raised roadway. */
 export function stationDeckAt(grid, x, z) {
-  const a = station.deckAt(grid, x, z);
-  const b = ithan.deckAt(grid, x, z);
-  if (a == null) return b;
-  if (b == null) return a;
-  return Math.max(a, b);
+  return station.deckAt(grid, x, z);
 }
 
-/** Keep vehicles on deck surfaces or underpasses as appropriate. */
-export function settleActors(grid, actors) {
-  return ithan.settleActors(grid, station.settleActors(grid, actors));
-}
+/** Keep vehicles passing beneath the Spring Mill deck on the ground. */
+export const settleActors = station.settleActors;
 
 /** Heights of the raised plaza and the bridge deck. */
 export function createSiteLevels(grid, buildings = []) {
@@ -99,15 +111,13 @@ export function createSiteLevels(grid, buildings = []) {
   const foot = ground(AXIS, PLAZA.v0 - STEP_RUN);
   const start = ground(AXIS, NORTH) + 0.05;
   const road = ground(axisU(ROAD_V), ROAD_V);
-  // ≥7 m over Lancaster Ave and the Keystone rail under the south spans (Tone area E).
-  const deck = road + 7.9;
+  const deck = road + 6.8;
   const end = ground(axisU(SOUTH), SOUTH);
   const deckAt = (v) => {
     const head = ROAD_V + SPAN + 1;
     if (v > head) { const t = Math.max(0, (NORTH - v) / (NORTH - head)); return lerp(start, deck, (t + smooth(t)) / 2); }
     if (v > -203) return deck - 0.4 * Math.max(0, (-129 - v) / 74);
-    const t = Math.max(0, Math.min(1, (v - SOUTH) / (-203 - SOUTH)));
-    return lerp(end, deck - 0.4, smooth(t));
+    return lerp(deck - 0.4, end, Math.min(1, (-203 - v) / (-203 - SOUTH)));
   };
   // Side stairs off the landing at v = -161 (OSM way/864840014 and 864840015).
   const stairs = [
@@ -130,7 +140,7 @@ export function createSiteLevels(grid, buildings = []) {
   };
 
   const walkAt = (x, z) => {
-    const g = Math.max(station.walkAt(grid, x, z), ithan.walkAt(grid, x, z));
+    const g = station.walkAt(grid, x, z);
     const [u, v] = CHURCH.l(x, z);
     if (Math.abs(u) > 14 || v > -20 || v < SOUTH) return g;
     const y = raised(u, v) ?? (onDeck(u, v) ? deckAt(v) : null);
@@ -143,7 +153,7 @@ export function createSiteLevels(grid, buildings = []) {
    */
   const profile = (pts) => {
     const L = pts.map((p) => CHURCH.l(p.x, p.z));
-    const out = ithan.walkProfile(grid, pts, station.walkProfile(grid, pts, pts.map((p) => meshHeight(grid, p.x, p.z))));
+    const out = station.walkProfile(grid, pts, pts.map((p) => meshHeight(grid, p.x, p.z)));
     for (let i = 0; i < pts.length; i++) {
       const [u, v] = L[i];
       if (Math.abs(u) > 14 || v > -20 || v < SOUTH - 2) continue;
@@ -320,6 +330,13 @@ function buildSite(B, s, grid, detail) {
     const y = g([u, v]);
     B.box(u - hu, v - hv, u + hu, v + hv, y + (y0 > 0 ? y0 : -0.2), y + y1, m, { bottom: y0 > 0 });
   }
+  const posts = s.posts || [];
+  for (let i = 0; i < posts.length; i += 8) {
+    const [u, v, r0, r1, y0, y1, m, n] = posts.slice(i, i + 8);
+    const y = g([u, v]);
+    B.cyl(u, v, r0, r1, y + (y0 > 0 ? y0 : -0.2), y + y1, m, n);
+  }
+  for (const [u, v, h] of s.lanterns || []) B.lantern(u, v, g([u, v]) - 0.1, h);
   if (s.signals) buildSignals(B, s, g, detail);
 }
 
@@ -636,11 +653,9 @@ function buildBridge(B, L, detail) {
   // South abutment, then open spans on capped fieldstone piers.
   embank(vS, -131, HALF + 0.2, "rail");
   const span = (va, vb, half = HALF) => {
-    const ya = L.deckAt(va), yb = L.deckAt(vb);
-    const oa = Math.min(va, vb) - 0.18, ob = Math.max(va, vb) + 0.18;
-    B.beam(at(oa), at(ob), half, ya - 0.6, ya, yb - 0.6, yb, M.soffit, { top: M.pavers, bottom: true });
+    B.beam(at(va), at(vb), half, Y(va) - 0.6, Y(va), Y(vb) - 0.6, Y(vb), M.soffit, { top: M.pavers, bottom: true });
   };
-  const edge = (va, vb, o) => B.rail(at(va, o), at(vb, o), L.deckAt(va), L.deckAt(vb), 1.2, pitch);
+  const edge = (va, vb, o) => B.rail(at(va, o), at(vb, o), Y(va), Y(vb), 1.2, pitch);
   const bent = (v, half = HALF) => {
     const y = Y(v);
     B.beam(at(v - 0.5), at(v + 0.5), half + 0.2, y - 9, y - 0.6, y - 9, y - 0.6, M.field);
@@ -658,7 +673,7 @@ function buildBridge(B, L, detail) {
   bent(-131.3); bent(-159); bent(-164);
 
   // Mid landing with the stairs and the glass elevator pavilion.
-  const lu = axisU(-161.5), ly = L.deckAt(-161.5);
+  const lu = axisU(-161.5), ly = Y(-161.5);
   B.box(lu - HALF - 2.4, -164, lu + HALF + 3, -159, ly - 0.6, ly, M.soffit, { top: M.pavers, bottom: true });
   for (const s of L.stairs) {
     const n = Math.round((s.y0 - s.y1) / 0.2);
@@ -717,13 +732,9 @@ export function addSites(mesh, data, grid, levels, detail = true, plan = []) {
   };
   station.buildStation(S, ground, grid, detail, text);
   merge(S);
-  const I = new Builder(ithan.BRIDGE_F);
-  ithan.buildIthanBridge(I, ground, grid, detail);
-  merge(I);
   const cat = (T, a, b) => { const o = new T(a.length + b.length); o.set(a); o.set(b, a.length); return o; };
-  const groundClipped = ithan.clipGround(station.clipGround(mesh.ground, grid, detail), grid, detail);
   return {
-    ground: cat(Float32Array, groundClipped, ground),
+    ground: cat(Float32Array, station.clipGround(mesh.ground, grid, detail), ground),
     vertices: cat(Float32Array, mesh.vertices, verts),
     indices: cat(Uint32Array, mesh.indices, idx),
   };
@@ -747,5 +758,5 @@ export function siteTrees(trees, data) {
       return false;
     });
   });
-  return [...trees.filter((t) => !paved(t[0], t[1]) && !station.stationClears(t[0], t[1]) && !ithan.ithanClears(t[0], t[1])), ...(data.trees || [])];
+  return [...trees.filter((t) => !paved(t[0], t[1]) && !station.stationClears(t[0], t[1])), ...(data.trees || [])];
 }
