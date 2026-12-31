@@ -2105,6 +2105,17 @@
     "notes": "id=aer-law-garage-s; source=aerial; type=marked; pattern=pavers; centre x=288.23 z=-312.48; in walk graph=True. Markings seen in: Google z20 only. Google capture date unknown."
   },
   {
+    "building": "Crossing aer-stanford-entrance over service road (way 27925464)",
+    "image": "DVRPC 2025 ortho crop (PASDA)",
+    "date_taken": "2025",
+    "date_source": "aerial_year",
+    "url": "https://www.pasda.psu.edu/uci/DataSummary.aspx?dataset=3224",
+    "local_path": "",
+    "status": "used",
+    "why": "Walk from the Wildcat Path crossing over the South Campus Lot entrance to Stanford Hall.",
+    "notes": "id=aer-stanford-entrance; source=aerial; type=unmarked; pattern=none; centre x=82.10 z=450.20; tone_areas"
+  },
+  {
     "building": "Crossing aer-ithan-garage-court over service road (way 770603607)",
     "image": "DVRPC 2025 ortho crop (PASDA)",
     "date_taken": "2025",

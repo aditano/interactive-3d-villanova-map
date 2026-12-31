@@ -181,7 +181,8 @@ def west_lot(cx):
     p["pts"] = pts([*q[:i0 + 1], *mid, *q[i1 + 1:]], close=False)
     cx.move({339: F.w(-7.5, 25.2), 2624: F.w(-5.7, 24.8), 340: F.w(-1.1, 23.35), 341: F.w(5.8, 23.25),
              342: F.w(12.8, 23.1), 343: F.w(19.4, 22.0)})
-    cx.path(672695724)["pts"] = pts(fline(F, [(17.3, 48.7), (17.4, 46.6), (20.6, 44.6), (21.4, 40.5), (25.2, 39.1)]), close=False)
+    if "e" not in cx.info:  # area E replaces this link with the station stair
+        cx.path(672695724)["pts"] = pts(fline(F, [(17.3, 48.7), (17.4, 46.6), (20.6, 44.6), (21.4, 40.5), (25.2, 39.1)]), close=False)
     # Drop the shortcut that ran through the new stalls.
     cx.C["graph"]["edges"] = [e for e in cx.C["graph"]["edges"] if {e["a"], e["b"]} != {341, 2877}]
 

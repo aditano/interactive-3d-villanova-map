@@ -142,6 +142,9 @@ def main():
                 if not A.contains(seg) or (seg.length > 1 and not paint.contains(seg.interpolate(0.5, normalized=True))):
                     soff.append(f"{site['name']} {m['paint']}")
             for (a0, a1), (b0, b1) in zip(M, M[1:]):
+                if row.get("parallel"):  # kerbside spaces: the car lies along the row
+                    cells.append((Polygon([a0, b0, b1, a1]), unit(b0[0] - a0[0], b0[1] - a0[1])))
+                    continue
                 cells.append((Polygon([a0, b0, b1, a1]), unit(a1[0] - a0[0], a1[1] - a0[1])))
     check(sn > 0 and not soff, f"all {sn} hand-painted site stripes lie inside asphalt", soff)
 

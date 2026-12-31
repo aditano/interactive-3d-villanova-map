@@ -21,7 +21,7 @@ U0, U1 = -22.0, 84.0
 DRIVE_W = 7.6
 # Centreline of the Mullen drive from the Lancaster flare to the turnaround.
 MULLEN_LINE = [(150, 105.5), (140, 107.6), (125, 108.2), (100, 108.0), (84, 108.0)]
-RAIL_WALK = [(-20.5, 7.5), (-20.5, 30), (-19.5, 60), (-18.0, 90), (-16.5, 102), (-12, 108.5), (-4, 113), (8, 118.5)]
+RAIL_WALK = [(-20.5, 7.5), (-18.0, 30), (-16.5, 60), (-15.8, 90), (-15.2, 102), (-12, 108.5), (-4, 113), (8, 118.5)]
 FIELD_WALK = [(8, 118.5), (13, 114), (20, 111.2), (40, 111.5), (60, 112), (71.5, 113)]
 
 
@@ -101,7 +101,7 @@ def build(cx):
     walks = walks.difference(paved).difference(cx.bld).difference(taken)
 
     # ---- planting
-    strip_w = fpoly(F, [(-26, 10), (-12.5, 10), (-12.5, 66), (-10.5, 66), (-10.5, 104), (-16, 106), (-22, 100), (-24, 60)])
+    strip_w = fpoly(F, [(-20, 10), (-12.5, 10), (-12.5, 66), (-10.5, 66), (-10.5, 104), (-13, 106), (-13.8, 90), (-14.6, 60)])
     strip_w = strip_w.difference(walks.buffer(0.4)).difference(garage.buffer(0.6)).difference(cx.paths_geom(zone, 0.6))
     for v in range(11, 100, 15):
         for piece in parts(strip_w.intersection(F.rect(-30, v, 0, v + 14.6))):
@@ -131,7 +131,7 @@ def build(cx):
     yellow = [(-7, -3.0), (10, -3.2), (38, -3.2), (52, -1.8), (U1, -1.8)]
     G.paint(YELLOW, mark(bi.double_yellow([(u, -v) for u, v in yellow])).intersection(clip))
     G.paint(YELLOW, mark(bi.double_yellow([(u, -v) for u, v in [(-7, 1.2), (10, 0.6), (40, 0.6), (52, 1.9)]])).intersection(clip))
-    G.paint(YELLOW, mark(bi.double_yellow([(U0, 1.2), (-12, 1.2)])).intersection(clip))
+    G.paint(YELLOW, mark(bi.double_yellow([(U0, -1.2), (-12, -1.2)])).intersection(clip))
     G.line(W([(52, 1.9), (U1, 2.1)]), 0.15, clip=clip)
     G.line(W([(12, -5.3), (60, -5.3)]), 0.12, clip=clip)
     G.line(W([(12, 5.3), (60, 5.3)]), 0.12, clip=clip)
@@ -182,12 +182,12 @@ def build(cx):
 
     # ---- trees and lamps
     cx.clear.append(strip_w)
-    trees = [(-23.5, 22), (-16, 16), (-15.5, 30), (-16, 44), (-15.5, 58), (-14, 74), (-13.5, 88), (-21.5, 78), (-21, 92),
+    trees = [(-15, 17), (-14.5, 38), (-14, 50), (-13.6, 62), (-12.6, 74), (-12.4, 86), (-12.4, 98),
              (-14, 118), (-4, 121), (20, 116), (42, 116), (58, 116), (100, 116), (118, 116.5), (132, 116)]
     for u, v in trees:
         cx.tree(*F.w(u, v), 3.0, 8.5)
     lamps = [(-14, 9.8), (14, 10.2), (36, 10.2), (58, 10.3), (20, -10.8), (44, -10.8), (66, -10.6),
-             (-18.4, 30), (-17.4, 60), (-15.8, 90), (2, 113.6), (30, 113.4), (60, 114), (96, 113.2), (124, 113.4), (140, 113)]
+             (-15.9, 30), (-14.4, 58), (-13.7, 92), (2, 113.6), (30, 113.4), (60, 114), (96, 113.2), (124, 113.4), (140, 113)]
     for u, v in lamps:
         cx.lamp(*F.w(u, v))
     cx.nolamp += [F.rect(U0, -12, 80, 12), F.rect(-24, 10, -10, 110), F.rect(-10, 108, 150, 122), F.rect(70, 98, 150, 115)]

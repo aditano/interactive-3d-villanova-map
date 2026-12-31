@@ -7,6 +7,7 @@
  */
 import { MESH_STRIDE, meshHeight, normalAt } from "./terrain.js";
 import * as station from "./station_site.js";
+import * as ithan from "./ithan_bridge.js";
 
 // Material ids shared with gl.js and bake_sites.py.
 const M = {
@@ -30,8 +31,17 @@ const PLAZA = { u0: AXIS - 10, u1: AXIS + 10, v0: -36.5, v1: -20.5, rise: 0.5 };
 const STEP_HALF = 2.1, STEP_RUN = 3.2;
 
 // Bridge centreline in the church frame, north to south (OSM way/691286372, 724633806).
-const LINE = [[-70, AXIS], [-105, 0.8], [-129, 0.9], [-161.2, 1.6], [-201.7, 2.4], [-213, 3.9]];
-const NORTH = -70, SOUTH = -213, ROAD_V = -116, SPAN = 9.6, HALF = 2.2;
+const LINE = [[-70, AXIS], [-105, 0.8], [-129, 0.9], [-161.2, 1.6], [-201.7, 2.4], [-214, 2.6], [-228, 2.6]];
+const NORTH = -70, SOUTH = -228, ROAD_V = -116, SPAN = 9.6, HALF = 2.2;
+// Span over the Norristown High Speed Line (OSM way/672695726) and its stairs.
+// scripts/tone_areas/area_e.py lays the walk graph on the same points.
+export const RAIL_SPAN = {
+  from: -203, level: -217, rails: [-219.56, -223.48], clear: 7.2, depth: 0.5,
+  // South stair: east off the landing, then south to the walk by the lot.
+  south: [[4.6, -228], [16.6, -228], [16.6, -233.4]],
+  // North stair down to the platform side.
+  north: [[-1.6, -204.5], [-1.6, -215.5]],
+};
 
 function axisU(v) {
   for (let i = 1; i < LINE.length; i++) {
@@ -75,7 +85,7 @@ function levelPads(grid, buildings) {
 }
 
 /** Lower the lawn below the church plaza and ease the slope up to the bridge ramp. */
-export function gradeSites(grid, buildings) {
+export function gradeSites(grid, buildings, data = null) {
   if (!grid?.heights) return grid;
   const base = churchBase(buildings);
   for (let r = 0; r < grid.rows; r++) {
@@ -93,6 +103,7 @@ export function gradeSites(grid, buildings) {
   }
   station.gradeStation(grid);
   levelPads(grid, buildings);
+  ithan.gradeIthan(grid, data?.ithan_bridge);
   return grid;
 }
 
@@ -112,12 +123,33 @@ export function createSiteLevels(grid, buildings = []) {
   const start = ground(AXIS, NORTH) + 0.05;
   const road = ground(axisU(ROAD_V), ROAD_V);
   const deck = road + 6.8;
-  const end = ground(axisU(SOUTH), SOUTH);
+  const rail = Math.max(...RAIL_SPAN.rails.map((v) => ground(axisU(v), v)));
+  const over = Math.max(deck - 0.4, rail + RAIL_SPAN.clear + RAIL_SPAN.depth);
   const deckAt = (v) => {
     const head = ROAD_V + SPAN + 1;
     if (v > head) { const t = Math.max(0, (NORTH - v) / (NORTH - head)); return lerp(start, deck, (t + smooth(t)) / 2); }
     if (v > -203) return deck - 0.4 * Math.max(0, (-129 - v) / 74);
-    return lerp(deck - 0.4, end, Math.min(1, (-203 - v) / (-203 - SOUTH)));
+    return lerp(deck - 0.4, over, Math.min(1, (-203 - v) / (-203 - RAIL_SPAN.level)));
+  };
+  // Flights of the stairs at the rail span, each { a, b, y0, y1 }.
+  const flight = (P, y0) => {
+    const y1 = ground(...P[P.length - 1]), len = P.slice(1).map((q, i) => Math.hypot(q[0] - P[i][0], q[1] - P[i][1]));
+    const total = len.reduce((t, l) => t + l, 0);
+    let run = 0;
+    return len.map((l, i) => { const f = { a: P[i], b: P[i + 1], y0: lerp(y0, y1, run / total), y1: lerp(y0, y1, (run + l) / total) }; run += l; return f; });
+  };
+  const flights = [...flight(RAIL_SPAN.south, over), ...flight(RAIL_SPAN.north, deckAt(-204.5))];
+  const flightAt = (u, v) => {
+    for (const f of flights) {
+      const du = f.b[0] - f.a[0], dv = f.b[1] - f.a[1], l2 = du * du + dv * dv;
+      const t = ((u - f.a[0]) * du + (v - f.a[1]) * dv) / l2;
+      if (t < -0.02 || t > 1.02) continue;
+      if (Math.abs((u - f.a[0]) * dv - (v - f.a[1]) * du) / Math.sqrt(l2) < 1.3) return lerp(f.y0, f.y1, Math.max(0, Math.min(1, t)));
+    }
+    // Landings between the deck and each stair head.
+    if (u > 2 && u <= 4.8 && Math.abs(v - SOUTH) < 1.4) return over;
+    if (u > -2.9 && u < 2 && Math.abs(v + 204.5) < 1.3) return deckAt(-204.5);
+    return null;
   };
   // Side stairs off the landing at v = -161 (OSM way/864840014 and 864840015).
   const stairs = [
@@ -140,10 +172,10 @@ export function createSiteLevels(grid, buildings = []) {
   };
 
   const walkAt = (x, z) => {
-    const g = station.walkAt(grid, x, z);
+    const g = ithan.walkAt(grid, x, z) ?? station.walkAt(grid, x, z);
     const [u, v] = CHURCH.l(x, z);
-    if (Math.abs(u) > 14 || v > -20 || v < SOUTH) return g;
-    const y = raised(u, v) ?? (onDeck(u, v) ? deckAt(v) : null);
+    if (Math.abs(u) > 20 || v > -20 || v < SOUTH - 8) return g;
+    const y = raised(u, v) ?? (onDeck(u, v) ? deckAt(v) : v < -202 ? flightAt(u, v) : null);
     return y == null ? g : Math.max(g, y);
   };
 
@@ -153,20 +185,21 @@ export function createSiteLevels(grid, buildings = []) {
    */
   const profile = (pts) => {
     const L = pts.map((p) => CHURCH.l(p.x, p.z));
-    const out = station.walkProfile(grid, pts, pts.map((p) => meshHeight(grid, p.x, p.z)));
+    const out = ithan.walkProfile(grid, pts, station.walkProfile(grid, pts, pts.map((p) => meshHeight(grid, p.x, p.z))));
     for (let i = 0; i < pts.length; i++) {
       const [u, v] = L[i];
-      if (Math.abs(u) > 14 || v > -20 || v < SOUTH - 2) continue;
+      if (Math.abs(u) > 20 || v > -20 || v < SOUTH - 8) continue;
       const a = L[Math.max(0, i - 1)], b = L[Math.min(L.length - 1, i + 1)];
       const along = Math.abs(b[1] - a[1]) > Math.abs(b[0] - a[0]) * 0.8;
       let y = raised(u, v);
-      if (y == null && onDeck(u, v, 0.8) && (along || Math.abs(v + 161.5) < 3 || v > -100)) y = deckAt(Math.max(SOUTH, v));
+      if (y == null && onDeck(u, v, 0.8) && (along || Math.abs(v + 161.5) < 3 || v > -100 || v < -200)) y = deckAt(Math.max(SOUTH, v));
       if (y == null) y = stairAt(u, v);
+      if (y == null && v < -202) y = flightAt(u, v);
       if (y != null) out[i] = Math.max(out[i], y);
     }
     return out;
   };
-  return { plaza, foot, start, road, deck, deckAt, stairs, ground, walkAt, profile };
+  return { plaza, foot, start, road, deck, rail, over, deckAt, stairs, flights, ground, walkAt, profile };
 }
 
 // ---- mesh builder ---------------------------------------------------------
@@ -762,13 +795,59 @@ function buildBridge(B, L, detail) {
   B.rail([lu - HALF - 2.3, -159.1], [lu - HALF, -159.1], ly, ly, 1.2, pitch);
   B.rail([lu + HALF + 2.9, -159.1], [lu + HALF + 2.9, -163.9], ly, ly, 1.2, pitch);
 
-  // Steps down at the south end (OSM way/672695723).
-  const n = Math.round((Y(-203) - Y(SOUTH)) / 0.2);
-  for (let k = 0; k < n; k++) {
-    const a = lerp(-203, SOUTH, k / n), b = lerp(-203, SOUTH, (k + 1) / n);
-    B.beam(at(a), at(b), 1.6, Y(b) - 8, Y(b), Y(b) - 8, Y(b), M.field, { top: M.granite });
+  // Span over the light-rail tracks: a steel girder deck on piers clear of both tracks.
+  const { from, level, depth } = RAIL_SPAN;
+  for (const [va, vb] of [[from, -210], [-210, level], [level, SOUTH - 1.4]]) {
+    B.beam(at(va), at(vb), HALF, Y(va) - depth, Y(va), Y(vb) - depth, Y(vb), M.soffit, { top: M.pavers, bottom: true });
+    for (const s of [-1, 1]) B.beam(at(va, s * HALF), at(vb, s * HALF), 0.1, Y(va) - depth, Y(va) + 0.3, Y(vb) - depth, Y(vb) + 0.3, M.dark, { bottom: true });
   }
-  for (const s of [-1, 1]) B.beam(at(-203, s * 1.75), at(SOUTH, s * 1.75), 0.15, Y(-203) - 8, Y(-203) + 1, Y(SOUTH) - 8, Y(SOUTH) + 1, M.field, { top: M.lime });
+  for (const v of [-210, -216.6, -226.4]) bent(v);
+  const o = HALF - 0.1;
+  // Tall protective fencing over the tracks, with a top chord and diagonals.
+  const guard = (va, vb, s) => {
+    const a = at(va, s * o), b = at(vb, s * o), ya = Y(va), yb = Y(vb);
+    B.rail(a, b, ya, yb, 2.4, pitch);
+    B.beam(a, b, 0.06, ya + 2.4, ya + 2.52, yb + 2.4, yb + 2.52, M.dark, { bottom: true });
+    const n = Math.max(1, Math.round(Math.abs(vb - va) / 2.4));
+    for (let k = 0; k < n; k++) {
+      const p = lerp(va, vb, k / n), q = lerp(va, vb, (k + 1) / n), [h0, h1] = k % 2 ? [2.4, 0.3] : [0.3, 2.4];
+      B.beam(at(p, s * o), at(q, s * o), 0.04, Y(p) + h0 - 0.05, Y(p) + h0 + 0.05, Y(q) + h1 - 0.05, Y(q) + h1 + 0.05, M.dark);
+    }
+  };
+  edge(from - 0.3, -210, o); edge(-210, level, o); edge(-205.9, -210, -o); edge(-210, level, -o);
+  guard(level, SOUTH - 1.4, -1); guard(level, SOUTH + 1.4, 1);
+  B.rail(at(SOUTH - 1.3, -o), at(SOUTH - 1.3, o), Y(SOUTH), Y(SOUTH), 1.2, pitch);
+  for (const v of [-208, -216.6, -226.4]) for (const s of [-1, 1]) B.lantern(...at(v, s * (HALF + 0.1)), Y(v) + (v === -208 ? 0 : 1.6), v === -208 ? 3.2 : 2.2);
+
+  // Landing out to the north stair.
+  const ny = Y(-204.5), nu = RAIL_SPAN.north[0][0];
+  B.box(nu - 1.2, -205.8, axisU(-204.5), -203.2, ny - 0.5, ny, M.soffit, { top: M.pavers, bottom: true });
+  B.rail([nu - 1.15, -203.25], at(-203.25, -o), ny, ny, 1.2, pitch);
+  B.rail([nu - 1.15, -203.25], [nu - 1.15, -204.5], ny, ny, 1.2, pitch);
+  B.rail([nu + 1.15, -205.8], at(-205.8, -o), ny, ny, 1.2, pitch);
+
+  // Stairs down to South Campus and to the north platform.
+  for (const f of L.flights) {
+    const du = f.b[0] - f.a[0], dv = f.b[1] - f.a[1], l = Math.hypot(du, dv);
+    const P = (t, s = 0) => [f.a[0] + du * t - (dv / l) * s, f.a[1] + dv * t + (du / l) * s];
+    const n = Math.max(2, Math.round((f.y0 - f.y1) / 0.2));
+    for (let k = 0; k < n; k++) {
+      const y = lerp(f.y0, f.y1, (k + 0.5) / n);
+      B.beam(P(k / n), P((k + 1) / n), 1.15, y - 0.45, y, y - 0.45, y, M.granite, { bottom: true });
+    }
+    for (const s of [-1.15, 1.15]) {
+      B.beam(P(0, s), P(1, s), 0.08, f.y0 - 0.6, f.y0 + 0.15, f.y1 - 0.6, f.y1 + 0.15, M.dark, { bottom: true });
+      B.rail(P(0, s), P(1, s), f.y0, f.y1, 1.1, pitch);
+    }
+    if (f.y1 - L.ground(...f.b) > 1) {
+      B.post(...f.b, 1.25, f.y1 - 0.5, f.y1, M.soffit, { bottom: true });
+      B.post(...f.b, 0.35, f.y1 - 8, f.y1 - 0.5, M.field);
+      B.rail(P(1 + 1.2 / l, -1.2), P(1 + 1.2 / l, 1.2), f.y1, f.y1, 1.1, pitch);
+      B.rail(P(1, 1.2), P(1 + 1.2 / l, 1.2), f.y1, f.y1, 1.1, pitch);
+    }
+    if (l > 8) B.post(...P(0.5), 0.3, f.y1 - 8, lerp(f.y0, f.y1, 0.5) - 0.4, M.field);
+  }
+  B.lantern(RAIL_SPAN.south[1][0] + 1.1, RAIL_SPAN.south[1][1] + 1.1, L.flights[0].y1, 2.6);
 }
 
 /** Append site ground layers and solids to a mesh from prepareMesh. */
@@ -781,7 +860,9 @@ export function addSites(mesh, data, grid, levels, detail = true, plan = []) {
   };
   for (const s of data?.sites || []) {
     const F = frame(s.frame);
-    for (const layer of s.layers) drape(ground, F, layer, grid, detail ? 10 : 24);
+    const [x, z] = F.w(s.zone[0], s.zone[1]);
+    const edge = ithan.near(grid, x, z) ? (detail ? 3 : 6) : s._fix === "tone_areas" || s.name === "church" ? (detail ? 5 : 16) : detail ? 10 : 24;
+    for (const layer of s.layers) drape(ground, F, layer, grid, edge);
     const B = new Builder(F);
     B.plan = plan;
     buildSite(B, s, grid, detail);
@@ -800,9 +881,12 @@ export function addSites(mesh, data, grid, levels, detail = true, plan = []) {
   };
   station.buildStation(S, ground, grid, detail, text);
   merge(S);
+  const I = new Builder(CHURCH);
+  ithan.buildIthan(I, ground, grid, detail);
+  merge(I);
   const cat = (T, a, b) => { const o = new T(a.length + b.length); o.set(a); o.set(b, a.length); return o; };
   return {
-    ground: cat(Float32Array, station.clipGround(mesh.ground, grid, detail), ground),
+    ground: cat(Float32Array, ithan.clipGround(station.clipGround(mesh.ground, grid, detail), grid, detail), ground),
     vertices: cat(Float32Array, mesh.vertices, verts),
     indices: cat(Uint32Array, mesh.indices, idx),
   };

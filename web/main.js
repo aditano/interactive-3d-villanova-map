@@ -250,7 +250,7 @@ async function main() {
   const [rawTerrain, rawProps, treeData, buildingInfo, sites, crossings] = await Promise.all(
     ["terrain.json", "props.json", "trees.min.json", "building_info.json", "sites.json", "crossings.json"].map(loadJson),
   );
-  const terrain = gradeSites(prepareTerrain(rawTerrain, footprints), footprints);
+  const terrain = gradeSites(prepareTerrain(rawTerrain, footprints), footprints, sites);
   const levels = createSiteLevels(terrain, footprints, sites);
   const heightAt = (x, z) => {
     const g = sampleTerrain(terrain, x, z);
