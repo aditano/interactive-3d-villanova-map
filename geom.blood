@@ -95,6 +95,11 @@ pub fn wall_mat_for(b: Building) -> f32 {
     if name_contains_ci(b.name, "Alumni Hall") {
         return MAT_STUCCO
     }
+    // Bartley Hall: cream/off-white precast panels (post-2002 facade + 2025–26
+    // curtain-wall refresh). Fieldstone only on base/cheeks — not whole walls.
+    if name_contains_ci(b.name, "Bartley Hall") {
+        return MAT_STUCCO
+    }
     if name_contains_ci(b.name, "Maggitti") {
         return MAT_STONE
     }

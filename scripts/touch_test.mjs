@@ -136,6 +136,42 @@ try {
   check(orbitBefore !== (await page.evaluate(() => window.__vuViewProj.join())), "one-finger drag orbits the camera");
   check((await selected()) < 0, "one-finger orbit does not select");
 
+  // Two-finger parallel slide: 1:1 ground pan under the midpoint; ignore pinch/twist noise.
+  await reset();
+  await page.evaluate(() => window.__vuCameraPose(-10, -120, 0.2, 1.0, 260));
+  await settle();
+  const midY = 420, left0 = 110, right0 = 160, mid0 = (left0 + right0) / 2, slide = 150;
+  const expectedPan = await page.evaluate(([sx0, sy0, sx1, sy1]) => {
+    const a = window.__vuGroundHit(sx0, sy0), b = window.__vuGroundHit(sx1, sy1);
+    if (!a || !b) return null;
+    return Math.hypot(b.x - a.x, b.z - a.z);
+  }, [mid0, midY, mid0 + slide, midY]);
+  const panBefore = await page.evaluate(() => window.__vuOrbitPose());
+  clock += 1;
+  await touch("touchStart", [{ x: left0, y: midY, id: 0 }, { x: right0, y: midY, id: 1 }]);
+  for (let i = 1; i <= 15; i++) {
+    const t = i / 15, dx = slide * t, j = i % 2 === 0 ? 1 : -1;
+    // Small opposing spread/twist like real fingers; must not steal the pan.
+    await touch("touchMove", [
+      { x: left0 + dx - 1.2 * j, y: midY + 0.6 * j, id: 0 },
+      { x: right0 + dx + 1.2 * j, y: midY - 0.6 * j, id: 1 },
+    ]);
+  }
+  await touch("touchEnd", []);
+  await settle();
+  const panAfter = await page.evaluate(() => window.__vuOrbitPose());
+  const panMoved = Math.hypot(panAfter.tx - panBefore.tx, panAfter.tz - panBefore.tz);
+  const zoomPct = Math.abs(panAfter.distance - panBefore.distance) / panBefore.distance;
+  let headDeg = Math.abs(panAfter.yaw - panBefore.yaw) * 180 / Math.PI;
+  if (headDeg > 180) headDeg = 360 - headDeg;
+  const panRatio = expectedPan ? panMoved / expectedPan : 0;
+  console.log(`two-finger pan: moved=${panMoved.toFixed(2)}m expected=${expectedPan?.toFixed?.(2)} ratio=${panRatio.toFixed(3)} zoom%=${(zoomPct * 100).toFixed(3)} head°=${headDeg.toFixed(3)}`);
+  check(!!expectedPan && panRatio > 0.85 && panRatio < 1.15,
+    `two-finger parallel drag pans 1:1 (ratio=${panRatio.toFixed(3)}, moved=${panMoved.toFixed(1)}m)`);
+  check(zoomPct < 0.05, `two-finger parallel drag keeps zoom (Δ=${(zoomPct * 100).toFixed(2)}%)`);
+  check(headDeg < 3, `two-finger parallel drag keeps heading (Δ=${headDeg.toFixed(2)}°)`);
+  check((await selected()) < 0, "two-finger pan does not select");
+
   // Tap-to-focus: ground tap moves the look-at toward the tapped spot.
   await reset();
   await page.evaluate(([x, z]) => window.__vuCameraPose(x, z, 0.2, 1.0, 260), [B.cx, B.cz + 80]);

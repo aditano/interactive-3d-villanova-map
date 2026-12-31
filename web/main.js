@@ -1141,7 +1141,10 @@ async function main() {
   const taps = createTapTracker();
   const fingers = new Set();
   let twoFinger = null; // active two-finger gesture state
-  const PAN_DEAD_PX = 12;
+  // Root cause of weak two-finger pan (fix7): pinch/twist ran on every tiny
+  // finger jitter (|dDist|>0.4, |dAng|>0.002) and the pan gate required both a
+  // 12 px dead zone and !(pinching||twisting), so parallel slides rarely pan.
+  // Also pan used Blood's approximate camera_pan scale, not 1:1 ground lock.
   const ORBIT_MIN_PITCH = 0.12;
   const ORBIT_MAX_PITCH = 1.45;
   let orbitVel = { x: 0, y: 0, t: 0 }; // px/ms EMA while one-finger dragging
@@ -1225,6 +1228,10 @@ async function main() {
   }
   window.__vuTickCameraMotion = tickCameraMotion;
   window.__vuOrbitPose = getOrbitPose;
+  window.__vuGroundHit = (sx, sy) => {
+    const { w, h } = cssSize();
+    return groundHit(currentCamera(), sx, sy, w, h, heightAt);
+  };
 
   function focusGroundAnimated(gx, gz) {
     const from = getOrbitPose();
@@ -1356,11 +1363,36 @@ async function main() {
     const ax = a.clientX - rect.left, ay = a.clientY - rect.top;
     const bx = b.clientX - rect.left, by = b.clientY - rect.top;
     return {
+      ax, ay, bx, by,
       x: (ax + bx) * 0.5,
       y: (ay + by) * 0.5,
       dist: Math.hypot(ax - bx, ay - by),
       angle: Math.atan2(by - ay, bx - ax),
     };
+  }
+
+  function wrapAngle(a) {
+    while (a > Math.PI) a -= Math.PI * 2;
+    while (a < -Math.PI) a += Math.PI * 2;
+    return a;
+  }
+
+  /** Keep the world point under the two-finger midpoint fixed under the midpoint. */
+  function panTwoFingerGround(m) {
+    const { w, h } = cssSize();
+    const cam = currentCamera();
+    if (!cam) return;
+    const hit = groundHit(cam, m.x, m.y, w, h, heightAt);
+    if (!hit) return;
+    if (!twoFinger.grab) {
+      twoFinger.grab = hit;
+      return;
+    }
+    const p = getOrbitPose();
+    if (!p) return;
+    p.tx += twoFinger.grab.x - hit.x;
+    p.tz += twoFinger.grab.z - hit.z;
+    setOrbitPose(p);
   }
 
   canvas.addEventListener("touchstart", (e) => {
@@ -1372,10 +1404,10 @@ async function main() {
       exp.vm_pointer(handle, 5, 0, 0, 0, 0);
       const m = touchPair(e.touches);
       twoFinger = {
-        startMid: { x: m.x, y: m.y },
+        start: m,
         last: m,
-        panArmed: false,
-        panLive: false,
+        mode: null, // "pan" | "pinch" | "twist" once locked
+        grab: null,
       };
     }
   }, { passive: true });
@@ -1385,39 +1417,57 @@ async function main() {
     taps.spoil();
     const m = touchPair(e.touches);
     const last = twoFinger.last;
+    const start = twoFinger.start;
     const dDist = m.dist - last.dist;
-    const dAng = m.angle - last.angle;
-    const midMove = Math.hypot(m.x - last.x, m.y - last.y);
-    const scaleChange = Math.abs(dDist) / Math.max(last.dist, 1);
-    const pinching = scaleChange > 0.008;
-    const twisting = Math.abs(dAng) > 0.012;
+    const dAng = wrapAngle(m.angle - last.angle);
+    const midFromStart = Math.hypot(m.x - start.x, m.y - start.y);
+    const scaleFromStart = Math.abs(m.dist - start.dist) / Math.max(start.dist, 1);
+    const angFromStart = Math.abs(wrapAngle(m.angle - start.angle));
 
-    if (Math.abs(dDist) > 0.4) {
-      exp.vm_pointer(handle, 3, 0, -dDist * 2.2, 0, 0);
-    }
-    if (Math.abs(dAng) > 0.002) {
-      const p = getOrbitPose();
-      if (p) {
-        p.yaw -= dAng;
-        setOrbitPose(p);
+    // Finger deltas: parallel slide has a high positive dot product.
+    const da = { x: m.ax - last.ax, y: m.ay - last.ay };
+    const db = { x: m.bx - last.bx, y: m.by - last.by };
+    const la = Math.hypot(da.x, da.y), lb = Math.hypot(db.x, db.y);
+    const dot = (la > 0.5 && lb > 0.5) ? (da.x * db.x + da.y * db.y) / (la * lb) : 0;
+    const midStep = Math.hypot(m.x - last.x, m.y - last.y);
+    const scaleStep = Math.abs(dDist) / Math.max(last.dist, 1);
+
+    if (!twoFinger.mode) {
+      // Lock the first clear intent. Prefer pan for mostly-parallel slides so
+      // micro jitter cannot steal the gesture into pinch/twist.
+      const wantPan = (midFromStart >= 6 && (dot > 0.55 || (midStep > 2 && scaleStep < 0.012 && Math.abs(dAng) < 0.02)))
+        || (midFromStart >= 14 && scaleFromStart < 0.03 && angFromStart < 0.05);
+      if (wantPan) {
+        twoFinger.mode = "pan";
+        // Seed grab at the original midpoint so the whole slide stays 1:1.
+        const { w, h } = cssSize();
+        twoFinger.grab = groundHit(currentCamera(), start.x, start.y, w, h, heightAt);
+        panTwoFingerGround(m);
+      } else if (scaleFromStart > 0.045 && Math.abs(m.dist - start.dist) > midFromStart * 0.4) {
+        twoFinger.mode = "pinch";
+      } else if (angFromStart > 0.07 && angFromStart * 70 > midFromStart) {
+        twoFinger.mode = "twist";
       }
     }
 
-    const fromStart = Math.hypot(m.x - twoFinger.startMid.x, m.y - twoFinger.startMid.y);
-    if (!twoFinger.panArmed && fromStart > PAN_DEAD_PX) twoFinger.panArmed = true;
-
-    // Pan from midpoint delta only when not fighting a clear pinch/twist.
-    if (twoFinger.panArmed && midMove > 0 && !(pinching || twisting)) {
-      if (!twoFinger.panLive) {
-        exp.vm_pointer(handle, 0, m.x, m.y, 1, 1);
-        twoFinger.panLive = true;
-      } else {
-        exp.vm_pointer(handle, 1, m.x, m.y, 1, 1);
+    if (twoFinger.mode === "pan") {
+      panTwoFingerGround(m);
+    } else if (twoFinger.mode === "pinch") {
+      if (Math.abs(dDist) > 0.2) exp.vm_pointer(handle, 3, 0, -dDist * 2.2, 0, 0);
+    } else if (twoFinger.mode === "twist") {
+      if (Math.abs(dAng) > 0.001) {
+        const p = getOrbitPose();
+        if (p) {
+          p.yaw -= dAng;
+          setOrbitPose(p);
+        }
       }
-    } else if (twoFinger.panLive && (pinching || twisting)) {
-      // Freeze pan origin so releasing pinch does not jump.
-      exp.vm_pointer(handle, 5, 0, 0, 0, 0);
-      exp.vm_pointer(handle, 0, m.x, m.y, 1, 1);
+    } else {
+      // Unlocked: allow a clear pinch to start zooming without waiting forever,
+      // but do not twist or pan from noise.
+      if (scaleFromStart > 0.03 && Math.abs(dDist) > 0.8) {
+        exp.vm_pointer(handle, 3, 0, -dDist * 2.2, 0, 0);
+      }
     }
 
     twoFinger.last = m;
@@ -1427,7 +1477,6 @@ async function main() {
   function endTwoFinger(e) {
     if (!twoFinger) return;
     if (e.touches.length >= 2) return;
-    if (twoFinger.panLive) exp.vm_pointer(handle, 5, 0, 0, 0, 0);
     twoFinger = null;
     publishCamera();
   }

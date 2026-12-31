@@ -1,0 +1,66 @@
+# Tone hardscape ledger (2026-12-30, review update 2026-12-31)
+
+Bartley Hall cream facade + wide front stairs + brick approach, St. Thomas church → cemetery SE joint (no brick over graves), and main-campus brick walkways. Applied by `scripts/bake_tone_hardscape.py` into `data/campus.min.json`. Shader: `MAT_BRICKPATH` (21) herringbone + pale outer edge. Bartley walls: `MAT_STUCCO` via `wall_mat_for` in `geom.blood`.
+
+Coordinates are campus metres (+x east, +z south). Prefer newest dated sources; reject pre-renovation where known.
+
+## Sources
+
+| Asset | Date | Date source | URL / path | Used? | Why |
+|---|---|---|---|---|---|
+| Villanovan Bartley Hall walkup | 2025 | article date | `/opt/cursor/artifacts/refs/bartley-villanovan-2025.jpg` · also `bartley-villanovan-2024.jpg` | used | Post-renovation: cream/off-white precast upper facade, fieldstone base + cheek planters, wide shallow full-bay stair, brick plaza. |
+| Keating Bartley renovation photos | ~2002 | project age | `/opt/cursor/artifacts/refs/bartley-keating-*.jpg` | rejected for facade colour | Older renovation documentation; do not override 2024–25 cream precast read. |
+| Wikimedia Bartley front | 2014-06-10 | EXIF | Wikimedia · `bartley-wikimedia-2014.jpg` | used (stair count only) | 7 lower + landing + 3 upper; reject for current facade colour. |
+| DVRPC 2025 ortho | 2025 | aerial_year | PASDA dataset 3224 · `docs/refs/tone/dvrpc2025-*.jpg` | used | Bartley oval brick, church–cemetery edge, main-campus path red vs grey. |
+| Villanova sacred-spaces church/cemetery photo | recent | site photo | `/opt/cursor/artifacts/refs/church-cem-sacred.jpg` | used | SE wall meets tombstone field: low retaining wall + hedge buffer; grass (not brick) to graves. |
+| RAMSA The Commons courtyard photos | 2019-07-30 | firm gallery | `/opt/cursor/artifacts/refs/commons-ramsa-*.jpg` | used | Courtyard walks are pale concrete/bluestone with brick as inlay panels only — not full brick ribbons. |
+
+## Bartley Hall front
+
+| Finding | Location | Change | Source |
+|---|---|---|---|
+| Facade read as gray rubble | Bartley shell walls | `wall_mat_for` → `MAT_STUCCO` (cream) for “Bartley Hall” | Villanovan 2025 |
+| Hard fold kinks on curved SW facade | OSM footprint edges near door | Densify SW curve (~1.6 m segs + slight outward bow); backup in `tone_bartley_footprint` | Villanovan 2025 |
+| Missing / narrow steep stairs | door ~ (409.2, 142.1), out (−0.815, −0.580) | Additive shell: 3 upper + landing + 7 lower; rise 0.165 / run 0.40; **~14.8 m wide**; 4 iron rail lanes; fieldstone cheek planters | Villanovan 2025 (+ Wikimedia for tread count) |
+| Plain extrusion entry | central bay | Projecting arched frame + glass doors/mullions, columned glass flanks, gold cross, fieldstone water table | Villanovan 2025 |
+| Brick approach plaza | oval ~14 m out from door | `brickpad` ellipse with island + concrete edging; approach path `705834185` trimmed to stair foot | DVRPC 2025 |
+| SE approach walks were concrete | `tone_brick_zones.bartley` | Moved into `brick_paths` | DVRPC 2025 |
+
+**UNVERIFIED:** Exact rail post spacing; medallion / lettering (not modeled).
+
+## Church → cemetery SE patch
+
+| Finding | Location | Change | Source |
+|---|---|---|---|
+| Undefined SE foundation band | church SE buffer ∩ box (5,−5)–(42,28) | Mulch foundation bed (not brick apron into cemetery) | sacred-spaces + DVRPC 2025 |
+| Brick plaza + island | (35, −18) | Keep / add `island` only; existing brick plaza paths remain | DVRPC 2025 |
+| Tall cream “retaining wall” (wrong) | west edge shell | **Removed.** Prior bake used raised STONE + `MAT_LIME` (cream) volumes that read as a concrete barrier | findagrave + sacred-spaces walk |
+| Cemetery west edge | LineString (34.8,38.1)→(55.3,16.2) | Low gray fieldstone curb (~0.22 m) + **black iron picket fence** (posts ~2.5 m, pickets ~0.14 m, rails) + green hedge volume (mat **56**, not LIME) | findagrave + sacred-spaces |
+| Long E–W walk still concrete | path `23547160` | Added to `brick_paths` | DVRPC 2025 |
+
+**Do not** pave the grass strip between plaza and graves with brick. **Do not** invent a tall wall without a 2023+ confirming photo.
+
+**UNVERIFIED:** Exact fence post count/finial style; hedge species.
+
+## Main-campus brick walks
+
+DVRPC 2025 shows red brick on large stretches of the academic core. Allow-list only.
+
+| Zone | Path ids | Status | Source |
+|---|---|---|---|
+| Bartley court + SE oval feeds | 13 ids | brick | DVRPC 2025 |
+| Connelly / Sullivan–Sheehan / east quad | 13 ids | brick | DVRPC 2025 |
+| Church east walk | `23547160` | brick | DVRPC 2025 |
+| Commons courtyard footways | — | **REVERTED** — keep fix8 concrete paving + brickpad inlays; RAMSA photos confirm pale concrete walks, not full brick ribbons | RAMSA 2019 + DVRPC 2025 |
+
+## Review pairs (PR #17 follow-up)
+
+Cameras in `scripts/capture_tone_review.mjs`:
+- Church / aerials: `CameraPose` (longer range).
+- Cemetery fence + Bartley walkup: `__vuFreeCamera` with FOV in **radians** and heights above `__vuHeightAt` (plaza framing matching Villanovan 2025). Do not pass degree values into `__vuFov` on close shots.
+
+Before: `/opt/cursor/artifacts/tone_before_review/` · After: `/opt/cursor/artifacts/final/` · Pairs: `/opt/cursor/artifacts/tone_pair_*.jpg`
+
+- Church SE joint + fence walkalong — before vs after vs findagrave / sacred-spaces
+- Bartley plaza walkup (+ 25 m check) — before vs after vs Villanovan 2025
+- Aerial quad / Commons — before vs after (Commons stays concrete)
